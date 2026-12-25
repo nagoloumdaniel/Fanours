@@ -7,6 +7,7 @@ import { AppModule } from './app.module.js';
 import type { AppDeps } from './common/deps.js';
 import { ApiErrorFilter } from './common/errors.js';
 import { requestContext } from './common/http.js';
+import { operationalRoutes } from './common/operational.js';
 
 export async function createApp(deps: AppDeps): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(deps), {
@@ -17,7 +18,8 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
     abortOnError: false,
   });
   app.set('trust proxy', deps.config.trustProxyHops);
-  app.use(requestContext);
+  const context = requestContext(deps.logger);
+  app.use(context.handler);
   // L'API ne sert que du JSON : rien n'est chargeable ni intégrable.
   app.use(
     helmet({
@@ -30,6 +32,7 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
     }),
   );
   app.use(cookieParser());
+  operationalRoutes(app, deps, context.metrics);
   // JSON seulement : un formulaire HTML inter-sites ne produit aucun corps.
   app.useBodyParser('json', { limit: '16kb' });
   app.enableCors({ origin: [...deps.config.corsOrigins], credentials: true });
