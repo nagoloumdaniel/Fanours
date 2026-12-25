@@ -1,0 +1,76 @@
+import { SHIPMENT_STATUSES } from '@fanours/domain';
+import { z } from 'zod';
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const size = z.number().int().min(1).max(100_000);
+const party = z.strictObject({
+  name: text(200),
+  address: text(500),
+  country: z.string().regex(/^[A-Z]{2}$/),
+  taxId: text(60).optional(),
+});
+
+export const dispatchBody = z.strictObject({
+  /** Vendeur et déclarant : saisis, l'application n'invente aucune identité légale. */
+  exporter: party,
+  declarant: z.strictObject({ name: text(200), country: z.string().regex(/^[A-Z]{2}$/) }),
+  packages: z
+    .array(
+      z.strictObject({
+        weightG: z.number().int().min(1).max(10_000_000),
+        lengthMm: size,
+        widthMm: size,
+        heightMm: size,
+        items: z
+          .array(z.strictObject({ orderLineId: z.uuid(), quantity: z.number().int().min(1) }))
+          .min(1)
+          .max(200),
+      }),
+    )
+    .min(1)
+    .max(50),
+  /** Documents réunis hors de l'application, attestés avec leur référence. */
+  attestedDocuments: z
+    .array(z.strictObject({ name: text(200), reference: text(200) }))
+    .max(50)
+    .default([]),
+});
+export type DispatchBody = z.infer<typeof dispatchBody>;
+
+export const sandboxEvent = z.strictObject({
+  status: z.enum(SHIPMENT_STATUSES),
+  location: z.string().max(200).optional(),
+});
+
+const tracked = z.strictObject({
+  id: z.uuid(),
+  carrier: z.string(),
+  trackingNumber: z.string(),
+  status: z.enum(SHIPMENT_STATUSES),
+  sandbox: z.boolean(),
+  /** Plage estimée, jamais une promesse de date. */
+  estimatedFrom: z.string(),
+  estimatedTo: z.string(),
+  events: z.array(
+    z.strictObject({
+      status: z.enum(SHIPMENT_STATUSES),
+      at: z.iso.datetime(),
+      location: z.string().nullable(),
+    }),
+  ),
+});
+
+/** Schéma non strict : il écarte le dossier d'export, réservé à l'équipe. */
+export const buyerShipment = z.strictObject({ shipment: z.object(tracked.shape).nullable() });
+
+export const adminShipment = z.strictObject({
+  lines: z.array(
+    z.strictObject({
+      orderLineId: z.uuid(),
+      sku: z.string(),
+      name: z.string(),
+      quantity: z.number().int(),
+    }),
+  ),
+  shipment: tracked.extend({ dossier: z.record(z.string(), z.unknown()) }).nullable(),
+});

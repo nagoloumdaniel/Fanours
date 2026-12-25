@@ -43,6 +43,11 @@ import { PriceChangeController, PricingController } from './modules/pricing/pric
 import { PricingService } from './modules/pricing/pricing.service.js';
 import { StockController } from './modules/stock/stock.controller.js';
 import { StockService } from './modules/stock/stock.service.js';
+import {
+  ShipmentAdminController,
+  ShipmentController,
+} from './modules/shipment/shipment.controller.js';
+import { ShipmentService } from './modules/shipment/shipment.service.js';
 import { SearchController } from './modules/search/search.controller.js';
 import { SearchService } from './modules/search/search.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
@@ -83,6 +88,8 @@ export class AppModule {
         BusinessAdminController,
         QuoteController,
         QuoteAdminController,
+        ShipmentController,
+        ShipmentAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -109,6 +116,7 @@ export class AppModule {
         RefundService,
         BusinessService,
         QuoteService,
+        ShipmentService,
       ],
     };
   }

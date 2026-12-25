@@ -85,6 +85,7 @@ export const zhCN: Messages = {
   'error.order_unavailable':
     '该订单目的地或其中某件商品已暂停销售，未发起任何付款。您可以取消此订单。',
   'error.coupon_used': '该优惠码已用于您的另一个订单。请取消本订单，然后不使用该优惠码重新下单。',
+  'error.dispatch_blocked': '发货已被阻止：资料不完整或不一致。',
   'error.payment_received': '我们已收到此订单的付款，请勿重复支付。请提供订单号与我们联系。',
   'error.rate_limited': '尝试次数过多，请稍后再试。',
   'error.payload_too_large': '发送的内容过大。',
@@ -520,6 +521,12 @@ export const zhCN: Messages = {
   'mail.payment_failed.subject': '订单 {number} 付款未成功',
   'mail.payment_failed.body':
     '订单 {number} 的付款 {amount} 未成功。您未被扣款。\n\n请在订单页面重试：{url}\n\nFanours',
+  'mail.shipment_dispatched.subject': '您的订单 {number} 已发货',
+  'mail.shipment_dispatched.body': '您的订单 {number} 已交给承运商。\n查看物流：{url}',
+  'mail.shipment_action_required.subject': '订单 {number}：需要处理',
+  'mail.shipment_action_required.body': '承运商提示订单 {number} 需要处理。\n详情：{url}',
+  'mail.shipment_delivered.subject': '您的订单 {number} 已送达',
+  'mail.shipment_delivered.body': '承运商显示订单 {number} 已送达。\n详情：{url}',
   'mail.refund_succeeded.subject': '订单 {number} 退款',
   'mail.refund_succeeded.body':
     '我们已就订单 {number} 退款 {amount}。\n\n查看订单：{url}\n\nFanours',
@@ -566,6 +573,9 @@ export const zhCN: Messages = {
   'notifications.count': '{count, plural, other {# 条未读}}',
   'notifications.type.payment_succeeded': '已收到付款',
   'notifications.type.payment_failed': '付款未成功',
+  'notifications.type.shipment_dispatched': '包裹已发出',
+  'notifications.type.shipment_action_required': '包裹需要处理',
+  'notifications.type.shipment_delivered': '包裹已送达',
   'notifications.type.refund_succeeded': '退款完成',
   'notifications.type.order_expired': '付款期限已过',
   'notifications.preferences': '偏好设置',

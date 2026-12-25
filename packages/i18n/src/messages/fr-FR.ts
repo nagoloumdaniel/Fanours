@@ -92,6 +92,7 @@ export const frFR = {
     'La vente de cette commande est suspendue pour ce pays ou pour un de ses articles. Aucun paiement n’a été ouvert. Vous pouvez annuler la commande.',
   'error.coupon_used':
     'Ce code promo sert déjà sur une autre de vos commandes. Annulez celle-ci, puis commandez de nouveau sans ce code.',
+  'error.dispatch_blocked': 'L’expédition est bloquée : le dossier est incomplet ou incohérent.',
   'error.payment_received':
     'Votre paiement a été reçu pour cette commande. Ne payez pas à nouveau. Contactez-nous avec le numéro de commande.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
@@ -543,6 +544,15 @@ export const frFR = {
   'mail.payment_failed.subject': 'Paiement non abouti pour la commande {number}',
   'mail.payment_failed.body':
     'Le paiement de {amount} pour la commande {number} n’a pas abouti. Aucun montant n’est débité.\n\nRéessayer depuis la commande : {url}\n\nFanours',
+  'mail.shipment_dispatched.subject': 'Votre commande {number} est expédiée',
+  'mail.shipment_dispatched.body':
+    'Votre commande {number} est remise au transporteur.\nSuivre : {url}',
+  'mail.shipment_action_required.subject': 'Commande {number} : une action est requise',
+  'mail.shipment_action_required.body':
+    'Le transporteur signale une action requise pour la commande {number}.\nDétails : {url}',
+  'mail.shipment_delivered.subject': 'Votre commande {number} est livrée',
+  'mail.shipment_delivered.body':
+    'Le transporteur indique que la commande {number} est livrée.\nDétails : {url}',
   'mail.refund_succeeded.subject': 'Remboursement de la commande {number}',
   'mail.refund_succeeded.body':
     'Nous avons remboursé {amount} sur la commande {number}.\n\nVoir la commande : {url}\n\nFanours',
@@ -591,6 +601,9 @@ export const frFR = {
   'notifications.count': '{count, plural, one {# non lue} other {# non lues}}',
   'notifications.type.payment_succeeded': 'Paiement reçu',
   'notifications.type.payment_failed': 'Paiement non abouti',
+  'notifications.type.shipment_dispatched': 'Colis expédié',
+  'notifications.type.shipment_action_required': 'Action requise sur un colis',
+  'notifications.type.shipment_delivered': 'Colis livré',
   'notifications.type.refund_succeeded': 'Remboursement effectué',
   'notifications.type.order_expired': 'Délai de paiement dépassé',
   'notifications.preferences': 'Préférences',

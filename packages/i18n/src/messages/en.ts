@@ -91,6 +91,7 @@ export const en: Messages = {
     'This order can no longer be sold to this country, or one of its items is suspended. No payment was opened. You can cancel the order.',
   'error.coupon_used':
     'This promo code is already used on another of your orders. Cancel this one, then order again without the code.',
+  'error.dispatch_blocked': 'Dispatch is blocked: the file is incomplete or inconsistent.',
   'error.payment_received':
     'Your payment for this order has been received. Do not pay again. Contact us with the order number.',
   'error.rate_limited': 'Too many attempts. Try again later.',
@@ -536,6 +537,15 @@ export const en: Messages = {
   'mail.payment_failed.subject': 'Payment failed for order {number}',
   'mail.payment_failed.body':
     'The payment of {amount} for order {number} did not go through. You have not been charged.\n\nTry again from the order: {url}\n\nFanours',
+  'mail.shipment_dispatched.subject': 'Your order {number} has shipped',
+  'mail.shipment_dispatched.body':
+    'Your order {number} has been handed to the carrier.\nTrack it: {url}',
+  'mail.shipment_action_required.subject': 'Order {number}: action required',
+  'mail.shipment_action_required.body':
+    'The carrier reports that order {number} needs action.\nDetails: {url}',
+  'mail.shipment_delivered.subject': 'Your order {number} has been delivered',
+  'mail.shipment_delivered.body':
+    'The carrier reports that order {number} has been delivered.\nDetails: {url}',
   'mail.refund_succeeded.subject': 'Refund for order {number}',
   'mail.refund_succeeded.body':
     'We refunded {amount} on order {number}.\n\nView the order: {url}\n\nFanours',
@@ -582,6 +592,9 @@ export const en: Messages = {
   'notifications.count': '{count, plural, one {# unread} other {# unread}}',
   'notifications.type.payment_succeeded': 'Payment received',
   'notifications.type.payment_failed': 'Payment failed',
+  'notifications.type.shipment_dispatched': 'Parcel dispatched',
+  'notifications.type.shipment_action_required': 'Action required on a parcel',
+  'notifications.type.shipment_delivered': 'Parcel delivered',
   'notifications.type.refund_succeeded': 'Refund completed',
   'notifications.type.order_expired': 'Payment deadline passed',
   'notifications.preferences': 'Preferences',

@@ -176,7 +176,8 @@ export const ORDER_TRANSITIONS: readonly OrderTransition[] = [
     id: 'T18',
     from: 'customs_action_required',
     to: 'in_transit',
-    roles: ['logistics_operator'],
+    // Le transporteur lève aussi le blocage, par son message signé.
+    roles: ['system', 'logistics_operator'],
     allowsRankDecrease: false,
   },
   { id: 'T19', from: 'in_transit', to: 'delivered', roles: ['system'], allowsRankDecrease: false },
