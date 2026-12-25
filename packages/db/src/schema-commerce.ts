@@ -470,6 +470,7 @@ export const quoteRequest = pgTable('quote_request', {
   snapshot: jsonb('snapshot').notNull(),
   idempotencyKey: text('idempotency_key').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const commerceTables = {

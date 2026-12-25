@@ -1,5 +1,5 @@
 // Miroir typé des migrations du parcours B2B, qui restent la source de vérité.
-import { boolean, char, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, char, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
 const at = (name: string) => timestamp(name, { withTimezone: true });
@@ -46,4 +46,32 @@ export const businessReviewEvent = pgTable('business_review_event', {
   createdAt: stamp('created_at'),
 });
 
-export const businessTables = { businessAccount, businessDocument, businessReviewEvent };
+export const quoteRevision = pgTable('quote_revision', {
+  id: id(),
+  quoteId: uuid('quote_id').notNull(),
+  revisionNo: integer('revision_no').notNull(),
+  content: jsonb('content').notNull(),
+  reason: text('reason').notNull(),
+  validUntil: at('valid_until').notNull(),
+  createdBy: uuid('created_by').notNull(),
+  createdAt: stamp('created_at'),
+  sentBy: uuid('sent_by'),
+  sentAt: at('sent_at'),
+});
+
+export const quoteMessage = pgTable('quote_message', {
+  id: id(),
+  quoteId: uuid('quote_id').notNull(),
+  authorId: uuid('author_id').notNull(),
+  internal: boolean('internal').notNull().default(false),
+  body: text('body').notNull(),
+  createdAt: stamp('created_at'),
+});
+
+export const businessTables = {
+  businessAccount,
+  businessDocument,
+  businessReviewEvent,
+  quoteRevision,
+  quoteMessage,
+};

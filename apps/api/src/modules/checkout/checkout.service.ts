@@ -46,6 +46,7 @@ import {
   type QuoteRequestInput,
 } from './contracts.js';
 import { assertCanHold } from './hold-limits.js';
+import { effectiveStatus } from '../quote/status.js';
 
 export interface CancelActor {
   readonly userId: string;
@@ -594,7 +595,12 @@ export class CheckoutService {
     const [same] = await find();
     if (same) return same;
     await rateLimit(this.deps.redis, `quote:${buyer.userId}`, RATE_LIMITS.quoteRequest);
-    const { quote, lines, charges } = await this.price(buyer, input.shippingAddress.country, null);
+    const {
+      quote,
+      lines,
+      charges,
+      cart: basket,
+    } = await this.price(buyer, input.shippingAddress.country, null);
     if (quote.status === 'blocked') throw new ApiError('conflict');
     const [created] = await this.deps.db
       .insert(quoteRequest)
@@ -610,6 +616,7 @@ export class CheckoutService {
           billingAddress: input.billingAddress ?? input.shippingAddress,
           note: input.note,
           currency: quote.currency,
+          salesMode: basket.salesMode,
           subtotalMinor: quote.subtotalMinor,
           reasons: quote.reasons,
           charges,
@@ -630,7 +637,13 @@ export class CheckoutService {
   /** `userId` absent : vue de l'équipe commerciale. */
   async quoteRequests(userId?: string) {
     const rows = await this.deps.db
-      .select()
+      .select({
+        id: quoteRequest.id,
+        number: quoteRequest.number,
+        status: effectiveStatus,
+        snapshot: quoteRequest.snapshot,
+        createdAt: quoteRequest.createdAt,
+      })
       .from(quoteRequest)
       .where(userId === undefined ? undefined : eq(quoteRequest.userId, userId))
       .orderBy(desc(quoteRequest.createdAt))
@@ -640,7 +653,7 @@ export class CheckoutService {
       return {
         id: row.id,
         number: row.number,
-        status: row.status as 'submitted' | 'closed',
+        status: row.status,
         country: kept.shippingAddress.country,
         createdAt: row.createdAt.toISOString(),
         items: kept.lines.length,

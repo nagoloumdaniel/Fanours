@@ -22,6 +22,8 @@ import {
   ProductChangeController,
   ImportEstimateController,
 } from './modules/compliance/compliance.controller.js';
+import { QuoteAdminController, QuoteController } from './modules/quote/quote.controller.js';
+import { QuoteService } from './modules/quote/quote.service.js';
 import { ComplianceService } from './modules/compliance/compliance.service.js';
 import { CouponsAdminController, CouponsController } from './modules/coupons/coupons.controller.js';
 import { CouponsService } from './modules/coupons/coupons.service.js';
@@ -79,6 +81,8 @@ export class AppModule {
         EmailQueueController,
         BusinessController,
         BusinessAdminController,
+        QuoteController,
+        QuoteAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -104,6 +108,7 @@ export class AppModule {
         PaymentService,
         RefundService,
         BusinessService,
+        QuoteService,
       ],
     };
   }

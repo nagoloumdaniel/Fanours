@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { text } from '../../common/input.js';
 import { locale } from '../catalog/contracts.js';
 import { country } from '../compliance/contracts.js';
+import { QUOTE_STATUSES } from '../quote/status.js';
 import { couponCode } from '../coupons/contracts.js';
 import { currency } from '../pricing/contracts.js';
 
@@ -153,7 +154,7 @@ export const quoteRequestList = z.strictObject({
     z.strictObject({
       id: z.uuid(),
       number: z.string(),
-      status: z.enum(['submitted', 'closed']),
+      status: z.enum(QUOTE_STATUSES),
       country: z.string(),
       createdAt: z.iso.datetime(),
       items: amount,

@@ -206,10 +206,65 @@ export interface OrderDetail extends OrderSummary {
 export interface QuoteRequest {
   readonly id: string;
   readonly number: string;
-  readonly status: 'submitted' | 'closed';
+  readonly status: QuoteStatus;
   readonly country: string;
   readonly createdAt: string;
   readonly items: number;
+}
+
+export type QuoteStatus =
+  | 'submitted'
+  | 'sent'
+  | 'negotiating'
+  | 'expired'
+  | 'rejected'
+  | 'converted'
+  | 'closed';
+
+export interface QuoteOffer {
+  readonly revisionNo: number;
+  readonly validUntil: string;
+  readonly reason: string;
+  readonly currency: string;
+  readonly lines: readonly {
+    readonly variantId: string;
+    readonly sku: string;
+    readonly name: string;
+    readonly quantity: number;
+    readonly unitAmountMinor: number;
+    readonly totalAmountMinor: number;
+  }[];
+  readonly subtotalMinor: number;
+  readonly shippingMinor: number;
+  readonly incoterm: string;
+  readonly minDays: number;
+  readonly maxDays: number;
+  readonly chargesCollectedMinor: number;
+  readonly dueOnDeliveryMinor: number;
+  readonly totalMinor: number;
+  readonly paymentTerms: string;
+  readonly documents: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+export interface QuoteDetail {
+  readonly id: string;
+  readonly number: string;
+  readonly status: QuoteStatus;
+  readonly country: string;
+  readonly createdAt: string;
+  readonly note: string | null;
+  readonly requested: readonly {
+    readonly variantId: string;
+    readonly name: string;
+    readonly quantity: number;
+  }[];
+  readonly revisions: readonly QuoteOffer[];
+  readonly messages: readonly {
+    readonly body: string;
+    readonly fromTeam: boolean;
+    readonly at: string;
+  }[];
 }
 
 export interface PaymentState {

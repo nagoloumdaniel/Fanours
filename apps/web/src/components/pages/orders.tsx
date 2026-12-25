@@ -119,7 +119,14 @@ export function OrdersPage() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
               >
                 <div>
-                  <h3 className="m-0 text-base">{request.number}</h3>
+                  <h3 className="m-0 text-base">
+                    <Link
+                      href={pathFor(locale, `devis/${request.id}`)}
+                      className="inline-flex min-h-11 items-center text-ink underline"
+                    >
+                      {request.number}
+                    </Link>
+                  </h3>
                   <p className="m-0 text-sm text-muted">
                     {date(request.createdAt)} · {name(request.country)}
                   </p>

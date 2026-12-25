@@ -3,6 +3,7 @@ export const PRIVATE_SEGMENTS = [
   'account',
   'checkout',
   'commandes',
+  'devis',
   'factures',
   'forgot-password',
   'login',
