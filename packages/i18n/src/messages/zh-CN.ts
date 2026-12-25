@@ -515,7 +515,7 @@ export const zhCN: Messages = {
   'pay.refresh': '刷新',
   'invoices.title': '发票与收据',
   'invoices.download': '下载 PDF',
-  'invoices.downloadOne': '下载 {number}',
+  'invoices.downloadOne': '下载 PDF {number}',
   'invoices.empty.title': '暂无文件',
   'invoices.empty.description': '付款后，收据和红字凭证会显示在这里。',
   'invoices.ofOrder': '订单 {number}',

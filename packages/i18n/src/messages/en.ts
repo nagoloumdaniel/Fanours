@@ -528,7 +528,7 @@ export const en: Messages = {
   'pay.refresh': 'Refresh',
   'invoices.title': 'Invoices and receipts',
   'invoices.download': 'Download PDF',
-  'invoices.downloadOne': 'Download {number}',
+  'invoices.downloadOne': 'Download PDF {number}',
   'invoices.empty.title': 'No documents',
   'invoices.empty.description': 'Your receipts and credit notes appear here after a payment.',
   'invoices.ofOrder': 'Order {number}',

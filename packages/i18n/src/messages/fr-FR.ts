@@ -537,7 +537,7 @@ export const frFR = {
   'pay.refresh': 'Actualiser',
   'invoices.title': 'Factures et reçus',
   'invoices.download': 'Télécharger le PDF',
-  'invoices.downloadOne': 'Télécharger {number}',
+  'invoices.downloadOne': 'Télécharger le PDF {number}',
   'invoices.empty.title': 'Aucun document',
   'invoices.empty.description': 'Vos reçus et avoirs apparaissent ici après un paiement.',
   'invoices.ofOrder': 'Commande {number}',
