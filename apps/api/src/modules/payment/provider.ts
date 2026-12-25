@@ -48,17 +48,27 @@ export function sign(secret: string, rawBody: string, timestamp: number): string
   return `t=${timestamp},v1=${hmac(secret, `${timestamp}.${rawBody}`)}`;
 }
 
-export function verify(
+/** Signature d'un message reçu, horodatage borné : commune aux prestataires. */
+export function isSigned(
   secret: string,
   rawBody: string,
   header: string | undefined,
   nowSeconds = Math.floor(Date.now() / 1000),
-): ProviderEvent | null {
+): boolean {
   const match = /^t=(\d{1,12}),v1=[0-9a-f]+$/.exec(header ?? '');
-  if (!match) return null;
+  if (!match) return false;
   const timestamp = Number(match[1]);
-  if (Math.abs(nowSeconds - timestamp) > SIGNATURE_TOLERANCE_SECONDS) return null;
-  if (!safeEqual(header!, sign(secret, rawBody, timestamp))) return null;
+  if (Math.abs(nowSeconds - timestamp) > SIGNATURE_TOLERANCE_SECONDS) return false;
+  return safeEqual(header!, sign(secret, rawBody, timestamp));
+}
+
+export function verify(
+  secret: string,
+  rawBody: string,
+  header: string | undefined,
+  nowSeconds?: number,
+): ProviderEvent | null {
+  if (!isSigned(secret, rawBody, header, nowSeconds)) return null;
   try {
     return providerEvent.parse(JSON.parse(rawBody));
   } catch {

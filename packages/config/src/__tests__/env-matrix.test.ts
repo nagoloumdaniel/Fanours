@@ -19,7 +19,7 @@ const validEnv = {
   PAYMENT_PROVIDER: 'stripe',
   PAYMENT_API_KEY: 'x',
   PAYMENT_WEBHOOK_SECRET: 'w'.repeat(16),
-  SHIPPING_PROVIDER: 'stub',
+  SHIPPING_PROVIDER: 'carrier',
   SHIPPING_API_KEY: 'x',
   S3_ENDPOINT: 'http://localhost:9000',
   S3_REGION: 'local',
@@ -52,6 +52,8 @@ describe('paiement', () => {
     for (const APP_ENV of ['staging', 'production']) {
       const source = { ...validEnv, APP_ENV, PAYMENT_PROVIDER: 'sandbox' };
       expect(() => parseEnv(source)).toThrow(/PAYMENT_PROVIDER/);
+      const carrier = { ...validEnv, APP_ENV, SHIPPING_PROVIDER: 'sandbox' };
+      expect(() => parseEnv(carrier)).toThrow(/SHIPPING_PROVIDER/);
     }
   });
 });

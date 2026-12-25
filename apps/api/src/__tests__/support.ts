@@ -14,6 +14,7 @@ import { TEMPLATE_DATABASE } from './global-setup.js';
 
 export const ORIGIN = 'https://shop.fanours.test';
 export const WEBHOOK_SECRET = 'whsec_secret_de_test_0123456789';
+export const CARRIER_SECRET = 'secret_transporteur_de_test_0123456789';
 export const PASSWORD = 'un mot de passe solide';
 
 export interface Harness {
@@ -62,6 +63,8 @@ export async function startHarness(): Promise<Harness> {
       trustProxyHops: 1,
       paymentProvider: 'sandbox',
       paymentWebhookSecret: WEBHOOK_SECRET,
+      shippingProvider: 'sandbox',
+      shippingWebhookSecret: CARRIER_SECRET,
       webServerKey: WEB_SERVER_KEY,
       documentsDir: join(tmpdir(), `fanours-test-${database}`),
     },
