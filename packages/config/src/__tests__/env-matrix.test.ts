@@ -95,3 +95,61 @@ describe('evaluateFlag', () => {
     expect(first).toBeLessThan(100);
   });
 });
+
+describe('CORS_ORIGINS', () => {
+  it('est la source unique des origines, en liste', () => {
+    const env = parseEnv({
+      ...validEnv,
+      CORS_ORIGINS: 'http://localhost:3000, https://a.example:8443',
+    });
+    expect(env.CORS_ORIGINS).toEqual(['http://localhost:3000', 'https://a.example:8443']);
+    expect(envMatrix({ APP_ENV: 'local' })).not.toHaveProperty('corsAllowedOrigins');
+  });
+
+  it.each([
+    '*',
+    'https://*.example.com',
+    'null',
+    'https://a.example/',
+    'https://a.example/path',
+    'https://u:p@a.example',
+    'ftp://a.example',
+    'a.example',
+    ' , ',
+  ])('refuse %s', (origins) => {
+    expect(() => parseEnv({ ...validEnv, CORS_ORIGINS: origins })).toThrow(/CORS_ORIGINS/);
+  });
+});
+
+describe('protocoles des URL', () => {
+  it.each([
+    ['APP_BASE_URL', 'javascript:alert(1)'],
+    ['APP_BASE_URL', 'localhost:3000'],
+    ['CDN_BASE_URL', 'ftp://cdn.example'],
+    ['S3_ENDPOINT', 'mailto:a@b.com'],
+    ['DATABASE_URL', 'http://localhost:5432/db'],
+    ['DATABASE_URL', 'postgres:db'],
+    ['REDIS_URL', 'http://localhost:6379'],
+  ])('refuse %s = %s', (name, value) => {
+    expect(() => parseEnv({ ...validEnv, [name]: value })).toThrow(new RegExp(name));
+  });
+
+  it('accepte postgresql et rediss', () => {
+    const run = () =>
+      parseEnv({ ...validEnv, DATABASE_URL: 'postgresql://h/db', REDIS_URL: 'rediss://h:6379' });
+    expect(run).not.toThrow();
+  });
+
+  it.each(['staging', 'production'])('exige https en %s', (APP_ENV) => {
+    const secure = {
+      ...validEnv,
+      APP_ENV,
+      APP_BASE_URL: 'https://a.example',
+      CDN_BASE_URL: 'https://cdn.example',
+    };
+    expect(() => parseEnv(secure)).not.toThrow();
+    for (const name of ['APP_BASE_URL', 'CDN_BASE_URL']) {
+      expect(() => parseEnv({ ...secure, [name]: 'http://a.example' })).toThrow(new RegExp(name));
+    }
+  });
+});

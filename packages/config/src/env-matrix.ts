@@ -8,7 +8,6 @@ export interface EnvMatrix {
   readonly traceSampleRatioOnError: number;
   readonly hstsEnabled: boolean;
   readonly sessionCookieSecure: boolean;
-  readonly corsAllowedOrigins: readonly string[];
   readonly piiScanEnabled: boolean;
 }
 
@@ -20,7 +19,6 @@ const MATRICES: Record<EnvName, Omit<EnvMatrix, 'env'>> = {
     traceSampleRatioOnError: 1,
     hstsEnabled: false,
     sessionCookieSecure: false,
-    corsAllowedOrigins: ['http://localhost:3000', 'http://localhost:3001'],
     piiScanEnabled: false,
   },
   test: {
@@ -30,7 +28,6 @@ const MATRICES: Record<EnvName, Omit<EnvMatrix, 'env'>> = {
     traceSampleRatioOnError: 1,
     hstsEnabled: false,
     sessionCookieSecure: false,
-    corsAllowedOrigins: ['http://localhost:3000'],
     piiScanEnabled: true,
   },
   staging: {
@@ -40,7 +37,6 @@ const MATRICES: Record<EnvName, Omit<EnvMatrix, 'env'>> = {
     traceSampleRatioOnError: 1,
     hstsEnabled: false,
     sessionCookieSecure: true,
-    corsAllowedOrigins: ['https://staging.fanours.nagoloum.dev'],
     piiScanEnabled: true,
   },
   production: {
@@ -50,7 +46,6 @@ const MATRICES: Record<EnvName, Omit<EnvMatrix, 'env'>> = {
     traceSampleRatioOnError: 1,
     hstsEnabled: true,
     sessionCookieSecure: true,
-    corsAllowedOrigins: ['https://fanours.nagoloum.dev'],
     piiScanEnabled: true,
   },
 };

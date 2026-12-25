@@ -4,35 +4,72 @@ export const ENV_NAMES = ['local', 'test', 'staging', 'production'] as const;
 
 export type EnvName = (typeof ENV_NAMES)[number];
 
+// z.url() seul accepte javascript:, mailto: et « localhost:3000 ».
+function urlWith(protocol: RegExp) {
+  return z.url({ protocol }).regex(/^[a-z]+:\/\//i, 'URL attendue avec ://');
+}
+
+const httpUrl = urlWith(/^https?$/);
+
+// Origine exacte : schéma, hôte et port, sans joker, chemin ni identifiants.
+function isExactOrigin(value: string): boolean {
+  if (value.includes('*') || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return /^https?:$/.test(url.protocol) && url.origin === value;
+}
+
+const corsOrigins = z
+  .string()
+  .transform((value) =>
+    value
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.string().refine(isExactOrigin, 'origine http(s) exacte attendue')).min(1));
+
 // Pas de `.strict()` : process.env contient toujours des variables système (PATH…).
-export const envSchema = z.object({
-  APP_ENV: z.enum(ENV_NAMES),
-  APP_BASE_URL: z.url(),
-  CORS_ORIGINS: z.string().min(1),
-  DATABASE_URL: z.url(),
-  REDIS_URL: z.url(),
-  SESSION_SECRET: z.string().min(32),
-  LOG_HASH_KEY: z.string().min(32),
-  CONSENT_SECRET: z.string().min(32),
-  KMS_KEY_ARN: z.string().min(1),
-  EMAIL_PROVIDER: z.string().min(1),
-  EMAIL_API_KEY: z.string().min(1),
-  PAYMENT_PROVIDER: z.string().min(1),
-  PAYMENT_API_KEY: z.string().min(1),
-  PAYMENT_WEBHOOK_SECRET: z.string().min(16),
-  SHIPPING_PROVIDER: z.string().min(1),
-  SHIPPING_API_KEY: z.string().min(1),
-  S3_ENDPOINT: z.url(),
-  S3_REGION: z.string().min(1),
-  S3_BUCKET_PUBLIC: z.string().min(1),
-  S3_BUCKET_PRIVATE: z.string().min(1),
-  S3_ACCESS_KEY_ID: z.string().min(1),
-  S3_SECRET_ACCESS_KEY: z.string().min(1),
-  CDN_BASE_URL: z.url(),
-  SENTRY_DSN: z.string(),
-  OTEL_EXPORTER_OTLP_ENDPOINT: z.string(),
-  ANALYTICS_WRITE_KEY: z.string().min(1),
-});
+export const envSchema = z
+  .object({
+    APP_ENV: z.enum(ENV_NAMES),
+    APP_BASE_URL: httpUrl,
+    CORS_ORIGINS: corsOrigins,
+    DATABASE_URL: urlWith(/^postgres(ql)?$/),
+    REDIS_URL: urlWith(/^rediss?$/),
+    SESSION_SECRET: z.string().min(32),
+    LOG_HASH_KEY: z.string().min(32),
+    CONSENT_SECRET: z.string().min(32),
+    KMS_KEY_ARN: z.string().min(1),
+    EMAIL_PROVIDER: z.string().min(1),
+    EMAIL_API_KEY: z.string().min(1),
+    PAYMENT_PROVIDER: z.string().min(1),
+    PAYMENT_API_KEY: z.string().min(1),
+    PAYMENT_WEBHOOK_SECRET: z.string().min(16),
+    SHIPPING_PROVIDER: z.string().min(1),
+    SHIPPING_API_KEY: z.string().min(1),
+    S3_ENDPOINT: httpUrl,
+    S3_REGION: z.string().min(1),
+    S3_BUCKET_PUBLIC: z.string().min(1),
+    S3_BUCKET_PRIVATE: z.string().min(1),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    CDN_BASE_URL: httpUrl,
+    SENTRY_DSN: z.string(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string(),
+    ANALYTICS_WRITE_KEY: z.string().min(1),
+  })
+  .superRefine((env, context) => {
+    if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'production') return;
+    for (const name of ['APP_BASE_URL', 'CDN_BASE_URL'] as const) {
+      if (!/^https:/i.test(env[name])) {
+        context.addIssue({
+          code: 'custom',
+          path: [name],
+          message: `https obligatoire en ${env.APP_ENV}`,
+        });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 
