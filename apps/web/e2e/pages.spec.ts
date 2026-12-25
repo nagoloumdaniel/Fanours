@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { expectNoScroll, expectStillOnHover, watchErrors } from './support';
 
+let nextAddress = 0;
+
+test.beforeEach(async ({ context }) => {
+  // Une adresse par test : les limites de débit ne se cumulent pas.
+  await context.setExtraHTTPHeaders({ 'x-forwarded-for': `10.60.0.${(nextAddress += 1)}` });
+});
+
 const AUTH = ['login', 'register', 'verify-email', 'forgot-password', 'reset-password'];
 const SITE = [
   '',

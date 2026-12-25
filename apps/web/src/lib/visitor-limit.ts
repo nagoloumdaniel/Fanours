@@ -1,5 +1,7 @@
 // Le rendu serveur partage un seul quota d'API : un visiteur ne doit pas l'épuiser.
 export const PAGE_LIMIT = 300;
+// Préchargements et navigations internes : environ 15 par page affichée.
+export const FETCH_LIMIT = 1500;
 const WINDOW_MS = 60_000;
 const MAX_TRACKED = 10_000;
 
@@ -18,15 +20,17 @@ export function visitorOf(forwardedFor: string | null): string {
 }
 
 /** Renvoie 0 si la page est servie, sinon le délai en secondes. */
-export function pageRetryAfter(visitor: string, now = Date.now()): number {
-  let window = windows.get(visitor);
+export function pageRetryAfter(visitor: string, fetched = false, now = Date.now()): number {
+  const key = fetched ? `fetch ${visitor}` : visitor;
+  const limit = fetched ? FETCH_LIMIT : PAGE_LIMIT;
+  let window = windows.get(key);
   if (!window || window.until <= now) {
     // La plus ancienne entrée sort : la mémoire reste bornée.
     if (windows.size >= MAX_TRACKED) windows.delete(windows.keys().next().value!);
     window = { count: 0, until: now + WINDOW_MS };
-    windows.delete(visitor);
-    windows.set(visitor, window);
+    windows.delete(key);
+    windows.set(key, window);
   }
   window.count += 1;
-  return window.count > PAGE_LIMIT ? Math.ceil((window.until - now) / 1000) : 0;
+  return window.count > limit ? Math.ceil((window.until - now) / 1000) : 0;
 }

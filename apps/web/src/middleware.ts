@@ -13,7 +13,11 @@ export function middleware(request: NextRequest): NextResponse {
   const routed = routeToLocale(pathname.split('/')[1] ?? '');
   const locale = routed ?? detectLocaleFromAcceptLanguage(request.headers.get('accept-language'));
 
-  const retryAfter = pageRetryAfter(visitorOf(request.headers.get('x-forwarded-for')));
+  // Next retire ses en-têtes de préchargement avant le middleware : seul `fetch` se reconnaît.
+  const retryAfter = pageRetryAfter(
+    visitorOf(request.headers.get('x-forwarded-for')),
+    request.headers.get('sec-fetch-dest') === 'empty',
+  );
   if (retryAfter > 0) {
     return new NextResponse(DICTIONARIES[locale]['error.rate_limited'], {
       status: 429,
