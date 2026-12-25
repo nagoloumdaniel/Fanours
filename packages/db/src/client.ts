@@ -7,13 +7,18 @@ export type Database = NodePgDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export function createPool(connectionString: string): Pool {
-  return new Pool({
+  const pool = new Pool({
     connectionString,
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     application_name: 'fanours',
   });
+  // Sans écouteur, une connexion inactive coupée (redémarrage de la base) arrête le processus.
+  pool.on('error', (error: Error & { code?: string }) => {
+    process.stderr.write(`Connexion PostgreSQL perdue (${error.code ?? error.name}).\n`);
+  });
+  return pool;
 }
 
 export function createDb(pool: Pool): Database {
