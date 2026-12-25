@@ -41,7 +41,6 @@ describe('expédition', () => {
     expect((await world.logistics.post(`/v1/admin/orders/${id}/confirm`)).status).toBe(403);
     expect((await confirm(id)).status).toBe(200);
 
-    await classify(h, world.variantId, null);
     const refused = await dispatch(id, body);
     expect(refused.status).toBe(409);
     expect(refused.body.error).toMatchObject({
@@ -49,7 +48,7 @@ describe('expédition', () => {
       details: { hs_not_confirmed: expect.any(String) as string },
     });
 
-    await classify(h, world.variantId, '691110');
+    await classify(h, world, '691110');
     const light = { ...body, packages: [{ ...body.packages[0]!, weightG: 1 }] };
     expect((await dispatch(id, light)).body.error).toMatchObject({
       details: { weight_incoherent: expect.any(String) as string },
@@ -69,7 +68,7 @@ describe('expédition', () => {
   it('exige les documents que la règle ou le produit demandent', async () => {
     const { id } = await paidOrder(h, world, 'documents');
     await confirm(id);
-    await classify(h, world.variantId, '691110');
+    await classify(h, world, '691110');
     await h.owner.query(`UPDATE product_compliance SET required_documents = '{certificat-essai}'`);
     const body = await shipmentBody(world, id);
     expect((await dispatch(id, body)).body.error).toMatchObject({
@@ -83,7 +82,7 @@ describe('expédition', () => {
   it('part une seule fois, aux valeurs payées, et se suit malgré le désordre', async () => {
     const { client, id } = await paidOrder(h, world, 'suivie');
     await confirm(id);
-    await classify(h, world.variantId, '691110');
+    await classify(h, world, '691110');
     const body = await shipmentBody(world, id);
     const both = await Promise.all([dispatch(id, body), dispatch(id, body)]);
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
@@ -140,7 +139,7 @@ describe('expédition', () => {
   it('simule le suivi en bac à sable, par l’équipe seulement', async () => {
     const { client, id } = await paidOrder(h, world, 'simulee');
     await confirm(id);
-    await classify(h, world.variantId, '691110');
+    await classify(h, world, '691110');
     await dispatch(id, await shipmentBody(world, id));
     const { shipment } = await view(id);
     const path = `/v1/admin/shipments/${shipment!.id}/sandbox-events`;

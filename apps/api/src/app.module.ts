@@ -22,6 +22,7 @@ import {
   ProductChangeController,
   ImportEstimateController,
 } from './modules/compliance/compliance.controller.js';
+import { HsReviewController } from './modules/compliance/hs-review.controller.js';
 import { QuoteAdminController, QuoteController } from './modules/quote/quote.controller.js';
 import { QuoteService } from './modules/quote/quote.service.js';
 import { ComplianceService } from './modules/compliance/compliance.service.js';
@@ -73,6 +74,7 @@ export class AppModule {
         ImportEstimateController,
         ComplianceAdminController,
         ProductChangeController,
+        HsReviewController,
         CouponsController,
         CouponsAdminController,
         FxController,

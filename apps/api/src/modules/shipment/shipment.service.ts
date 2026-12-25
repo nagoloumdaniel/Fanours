@@ -1,9 +1,10 @@
 // Remise au transporteur et suivi. Les contrôles douaniers passent avant tout appel.
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   businessAccount,
+  hsReview,
   notify,
   orderLine,
   orders,
@@ -297,6 +298,19 @@ export class ShipmentService {
           rows.map((row) => row.product.id),
         ),
       );
+    const reviews = await tx
+      .select()
+      .from(hsReview)
+      .where(
+        and(
+          eq(hsReview.status, 'confirmed'),
+          inArray(
+            hsReview.productId,
+            rows.map((row) => row.product.id),
+          ),
+        ),
+      )
+      .orderBy(desc(hsReview.reviewedAt));
     const values = paidValues(
       rows.map(({ line }) => numericToMinor(line.lineTotal, order.currency)),
       (order.snapshot as Kept).discountMinor,
@@ -310,8 +324,14 @@ export class ShipmentService {
         for (const name of sheet?.requiredDocuments ?? []) documents.add(name);
       }
       for (const name of item.requiredDocuments) documents.add(name);
-      // Seul un code saisi et relu par une personne compte.
-      const reviewed = [variant, general].find((sheet) => sheet?.hsCodeValidated);
+      // Seul un code confirmé à deux personnes compte ; une fiche qui en porte un
+      // autre depuis doit repasser en revue.
+      const codes = reviews.filter((review) => review.productId === item.id);
+      const confirmed = (
+        codes.find((review) => review.variantId === line.variantId) ??
+        codes.find((review) => review.variantId === null)
+      )?.hsCode;
+      const current = variant?.hsCodeValidated ?? general?.hsCodeValidated;
       return {
         orderLineId: line.id,
         productId: item.id,
@@ -321,7 +341,7 @@ export class ShipmentService {
         quantity: line.qty,
         valueMinor: values[index]!,
         netWeightG: (weightG ?? item.netWeightG) * line.qty,
-        hsCode: reviewed?.reviewedBy ? reviewed.hsCodeValidated : null,
+        hsCode: confirmed && (!current || current === confirmed) ? confirmed : null,
         origin: variant?.originCountry ?? general?.originCountry ?? item.originCountry,
       } satisfies DossierLine & { variantId: string };
     });

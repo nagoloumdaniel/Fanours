@@ -137,7 +137,22 @@ export const couponRedemption = pgTable('coupon_redemption', {
   createdAt: createdAt(),
 });
 
+export const hsReview = pgTable('hs_review', {
+  id: id(),
+  productId: uuid('product_id').notNull(),
+  variantId: uuid('variant_id'),
+  hsCode: char('hs_code', { length: 6 }).notNull(),
+  sourceUrl: text('source_url').notNull(),
+  status: text('status').notNull().default('suggested'),
+  requestedBy: uuid('requested_by').notNull(),
+  reviewedBy: uuid('reviewed_by'),
+  reviewedAt: at('reviewed_at'),
+  note: text('note'),
+  createdAt: createdAt(),
+});
+
 export const complianceTables = {
+  hsReview,
   tradeCountry,
   countryRegistry,
   tradeRule,

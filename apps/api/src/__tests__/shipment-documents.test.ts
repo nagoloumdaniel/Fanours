@@ -93,7 +93,7 @@ describe('téléchargement', () => {
     // Sans envoi, aucun document.
     expect((await client.post(link, {})).status).toBe(404);
     await world.sender.post(`/v1/admin/orders/${id}/confirm`);
-    await classify(h, world.variantId, '691110');
+    await classify(h, world, '691110');
     await world.logistics.post(`/v1/admin/orders/${id}/shipment`, await shipmentBody(world, id));
 
     const { url } = dataOf<{ url: string }>(await client.post(link, {}));

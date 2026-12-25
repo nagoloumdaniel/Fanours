@@ -73,6 +73,7 @@ describe('migrations', () => {
       'fx_rate',
       'home_slide',
       'home_slide_translation',
+      'hs_review',
       'inventory_item',
       'inventory_movement',
       'invoice',

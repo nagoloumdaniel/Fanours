@@ -12,6 +12,7 @@ export async function shippingWorld(h: Harness) {
     logistics: await staff(h, 'logistique@example.test', 'logistics_operator'),
     compliance: await staff(h, 'conformite@example.test', 'compliance_manager'),
     finance: await staff(h, 'finance@example.test', 'finance_manager'),
+    reviewer: await staff(h, 'relecture@example.test', 'compliance_manager'),
   };
 }
 export type ShippingWorld = Awaited<ReturnType<typeof shippingWorld>>;
@@ -33,17 +34,24 @@ export async function paidOrder(h: Harness, world: ShippingWorld, name: string) 
   return { client: made.client, id };
 }
 
-/** Fiche douanière saisie par la conformité (la revue du code SH la remplira). */
-export async function classify(h: Harness, variantId: string, hsCode: string | null) {
-  await h.owner.query(
-    `INSERT INTO product_compliance
-       (product_id, hs_code_validated, origin_country, reviewed_by, reviewed_at)
-     SELECT v.product_id, $2, 'CN', u.id, now() FROM product_variant v, "user" u
-      WHERE v.id = $1 AND u.email_normalized = 'conformite@example.test'
-     ON CONFLICT (product_id, variant_id)
-       DO UPDATE SET hs_code_validated = excluded.hs_code_validated`,
-    [variantId, hsCode],
+/** Code SH proposé par une personne, confirmé par une autre. */
+export async function classify(h: Harness, world: ShippingWorld, hsCode: string) {
+  const { rows } = await h.owner.query<{ product_id: string }>(
+    'SELECT product_id FROM product_variant WHERE id = $1',
+    [world.variantId],
   );
+  const made = await world.compliance.post('/v1/admin/hs-reviews', {
+    productId: rows[0]!.product_id,
+    hsCode,
+    sourceUrl: 'https://douane.example.test/avis',
+  });
+  expect(made.status).toBe(201);
+  const { id } = dataOf<{ id: string }>(made);
+  const decided = await world.reviewer.post(`/v1/admin/hs-reviews/${id}/decision`, {
+    decision: 'confirm',
+    note: 'Avis relu',
+  });
+  expect(decided.status).toBe(200);
 }
 
 export interface ShipmentView {
