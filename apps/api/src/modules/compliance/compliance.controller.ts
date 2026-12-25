@@ -80,6 +80,7 @@ export class ImportEstimateController {
       lowMinor: result.lowMinor,
       highMinor: result.highMinor,
       documents: [...result.documents],
+      warnings: [...result.warnings],
     });
   }
 }

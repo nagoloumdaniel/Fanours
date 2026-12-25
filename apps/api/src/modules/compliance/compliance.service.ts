@@ -229,9 +229,8 @@ export class ComplianceService {
     let before: unknown;
 
     if (change.action === 'create_rule') {
-      const { key, countryCode, ruleType, scope, categoryId, productId, hsPrefix, priority } =
-        change;
-      const rule = { key, countryCode, ruleType, scope, categoryId, productId, hsPrefix, priority };
+      // La version est écrite à part ; l'action n'est pas une colonne.
+      const rule = { ...change, action: undefined, version: undefined };
       const [created] = await tx
         .insert(tradeRule)
         .values({ ...rule, approvalId })

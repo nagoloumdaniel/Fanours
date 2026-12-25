@@ -248,3 +248,15 @@ describe('conditions du pays', () => {
     expect(result.reasons).toEqual(['tax_id_required']);
   });
 });
+
+describe('avertissement', () => {
+  it('s’affiche sans changer le statut ni le montant', () => {
+    const warning = rule('w', 'warning', [
+      version({ id: 'w-v', calculationMode: 'none', rateBps: null, note: 'Essai' }),
+    ]);
+    const result = assessImport(input({ rules: [vat(), duty(), warning] }));
+    expect(result.status).toBe('confirmed');
+    expect(result.warnings).toEqual(['Essai']);
+    expect(result.totalMinor).toBe(assessImport(input()).totalMinor);
+  });
+});

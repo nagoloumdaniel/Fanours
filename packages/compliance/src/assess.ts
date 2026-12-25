@@ -82,6 +82,8 @@ export interface Assessment {
   readonly lowMinor: number | null;
   readonly highMinor: number | null;
   readonly documents: readonly string[];
+  /** Avertissements saisis par la conformité, sans effet sur le montant. */
+  readonly warnings: readonly string[];
   readonly alerts: readonly RuleAlert[];
 }
 
@@ -92,7 +94,13 @@ interface Group {
 }
 
 const MONETARY: readonly RuleType[] = ['duty', 'flat_fee', 'vat'];
-const OPTIONAL_TYPES: readonly RuleType[] = ['flat_fee', 'prohibition', 'license', 'documentation'];
+const OPTIONAL_TYPES: readonly RuleType[] = [
+  'flat_fee',
+  'prohibition',
+  'license',
+  'documentation',
+  'warning',
+];
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 const weakest = (values: readonly Certainty[]): Certainty =>
@@ -106,6 +114,7 @@ export function assessImport(input: AssessInput): Assessment {
   const reasons = new Set<QuoteReason>();
   const alerts = new Map<string, RuleAlert>();
   const documents = new Set<string>(input.country?.requiredDocuments);
+  const warnings = new Set<string>();
   const groups = new Map<string, Group>();
   let incomplete = false;
 
@@ -140,8 +149,9 @@ export function assessImport(input: AssessInput): Assessment {
         }
       } else if (type === 'prohibition') reasons.add('product_prohibited');
       else if (type === 'license') reasons.add('license_required');
-      else if (type === 'documentation') {
-        if (found.version.note) documents.add(found.version.note);
+      else if (type === 'documentation' || type === 'warning') {
+        const list = type === 'warning' ? warnings : documents;
+        if (found.version.note) list.add(found.version.note);
       } else {
         const group = groups.get(found.version.id) ?? {
           rule: found.rule,
@@ -266,6 +276,7 @@ export function assessImport(input: AssessInput): Assessment {
     lowMinor: total((c) => c.lowMinor),
     highMinor: total((c) => c.highMinor),
     documents: [...documents],
+    warnings: [...warnings],
     alerts: [...alerts.values()],
   };
 }

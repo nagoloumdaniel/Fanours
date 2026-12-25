@@ -14,6 +14,7 @@ export const RULE_TYPES = [
   'prohibition',
   'license',
   'documentation',
+  'warning',
 ] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
 

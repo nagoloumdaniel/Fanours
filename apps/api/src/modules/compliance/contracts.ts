@@ -19,6 +19,19 @@ const bps = z.number().int().min(0).max(100_000).nullable().default(null);
 const minor = z.number().int().min(0).max(1_000_000_000_000).nullable().default(null);
 const instant = z.iso.datetime().nullable().default(null);
 
+export const INCOTERMS = [
+  'EXW',
+  'FCA',
+  'FOB',
+  'CFR',
+  'CIF',
+  'CPT',
+  'CIP',
+  'DAP',
+  'DPU',
+  'DDP',
+] as const;
+
 const version = z.strictObject({
   validFrom: z.iso.datetime(),
   validTo: instant,
@@ -49,6 +62,8 @@ export const ruleChange = z.discriminatedUnion('action', [
     scope: z.enum(RULE_SCOPES),
     categoryId: z.uuid().nullable().default(null),
     productId: z.uuid().nullable().default(null),
+    salesMode: z.enum(SALES_MODES).nullable().default(null),
+    incoterm: z.enum(INCOTERMS).nullable().default(null),
     hsPrefix: z
       .string()
       .regex(/^\d{2,10}$/)
@@ -67,19 +82,6 @@ export const ruleChange = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('retire_rule'), ruleId: z.uuid() }),
 ]);
 export type RuleChange = z.infer<typeof ruleChange>;
-
-export const INCOTERMS = [
-  'EXW',
-  'FCA',
-  'FOB',
-  'CFR',
-  'CIF',
-  'CPT',
-  'CIP',
-  'DAP',
-  'DPU',
-  'DDP',
-] as const;
 
 export const countryChange = z
   .strictObject({
@@ -174,4 +176,5 @@ export const estimateOutput = z.strictObject({
   lowMinor: amount,
   highMinor: amount,
   documents: z.array(z.string()),
+  warnings: z.array(z.string()),
 });

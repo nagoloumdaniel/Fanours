@@ -105,6 +105,7 @@ export const checkoutQuote = z.strictObject({
   totalMinor: amount.nullable(),
   display: z.strictObject({ currency: z.string(), totalMinor: amount }).nullable(),
   documents: z.array(z.string()),
+  warnings: z.array(z.string()),
 });
 export type CheckoutQuote = z.infer<typeof checkoutQuote>;
 

@@ -229,6 +229,7 @@ export class CheckoutService {
           ? { currency: converted.display.currency, totalMinor: converted.display.amountMinor }
           : null,
         documents: [...result.documents],
+        warnings: [...result.warnings],
       },
     };
   }
@@ -337,6 +338,7 @@ export class CheckoutService {
       // Versions de règles : de quoi justifier chaque montant plus tard.
       charges,
       documents: quote.documents,
+      warnings: quote.warnings,
       holdExpiresAt: new Date(new Date(now).getTime() + ORDER_HOLD_SECONDS * 1000).toISOString(),
     };
     const [order] = await tx

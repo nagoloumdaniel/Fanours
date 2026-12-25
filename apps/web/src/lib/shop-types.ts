@@ -96,6 +96,7 @@ export interface ImportEstimate {
   }[];
   readonly totalMinor: number | null;
   readonly documents: readonly string[];
+  readonly warnings: readonly string[];
 }
 
 export interface CartLine {
@@ -167,6 +168,7 @@ export interface CheckoutQuote {
   readonly totalMinor: number | null;
   readonly display: { currency: string; totalMinor: number } | null;
   readonly documents: readonly string[];
+  readonly warnings: readonly string[];
 }
 
 export type OrderStatus = string;

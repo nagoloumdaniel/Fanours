@@ -843,6 +843,8 @@ Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : closed_a
 | `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
 | `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
 | `created_at` | timestamp with time zone | oui | `now()` |  |
+| `sales_mode` | text | non | aucun | CHECK wholesale, retail |
+| `incoterm` | text | non | aucun | CHECK liste Incoterms |
 
 ## `trade_rule_version`
 

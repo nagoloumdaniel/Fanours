@@ -46,6 +46,8 @@ export const tradeRule = pgTable('trade_rule', {
   categoryId: uuid('category_id'),
   productId: uuid('product_id'),
   hsPrefix: text('hs_prefix'),
+  salesMode: text('sales_mode'),
+  incoterm: text('incoterm'),
   priority: integer('priority').notNull().default(100),
   isActive: boolean('is_active').notNull().default(true),
   approvalId: uuid('approval_id'),

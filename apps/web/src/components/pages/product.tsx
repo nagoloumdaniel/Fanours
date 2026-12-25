@@ -85,6 +85,11 @@ function Estimate({
                 </div>
               </dl>
             )}
+            {data.warnings.map((warning) => (
+              <p key={warning} className="m-0 text-muted">
+                {warning}
+              </p>
+            ))}
             {data.documents.length > 0 && (
               <p className="m-0 text-muted">
                 {t('import.documents')} : {data.documents.join(', ')}
