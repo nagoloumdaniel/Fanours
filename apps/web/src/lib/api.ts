@@ -24,13 +24,13 @@ export interface Session {
 /** Appel à l'API, sur la même origine. Aucune réponse n'est mise en cache. */
 export async function api<T>(
   path: string,
-  { body, csrf }: { body?: unknown; csrf?: string } = {},
+  { body, csrf, method }: { body?: unknown; csrf?: string; method?: 'PATCH' | 'DELETE' } = {},
 ): Promise<T> {
   let response: Response;
   let payload: unknown;
   try {
     response = await fetch(`/api/v1/${path}`, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
       headers: {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }),

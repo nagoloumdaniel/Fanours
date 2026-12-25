@@ -65,6 +65,14 @@ export function AccountPage() {
           </dd>
         </div>
       </dl>
+      <nav aria-label={t('account.title')} className="flex flex-wrap gap-3">
+        <Link href={pathFor(locale, 'commandes')} className={buttonClass('secondary')}>
+          {t('orders.title')}
+        </Link>
+        <Link href={pathFor(locale, 'account/adresses')} className={buttonClass('secondary')}>
+          {t('address.title')}
+        </Link>
+      </nav>
       <div className="flex flex-wrap gap-3">
         {!mfaEnabled && (
           <Link href={pathFor(locale, 'mfa/setup')} className={buttonClass('primary')}>

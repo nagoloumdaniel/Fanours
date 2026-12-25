@@ -3,7 +3,10 @@ import { buttonClass } from '@fanours/ui';
 import { ClipboardCheck, Globe, Layers, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { pathFor } from '@/lib/locale';
+import type { Category, SearchItem, Slide } from '@/lib/shop-types';
 import { CartonStack } from '../carton-stack';
+import { HomeSlides } from '../shop/home-slides';
+import { CategoryGrid, ProductGrid } from '../shop/tiles';
 
 export const BENEFITS = [
   ['moq', Layers],
@@ -12,7 +15,18 @@ export const BENEFITS = [
   ['incoterms', Truck],
 ] as const;
 
-export function HomePage({ locale }: { readonly locale: Locale }) {
+export interface HomeContent {
+  readonly slides?: readonly Slide[];
+  readonly categories?: readonly Category[];
+  readonly featured?: readonly SearchItem[];
+}
+
+export function HomePage({
+  locale,
+  slides = [],
+  categories = [],
+  featured = [],
+}: HomeContent & { readonly locale: Locale }) {
   const t = createTranslator(locale);
   return (
     <div className="flex flex-col gap-16 md:gap-24">
@@ -36,6 +50,26 @@ export function HomePage({ locale }: { readonly locale: Locale }) {
         </div>
         <CartonStack className="hidden w-full max-w-md justify-self-end text-muted lg:block" />
       </section>
+
+      {slides.length > 0 && <HomeSlides slides={slides} />}
+
+      {categories.length > 0 && (
+        <section aria-labelledby="home-categories" className="flex flex-col gap-4">
+          <h2 id="home-categories" className="m-0 text-2xl">
+            {t('home.categories.title')}
+          </h2>
+          <CategoryGrid categories={categories.filter((category) => !category.parentId)} />
+        </section>
+      )}
+
+      {featured.length > 0 && (
+        <section aria-labelledby="home-featured" className="flex flex-col gap-4">
+          <h2 id="home-featured" className="m-0 text-2xl">
+            {t('home.featured.title')}
+          </h2>
+          <ProductGrid items={featured} />
+        </section>
+      )}
 
       <dl className="m-0 grid gap-x-12 gap-y-8 md:grid-cols-2">
         {BENEFITS.map(([name, Icon]) => (

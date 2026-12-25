@@ -29,7 +29,10 @@ export function LoginForm() {
     const { state } = await api<{ state: SessionState }>('auth/signin', {
       body: { email, password },
     });
-    router.push(pathFor(locale, routeFor(state)));
+    // Seule destination reprise de l'adresse : le paiement, jamais un chemin libre.
+    const next = new URLSearchParams(window.location.search).get('next');
+    const resume = state === 'authenticated' && next === 'checkout';
+    router.push(pathFor(locale, resume ? 'checkout' : routeFor(state)));
   });
 
   return (

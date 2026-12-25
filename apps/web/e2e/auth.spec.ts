@@ -68,7 +68,10 @@ async function enroll(page: Page, check: boolean) {
   if (check) await expectNoScroll(page, 'mfa/setup code');
   await typeCode(page, totp(secret));
   await click(page, 'Activer');
-  await expect(page.getByRole('heading', { name: 'Codes de récupération' })).toBeVisible();
+  // Dix codes de récupération sont hachés avec Argon2 : plusieurs secondes sur un poste chargé.
+  await expect(page.getByRole('heading', { name: 'Codes de récupération' })).toBeVisible({
+    timeout: 30_000,
+  });
   if (check) await expectNoScroll(page, 'mfa/setup codes');
 
   const [download] = await Promise.all([
