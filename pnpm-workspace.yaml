@@ -17,3 +17,6 @@ allowBuilds:
 # Correctifs de sécurité de dépendances transitives (pnpm audit).
 overrides:
   'postcss@<8.5.23': '^8.5.23'
+  '@esbuild-kit/core-utils>esbuild': '^0.25.0'
+  'glob@>=13.0.5 <=14.0.5': '^14.0.6'
+  'minimatch@>=7.0.0 <=11.0.7': '^11.0.8'
