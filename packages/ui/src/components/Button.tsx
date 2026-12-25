@@ -23,7 +23,7 @@ const base = cx(
 
 const variants: Readonly<Record<ButtonVariant, string>> = {
   primary:
-    'border-transparent bg-linear-135 from-primary to-cta-end text-on-primary enabled:hover:-translate-y-px enabled:hover:shadow-accent',
+    'border-transparent bg-linear-135 from-primary to-cta-end text-on-primary enabled:hover:shadow-accent',
   secondary:
     'border-line-strong bg-surface text-ink enabled:hover:border-primary enabled:hover:bg-surface-secondary',
   ghost:
