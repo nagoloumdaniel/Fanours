@@ -28,7 +28,8 @@ Conventional Commits 1.0. Les scopes autorisés sont dans `commitlint.config.mjs
 pnpm build
 pnpm typecheck
 pnpm lint
-pnpm test:unit
+pnpm test
+pnpm test:e2e
 pnpm format:check
 ```
 
