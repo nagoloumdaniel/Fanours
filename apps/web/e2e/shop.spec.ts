@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { lastMail, newEmail, PASSWORD, watchErrors } from './support';
+import { account, addMug, choose, click, field, fillAddress, signIn } from './shop-support';
+import { newEmail, watchErrors } from './support';
 
 let nextAddress = 0;
 let errors: string[] = [];
@@ -11,49 +12,6 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 test.afterEach(() => expect(errors).toEqual([]));
-
-const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
-const field = (page: Page, name: string) => page.getByLabel(new RegExp(`^${name}( \\*)?$`)).first();
-
-async function choose(page: Page, label: string, option: string | RegExp) {
-  await page.getByRole('combobox', { name: new RegExp(`^${label}`) }).click();
-  await page.getByRole('option', { name: option }).click();
-}
-
-async function account(page: Page, email: string) {
-  await page.goto('/fr/register');
-  await field(page, 'Adresse e-mail').fill(email);
-  await field(page, 'Nouveau mot de passe').fill(PASSWORD);
-  await click(page, 'Créer mon compte');
-  const { link } = await lastMail(email, 'email_verification');
-  await page.goto(link);
-  await field(page, 'Mot de passe').fill(PASSWORD);
-  await click(page, 'Confirmer mon adresse');
-  await expect(page.getByRole('heading', { name: 'Adresse confirmée' })).toBeVisible();
-}
-
-async function signIn(page: Page, email: string) {
-  await field(page, 'Adresse e-mail').fill(email);
-  await field(page, 'Mot de passe').fill(PASSWORD);
-  await click(page, 'Se connecter');
-}
-
-async function addMug(page: Page) {
-  await page.goto('/fr/produits/demo-tasse');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Tasse en grès');
-  const add = page.getByRole('button', { name: 'Ajouter au panier' });
-  await expect(add).toBeEnabled();
-  await add.click();
-  await expect(page.getByText('Ajouté au panier.')).toBeVisible();
-}
-
-async function fillAddress(page: Page, country: string | RegExp) {
-  await choose(page, 'Pays', country);
-  await field(page, 'Destinataire').fill('Acheteur Fictif');
-  await field(page, 'Adresse').fill('1 rue de l’Essai');
-  await field(page, 'Ville').fill('Villedémo');
-  await field(page, 'Téléphone').fill('+237 600 00 00 00');
-}
 
 async function expectNoOverflow(page: Page, path: string) {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -200,7 +158,7 @@ test('payer au bac à sable : refus, relance, reçu et notification', async ({ p
 
   await page.goto('/fr/factures');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: /^Télécharger RC-/ }).click();
+  await page.getByRole('button', { name: /^Télécharger le PDF RC-/ }).click();
   expect((await download).suggestedFilename()).toMatch(/^RC-\d{4}-\d{6}\.pdf$/);
   await expectNoOverflow(page, 'factures');
 

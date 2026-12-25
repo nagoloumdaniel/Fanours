@@ -137,3 +137,35 @@ export function watchErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/** Survole chaque lien, bouton et option : ni la boîte ni la transformation ne changent. */
+export async function expectStillOnHover(page: Page, label: string) {
+  const targets = page.locator(
+    'a:visible:not(.skip-link), button:visible:not(:disabled), label:visible, li:visible',
+  );
+  const moved: string[] = [];
+  for (const target of await targets.all()) {
+    const read = () =>
+      target.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return [
+          box.x + window.scrollX,
+          box.y + window.scrollY,
+          box.width,
+          box.height,
+          style.transform,
+          style.scale,
+          style.translate,
+        ].join(' ');
+      });
+    await page.mouse.move(0, 0);
+    const before = await read();
+    await target.hover({ force: true });
+    await page.waitForTimeout(200);
+    const after = await read();
+    if (after !== before) moved.push(`${label} : ${await target.textContent()}`);
+  }
+  await page.mouse.move(0, 0);
+  expect.soft(moved).toEqual([]);
+}

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoScroll, watchErrors } from './support';
+import { expectNoScroll, expectStillOnHover, watchErrors } from './support';
 
 const AUTH = ['login', 'register', 'verify-email', 'forgot-password', 'reset-password'];
 const SITE = [
@@ -67,28 +67,7 @@ test('langue du navigateur, 404, en-têtes et accès privé', async ({ page, req
 test('aucun élément ne bouge au survol, le thème choisi persiste', async ({ page }) => {
   for (const path of ['/fr', '/fr/login']) {
     await page.goto(path);
-    const targets = page.locator('a:visible:not(.skip-link), button:visible');
-    for (const target of await targets.all()) {
-      const read = () =>
-        target.evaluate((node) => {
-          const box = node.getBoundingClientRect();
-          const style = getComputedStyle(node);
-          return [
-            box.x + window.scrollX,
-            box.y + window.scrollY,
-            box.width,
-            box.height,
-            style.transform,
-            style.scale,
-            style.translate,
-          ];
-        });
-      await page.mouse.move(0, 0);
-      const before = await read();
-      await target.hover({ force: true });
-      await page.waitForTimeout(250);
-      expect(await read()).toEqual(before);
-    }
+    await expectStillOnHover(page, path);
   }
   await page.getByRole('button', { name: /^Thème/ }).click();
   await page.getByRole('button', { name: /^Thème/ }).click();
