@@ -21,6 +21,19 @@ export const RequirePermission = (resource: Resource, action: Action) =>
 /** Tout compte doté d'un rôle, second facteur vérifié. */
 export const RequireStaff = () => SetMetadata(REQUIRED, 'staff');
 
+const pathsOf = (target: object): string[] =>
+  [(Reflect.getMetadata(PATH_METADATA, target) ?? '') as string | string[]].flat();
+
+/** Chemin complet : le préfixe admin peut venir de la classe ou de la méthode. */
+function isAdminRoute(context: ExecutionContext): boolean {
+  const methodPaths = pathsOf(context.getHandler());
+  return pathsOf(context.getClass()).some((prefix) =>
+    methodPaths.some((path) =>
+      /^\/v1\/admin(\/|$)/i.test(`/${prefix}/${path}`.replace(/\/+/g, '/')),
+    ),
+  );
+}
+
 /**
  * Après AuthGuard. Une route sous v1/admin sans annotation est refusée : l'oubli
  * ferme la route au lieu de l'ouvrir.
@@ -37,8 +50,7 @@ export class RbacGuard implements CanActivate {
     const required = this.reflector.getAllAndOverride<
       { resource: Resource; action: Action } | 'staff' | undefined
     >(REQUIRED, [context.getHandler(), context.getClass()]);
-    const path = String(Reflect.getMetadata(PATH_METADATA, context.getClass()));
-    if (required === undefined && !/^\/?v1\/admin(\/|$)/i.test(path)) return true;
+    if (required === undefined && !isAdminRoute(context)) return true;
 
     const request = context.switchToHttp().getRequest<Request>();
     await this.rbac.assertStaff(
