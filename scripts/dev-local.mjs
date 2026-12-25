@@ -1,10 +1,13 @@
 // pnpm dev:local : bases locales, migrations, API sur 4000, worker et site sur 3000.
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { BUILD_DEPENDENCIES, pnpm, root, run, startDatabases } from './local-stack.mjs';
 
 process.loadEnvFile(join(root, '.env'));
 const env = { ...process.env };
+// Clé éphémère partagée par le site et l'API quand .env n'en fixe pas.
+env.WEB_SERVER_KEY ||= randomBytes(32).toString('hex');
 if (env.APP_ENV !== 'local') throw new Error('dev:local exige APP_ENV=local dans .env.');
 const hosts = ['DATABASE_URL', 'DATABASE_MIGRATION_URL', 'REDIS_URL'];
 for (const name of hosts) {

@@ -63,6 +63,8 @@ export const envSchema = z
     PAYMENT_PROVIDER: z.string().min(1),
     PAYMENT_API_KEY: z.string().min(1),
     PAYMENT_WEBHOOK_SECRET: z.string().min(16),
+    // Preuve du rendu serveur : sa limite d'appels n'est pas celle d'un visiteur.
+    WEB_SERVER_KEY: z.string().min(32).or(z.literal('')).default(''),
     SHIPPING_PROVIDER: z.string().min(1),
     SHIPPING_API_KEY: z.string().min(1),
     S3_ENDPOINT: httpUrl,

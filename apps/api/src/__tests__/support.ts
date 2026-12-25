@@ -28,6 +28,8 @@ export interface Harness {
   stop(): Promise<void>;
 }
 
+export const WEB_SERVER_KEY = randomBytes(32).toString('hex');
+
 /** Base neuve copiée du modèle et base Redis propre au processus de test. */
 export async function startHarness(): Promise<Harness> {
   const stack = inject('stack');
@@ -60,6 +62,7 @@ export async function startHarness(): Promise<Harness> {
       trustProxyHops: 1,
       paymentProvider: 'sandbox',
       paymentWebhookSecret: WEBHOOK_SECRET,
+      webServerKey: WEB_SERVER_KEY,
       documentsDir: join(tmpdir(), `fanours-test-${database}`),
     },
     db: createDb(appPool),

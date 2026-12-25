@@ -12,6 +12,8 @@ export interface AppConfig {
   readonly trustProxyHops: number;
   readonly paymentProvider: string;
   readonly paymentWebhookSecret: string;
+  /** Clé du serveur web ; vide : aucune limite à part. */
+  readonly webServerKey: string;
   /** Documents PDF sur disque : local et test seulement, faute de stockage objet. */
   readonly documentsDir: string;
 }
@@ -36,6 +38,7 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       trustProxyHops: env.TRUST_PROXY_HOPS,
       paymentProvider: env.PAYMENT_PROVIDER,
       paymentWebhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+      webServerKey: env.WEB_SERVER_KEY,
       documentsDir: source['DOCUMENTS_DIR'] || join(tmpdir(), 'fanours-documents'),
     } satisfies AppConfig,
   };

@@ -11,6 +11,8 @@ export const RATE_LIMITS = {
   verify: { limit: 20, windowSeconds: 900 },
   mfa: { limit: 5, windowSeconds: 600 },
   catalog: { limit: 600, windowSeconds: 60 },
+  // Le rendu serveur parle pour tous les visiteurs depuis une seule adresse.
+  webServer: { limit: 6000, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
   coupon: { limit: 20, windowSeconds: 60 },
   cart: { limit: 120, windowSeconds: 60 },

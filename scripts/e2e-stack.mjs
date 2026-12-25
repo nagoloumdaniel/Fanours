@@ -33,6 +33,7 @@ const env = {
   PAYMENT_PROVIDER: 'e2e',
   PAYMENT_API_KEY: 'e2e',
   PAYMENT_WEBHOOK_SECRET: secret(),
+  WEB_SERVER_KEY: secret(),
   SHIPPING_PROVIDER: 'e2e',
   SHIPPING_API_KEY: 'e2e',
   S3_ENDPOINT: 'http://127.0.0.1:9',

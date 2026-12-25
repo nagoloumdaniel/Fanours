@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { Controller, Get, Inject, Param, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -10,7 +11,17 @@ import * as contract from './contracts.js';
 
 const slugParam = text().min(1).max(120);
 
+function fromWebServer(request: Request, key: string): boolean {
+  const given = Buffer.from(request.header('x-web-key') ?? '');
+  const expected = Buffer.from(key);
+  return key !== '' && given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export async function throttle(deps: AppDeps, request: Request): Promise<void> {
+  if (fromWebServer(request, deps.config.webServerKey)) {
+    await rateLimit(deps.redis, 'catalog:web', RATE_LIMITS.webServer);
+    return;
+  }
   const { ipHash } = clientOf(request, deps.config.logHashKey);
   await rateLimit(deps.redis, `catalog:${ipHash}`, RATE_LIMITS.catalog);
 }
