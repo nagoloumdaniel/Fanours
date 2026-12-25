@@ -330,6 +330,7 @@ export const en: Messages = {
   'import.duty': 'Customs duty',
   'import.vat': 'VAT or equivalent tax',
   'import.flat_fee': 'Flat fee',
+  'import.brokerage': 'Brokerage and clearance',
   'import.total': 'Total import costs',
   'import.range': 'Indicative range: {low} to {high}',
   'import.documents': 'Required documents',

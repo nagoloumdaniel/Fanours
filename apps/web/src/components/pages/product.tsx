@@ -74,7 +74,7 @@ function Estimate({
                 {data.components.map((part) => (
                   <div key={part.type} className="flex flex-wrap justify-between gap-x-4">
                     <dt className="text-muted">
-                      {t(`import.${part.type as 'duty' | 'vat' | 'flat_fee'}`)}
+                      {t(`import.${part.type as 'duty' | 'vat' | 'flat_fee' | 'brokerage'}`)}
                     </dt>
                     <dd className="m-0 tabular-nums">{money(part.amountMinor ?? 0, REFERENCE)}</dd>
                   </div>

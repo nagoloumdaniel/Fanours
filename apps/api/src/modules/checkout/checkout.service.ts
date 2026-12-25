@@ -329,7 +329,7 @@ export class CheckoutService {
           : sum(charges.filter((c) => types.includes(c.type)).map((c) => c.amountMinor ?? 0)),
         net,
       );
-    const taxes = share(['vat', 'flat_fee']);
+    const taxes = share(['vat', 'flat_fee', 'brokerage']);
     const duties = share(['duty']);
 
     const { rows } = await tx.execute<{ number: string; now: string }>(sql`

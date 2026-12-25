@@ -11,6 +11,7 @@ export const RULE_TYPES = [
   'vat',
   'duty',
   'flat_fee',
+  'brokerage',
   'prohibition',
   'license',
   'documentation',

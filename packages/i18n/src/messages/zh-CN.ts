@@ -315,6 +315,7 @@ export const zhCN: Messages = {
   'import.duty': '关税',
   'import.vat': '增值税或同类税',
   'import.flat_fee': '固定费用',
+  'import.brokerage': '报关代理费',
   'import.total': '进口费用合计',
   'import.range': '参考区间：{low} 至 {high}',
   'import.documents': '所需文件',

@@ -335,6 +335,7 @@ export const frFR = {
   'import.duty': 'Droits de douane',
   'import.vat': 'TVA ou taxe équivalente',
   'import.flat_fee': 'Frais forfaitaire',
+  'import.brokerage': 'Courtage et dédouanement',
   'import.total': 'Total des frais d’import',
   'import.range': 'Fourchette indicative : {low} à {high}',
   'import.documents': 'Documents demandés',

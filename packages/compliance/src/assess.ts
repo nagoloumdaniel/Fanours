@@ -95,9 +95,10 @@ interface Group {
   readonly lines: Set<number>;
 }
 
-const MONETARY: readonly RuleType[] = ['duty', 'flat_fee', 'vat'];
+const MONETARY: readonly RuleType[] = ['duty', 'flat_fee', 'brokerage', 'vat'];
 const OPTIONAL_TYPES: readonly RuleType[] = [
   'flat_fee',
+  'brokerage',
   'prohibition',
   'license',
   'documentation',
