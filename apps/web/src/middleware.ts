@@ -1,12 +1,27 @@
-import { detectLocaleFromAcceptLanguage, localeToRoute, routeToLocale } from '@fanours/i18n';
+import {
+  DICTIONARIES,
+  detectLocaleFromAcceptLanguage,
+  localeToRoute,
+  routeToLocale,
+} from '@fanours/i18n';
 import { NextResponse, type NextRequest } from 'next/server';
+import { pageRetryAfter, visitorOf } from './lib/visitor-limit';
 
 /** Ajoute la langue du navigateur aux adresses qui n'en ont pas. Jamais d'après l'IP. */
 export function middleware(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
-  if (routeToLocale(pathname.split('/')[1] ?? '') !== null) return NextResponse.next();
+  const routed = routeToLocale(pathname.split('/')[1] ?? '');
+  const locale = routed ?? detectLocaleFromAcceptLanguage(request.headers.get('accept-language'));
 
-  const locale = detectLocaleFromAcceptLanguage(request.headers.get('accept-language'));
+  const retryAfter = pageRetryAfter(visitorOf(request.headers.get('x-forwarded-for')));
+  if (retryAfter > 0) {
+    return new NextResponse(DICTIONARIES[locale]['error.rate_limited'], {
+      status: 429,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': String(retryAfter) },
+    });
+  }
+  if (routed !== null) return NextResponse.next();
+
   const url = request.nextUrl.clone();
   url.pathname = `/${localeToRoute(locale)}${pathname === '/' ? '' : pathname}`;
   return NextResponse.redirect(url);
