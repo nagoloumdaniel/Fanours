@@ -274,6 +274,7 @@ export const zhCN: Messages = {
   'mfa.setup.codes.body': '仅显示一次，请离线保存。',
   'mfa.setup.codes.download': '下载 (.txt)',
   'mfa.setup.codes.copy': '复制代码',
+  'mfa.setup.codes.copied': '代码已复制',
   'mfa.setup.codes.done': '我已保存代码',
   'mfa.setup.codes.fileHeader':
     'Fanours 恢复代码（{date}）。每个代码只能使用一次，请离线保存此文件。',

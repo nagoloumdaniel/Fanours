@@ -3,10 +3,13 @@
  * migration qui élargit la contrainte ck_user_locale.
  */
 export const LOCALES = {
-  'fr-FR': { route: 'fr', label: 'Français', dir: 'ltr' },
-  en: { route: 'en', label: 'English', dir: 'ltr' },
-  'zh-CN': { route: 'zh-cn', label: '简体中文', dir: 'ltr' },
-} as const satisfies Record<string, { route: string; label: string; dir: 'ltr' | 'rtl' }>;
+  'fr-FR': { route: 'fr', label: 'Français', short: 'FR', dir: 'ltr' },
+  en: { route: 'en', label: 'English', short: 'EN', dir: 'ltr' },
+  'zh-CN': { route: 'zh-cn', label: '简体中文', short: '中文', dir: 'ltr' },
+} as const satisfies Record<
+  string,
+  { route: string; label: string; short: string; dir: 'ltr' | 'rtl' }
+>;
 
 export type Locale = keyof typeof LOCALES;
 

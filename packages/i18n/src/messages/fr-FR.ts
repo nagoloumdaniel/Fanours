@@ -289,6 +289,7 @@ export const frFR = {
   'mfa.setup.codes.body': 'Affichés une seule fois. Gardez-les hors ligne.',
   'mfa.setup.codes.download': 'Télécharger (.txt)',
   'mfa.setup.codes.copy': 'Copier les codes',
+  'mfa.setup.codes.copied': 'Codes copiés',
   'mfa.setup.codes.done': 'J’ai enregistré mes codes',
   'mfa.setup.codes.fileHeader':
     'Codes de récupération Fanours du {date}. Chaque code sert une seule fois. Gardez ce fichier hors ligne.',

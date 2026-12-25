@@ -285,6 +285,7 @@ export const en: Messages = {
   'mfa.setup.codes.body': 'Shown only once. Keep them offline.',
   'mfa.setup.codes.download': 'Download (.txt)',
   'mfa.setup.codes.copy': 'Copy codes',
+  'mfa.setup.codes.copied': 'Codes copied',
   'mfa.setup.codes.done': 'I saved my codes',
   'mfa.setup.codes.fileHeader':
     'Fanours recovery codes, {date}. Each code works once. Keep this file offline.',

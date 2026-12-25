@@ -4,11 +4,14 @@
 
 node_modules/
 .next/
+next-env.d.ts
 dist/
 .turbo/
 coverage/
 playwright-report/
 test-results/
+# E-mails de développement et état des tests E2E.
+.local/
 .env
 .env.*
 !.env.example

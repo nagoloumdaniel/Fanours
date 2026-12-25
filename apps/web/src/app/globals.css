@@ -1,0 +1,4 @@
+@import '@fanours/ui/styles/globals.css';
+
+@source '../components';
+@source '.';
