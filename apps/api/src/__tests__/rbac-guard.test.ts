@@ -21,12 +21,15 @@ function route(prefix: string | string[], path: string | string[]) {
 async function checksStaff(prefix: string | string[], path: string | string[]) {
   const assertStaff = vi.fn(() => Promise.resolve());
   const guard = new RbacGuard(
-    { config: { logHashKey: 'k'.repeat(32) } } as unknown as AppDeps,
+    {
+      config: { logHashKey: 'k'.repeat(32) },
+      redis: { eval: () => Promise.resolve(0) },
+    } as unknown as AppDeps,
     new Reflector(),
     { assertStaff } as unknown as RbacService,
   );
   const { type, handler } = route(prefix, path);
-  const request = { auth: {}, ip: '192.0.2.1', correlationId: 't', get: noop };
+  const request = { auth: { userId: 'u' }, ip: '192.0.2.1', correlationId: 't', get: noop };
   await guard.canActivate({
     getClass: () => type,
     getHandler: () => handler,
