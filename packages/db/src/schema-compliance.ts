@@ -24,6 +24,17 @@ export const tradeCountry = pgTable('trade_country', {
   revision: integer('revision').notNull().default(1),
   approvalId: uuid('approval_id'),
   updatedAt: at('updated_at').notNull().defaultNow(),
+  incoterms: text('incoterms').array().notNull().default(['DAP']),
+  currencies: text('currencies').array().notNull().default([]),
+  restrictedCategories: uuid('restricted_categories').array().notNull().default([]),
+  requiredDocuments: text('required_documents').array().notNull().default([]),
+  taxIdRequired: boolean('tax_id_required').notNull().default(false),
+  statusReason: text('status_reason'),
+});
+
+export const countryRegistry = pgTable('country_registry', {
+  code: char('code', { length: 2 }).primaryKey(),
+  region: text('region').notNull(),
 });
 
 export const tradeRule = pgTable('trade_rule', {
@@ -126,6 +137,7 @@ export const couponRedemption = pgTable('coupon_redemption', {
 
 export const complianceTables = {
   tradeCountry,
+  countryRegistry,
   tradeRule,
   tradeRuleVersion,
   complianceAlert,

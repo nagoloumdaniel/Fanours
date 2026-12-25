@@ -216,3 +216,35 @@ describe('garde-fou', () => {
     }
   });
 });
+
+describe('conditions du pays', () => {
+  const country = (over: object) => ({
+    salesStatus: 'open' as const,
+    requiredRuleTypes: ['vat', 'duty'] as const,
+    ...over,
+  });
+
+  it('passe en devis pour un Incoterm ou une devise non activés', () => {
+    const result = assessImport(
+      input({ incoterm: 'DDP', country: country({ incoterms: ['DAP'], currencies: ['XAF'] }) }),
+    );
+    expect(result.status).toBe('quote_only');
+    expect(result.reasons).toEqual(['incoterm_not_enabled', 'currency_not_enabled']);
+  });
+
+  it('accepte l’Incoterm activé et liste les documents du pays', () => {
+    const result = assessImport(
+      input({
+        incoterm: 'DAP',
+        country: country({ incoterms: ['DAP'], currencies: [], requiredDocuments: ['essai'] }),
+      }),
+    );
+    expect(result.status).toBe('confirmed');
+    expect(result.documents).toEqual(['essai']);
+  });
+
+  it('passe en devis quand le pays exige un identifiant fiscal', () => {
+    const result = assessImport(input({ country: country({ taxIdRequired: true }) }));
+    expect(result.reasons).toEqual(['tax_id_required']);
+  });
+});

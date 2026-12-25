@@ -68,16 +68,40 @@ export const ruleChange = z.discriminatedUnion('action', [
 ]);
 export type RuleChange = z.infer<typeof ruleChange>;
 
-export const countryChange = z.strictObject({
-  code: country,
-  salesStatus: z.enum(['open', 'quote_only', 'blocked']),
-  requiredRuleTypes: z
-    .array(z.enum(['vat', 'duty']))
-    .min(1)
-    .max(2),
-  /** 0 pour un pays encore absent. */
-  expectedRevision: z.number().int().min(0),
-});
+export const INCOTERMS = [
+  'EXW',
+  'FCA',
+  'FOB',
+  'CFR',
+  'CIF',
+  'CPT',
+  'CIP',
+  'DAP',
+  'DPU',
+  'DDP',
+] as const;
+
+export const countryChange = z
+  .strictObject({
+    code: country,
+    salesStatus: z.enum(['open', 'quote_only', 'blocked']),
+    requiredRuleTypes: z
+      .array(z.enum(['vat', 'duty']))
+      .min(1)
+      .max(2),
+    incoterms: z.array(z.enum(INCOTERMS)).max(INCOTERMS.length).optional(),
+    currencies: z.array(currency).max(20).optional(),
+    restrictedCategories: z.array(z.uuid()).max(100).optional(),
+    requiredDocuments: z.array(line(120)).max(20).optional(),
+    taxIdRequired: z.boolean().optional(),
+    /** Exigé pour bloquer un pays : il est conservé et audité. */
+    reason: line(500).nullable().default(null),
+    /** 0 pour un pays encore absent. */
+    expectedRevision: z.number().int().min(0),
+  })
+  .refine((change) => change.salesStatus !== 'blocked' || change.reason !== null, {
+    path: ['reason'],
+  });
 export type CountryChange = z.infer<typeof countryChange>;
 
 export const alertUpdate = z.strictObject({

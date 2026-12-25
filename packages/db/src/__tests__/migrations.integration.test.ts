@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,13 +29,17 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
+const TOTAL = readdirSync(new URL('../../migrations', import.meta.url)).filter((f) =>
+  f.endsWith('.sql'),
+).length;
+
 describe('migrations', () => {
   it('applique tout sur une base vide, puis ignore tout au rejeu', async () => {
     const first = await run();
-    expect(first.map((m) => m.status)).toEqual(Array(22).fill('applied'));
+    expect(first.map((m) => m.status)).toEqual(Array(TOTAL).fill('applied'));
     const second = await run();
-    expect(second.map((m) => m.status)).toEqual(Array(22).fill('skipped'));
-    expect(await appliedCount()).toBe(22);
+    expect(second.map((m) => m.status)).toEqual(Array(TOTAL).fill('skipped'));
+    expect(await appliedCount()).toBe(TOTAL);
   });
 
   it('cree les tables attendues', async () => {
@@ -55,6 +60,7 @@ describe('migrations', () => {
       'category_translation',
       'compliance_alert',
       'consumed_event',
+      'country_registry',
       'coupon',
       'coupon_redemption',
       'currency',
@@ -113,7 +119,7 @@ describe('migrations', () => {
     await run();
     const file = join(directory, '0002_identity.sql');
     await writeFile(file, (await readFile(file, 'utf8')).replace(/\r?\n/g, '\r\n'));
-    await expect(run()).resolves.toHaveLength(22);
+    await expect(run()).resolves.toHaveLength(TOTAL);
   });
 
   it('refuse une migration appliquee puis supprimee', async () => {
@@ -134,7 +140,7 @@ describe('migrations', () => {
     const broken = join(directory, '0099_broken.sql');
     await writeFile(broken, 'CREATE TABLE partial (id int); SELECT boom;');
     await expect(run()).rejects.toThrow(/boom/);
-    expect(await appliedCount()).toBe(22);
+    expect(await appliedCount()).toBe(TOTAL);
     const table = await database.pool.query("SELECT to_regclass('public.partial') AS t");
     expect(table.rows[0]).toEqual({ t: null });
     await writeFile(broken, 'CREATE TABLE partial (id int);');
@@ -144,7 +150,7 @@ describe('migrations', () => {
   it('serialise deux executions concurrentes', async () => {
     const results = await Promise.all([run(), run()]);
     const applied = results.flat().filter((m) => m.status === 'applied');
-    expect(applied).toHaveLength(22);
-    expect(await appliedCount()).toBe(22);
+    expect(applied).toHaveLength(TOTAL);
+    expect(await appliedCount()).toBe(TOTAL);
   });
 });

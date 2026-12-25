@@ -156,6 +156,12 @@ export class ComplianceAdminController {
   }
 
   @RequirePermission('country', 'read')
+  @Get('country-registry')
+  async registry(@Req() request: Request) {
+    return reply(request, z.unknown(), await this.compliance.registry());
+  }
+
+  @RequirePermission('country', 'read')
   @Get('country-changes')
   async pendingCountries(@Req() request: Request) {
     return reply(request, z.unknown(), await this.approvals.pending('country_suspension'));

@@ -798,7 +798,7 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 
 ## `trade_country`
 
-Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval_id, required_rule_types, revision, sales_status, updated_at.
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval_id, currencies, incoterms, required_documents, required_rule_types, restricted_categories, revision, sales_status, status_reason, tax_id_required, updated_at.
 
 | Colonne | Type | Obligatoire | Défaut | Clés |
 |---|---|---|---|---|
@@ -808,6 +808,21 @@ Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval
 | `revision` | integer | oui | `1` |  |
 | `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
 | `updated_at` | timestamp with time zone | oui | `now()` |  |
+| `incoterms` | text[] | oui | `'{DAP}'::text[]` | CHECK liste Incoterms |
+| `currencies` | text[] | oui | `'{}'::text[]` (vide : aucune limite) |  |
+| `restricted_categories` | uuid[] | oui | `'{}'::uuid[]` |  |
+| `required_documents` | text[] | oui | `'{}'::text[]` |  |
+| `tax_id_required` | boolean | oui | `false` |  |
+| `status_reason` | text | non | aucun | exigé par l'API pour `blocked` |
+
+## `country_registry`
+
+Droits de `fanours_app` : SELECT. Pays des marchés (ONU M49), sans aucune règle.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `code` | character(2) | oui | aucun | PRIMARY KEY (code) |
+| `region` | text | oui | aucun | CHECK europe, africa, asia |
 
 ## `trade_rule`
 

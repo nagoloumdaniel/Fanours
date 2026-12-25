@@ -167,6 +167,7 @@ export class CheckoutService {
         quantity: line.quantity,
       })),
       shippingMinor,
+      incoterm: rate?.incoterm ?? null,
       correlationId: buyer.correlationId,
     });
 

@@ -21,6 +21,7 @@ export async function isStillSold(
       quantity: line.qty,
     })),
     shippingMinor: (order.snapshot as { shippingMinor: number }).shippingMinor,
+    incoterm: order.incoterm,
     correlationId,
   });
   return status === 'confirmed';

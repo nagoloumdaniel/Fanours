@@ -14,6 +14,9 @@ export type QuoteReason =
   | 'country_unknown'
   | 'country_quote_only'
   | 'country_blocked'
+  | 'incoterm_not_enabled'
+  | 'currency_not_enabled'
+  | 'tax_id_required'
   | 'product_restricted'
   | 'product_prohibited'
   | 'license_required'
@@ -42,7 +45,14 @@ export interface AssessInput {
   readonly country: {
     readonly salesStatus: 'open' | 'quote_only' | 'blocked';
     readonly requiredRuleTypes: readonly RuleType[];
+    readonly incoterms?: readonly string[];
+    /** Vide : aucune limite de devise. */
+    readonly currencies?: readonly string[];
+    readonly requiredDocuments?: readonly string[];
+    readonly taxIdRequired?: boolean;
   } | null;
+  /** Absent : aucun Incoterm n'est encore proposé (simple estimation). */
+  readonly incoterm?: string | null;
   readonly lines: readonly AssessLine[];
   readonly shippingMinor: number | null;
   readonly insuranceMinor: number | null;
@@ -95,7 +105,7 @@ const share = (baseMinor: number, bps: number) =>
 export function assessImport(input: AssessInput): Assessment {
   const reasons = new Set<QuoteReason>();
   const alerts = new Map<string, RuleAlert>();
-  const documents = new Set<string>();
+  const documents = new Set<string>(input.country?.requiredDocuments);
   const groups = new Map<string, Group>();
   let incomplete = false;
 
@@ -104,6 +114,15 @@ export function assessImport(input: AssessInput): Assessment {
     reasons.add(input.country.salesStatus === 'blocked' ? 'country_blocked' : 'country_quote_only');
   }
   const required = input.country?.requiredRuleTypes ?? ['vat', 'duty'];
+  const { incoterms, currencies, taxIdRequired } = input.country ?? {};
+  if (input.incoterm && incoterms && !incoterms.includes(input.incoterm)) {
+    reasons.add('incoterm_not_enabled');
+  }
+  if (currencies?.length && !currencies.includes(input.currency)) {
+    reasons.add('currency_not_enabled');
+  }
+  // Aucun identifiant fiscal d'acheteur n'est encore recueilli : devis.
+  if (taxIdRequired) reasons.add('tax_id_required');
 
   input.lines.forEach((line, index) => {
     if (line.restricted) reasons.add('product_restricted');
