@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, lte, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
+  expireHeld,
+  finishReservation,
   inventoryItem,
   inventoryMovement,
+  lockInventory,
+  moveStock,
+  publishStockEvent,
   stockReservation,
+  type ReservationEnd,
   type Transaction,
 } from '@fanours/db';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -34,16 +40,11 @@ export interface AdjustInput {
 }
 
 type Item = typeof inventoryItem.$inferSelect;
-type Reservation = typeof stockReservation.$inferSelect;
-type End = 'released' | 'expired' | 'converted';
 
 const available = (item: Item) =>
   item.onHand - item.reserved - item.damaged - item.inQualityControl - item.safetyStock;
 
-/**
- * Ordre de verrouillage constant : la ligne d'inventaire d'abord, la
- * réservation ensuite. C'est ce verrou qui empêche la survente.
- */
+/** Verrouillage et soldes : voir `packages/db/src/stock.ts`, partagé avec le worker. */
 @Injectable()
 export class StockService {
   constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
@@ -63,7 +64,7 @@ export class StockService {
       return { reserved: false, reason: 'invalid_quantity' };
     }
     return this.deps.db.transaction(async (tx) => {
-      await this.lock(tx, variantId);
+      await lockInventory(tx, variantId);
       // Lu sous verrou : une double soumission voit la réservation de la première.
       const [same] = await tx
         .select()
@@ -77,9 +78,9 @@ export class StockService {
         return { reserved: true, reservationId: same.id, expiresAt: same.expiresAt };
       }
 
-      await this.expireHeld(tx, variantId, input.correlationId);
+      await expireHeld(tx, variantId, input.correlationId);
       // Relu après les libérations.
-      const item = (await this.lock(tx, variantId)).find((row) => available(row) >= quantity);
+      const item = (await lockInventory(tx, variantId)).find((row) => available(row) >= quantity);
       if (!item) return { reserved: false, reason: 'insufficient_stock' };
 
       const ttl = input.ttlSeconds ?? RESERVATION_TTL_SECONDS;
@@ -95,8 +96,8 @@ export class StockService {
         })
         .returning();
       const held = created!;
-      await this.move(tx, item.id, { reserved: quantity }, 'reserve', quantity, held.id);
-      await this.publish(tx, 'stock.reserved', held, input.correlationId);
+      await moveStock(tx, item.id, { reserved: quantity }, 'reserve', quantity, held.id);
+      await publishStockEvent(tx, 'stock.reserved', held, input.correlationId);
       return { reserved: true, reservationId: held.id, expiresAt: held.expiresAt };
     });
   }
@@ -108,22 +109,6 @@ export class StockService {
   /** La marchandise sort du stock. Refusé si la réservation a expiré. */
   convert(reservationId: string, correlationId: string): Promise<boolean> {
     return this.end(reservationId, 'converted', correlationId);
-  }
-
-  /** Pour le futur job planifié. `reserve` libère déjà les échéances de la variante demandée. */
-  async expireReservations(correlationId: string): Promise<number> {
-    const due = await this.deps.db
-      .selectDistinct({ variantId: stockReservation.variantId })
-      .from(stockReservation)
-      .where(and(eq(stockReservation.state, 'held'), lte(stockReservation.expiresAt, sql`now()`)));
-    let total = 0;
-    for (const { variantId } of due) {
-      total += await this.deps.db.transaction(async (tx) => {
-        await this.lock(tx, variantId);
-        return this.expireHeld(tx, variantId, correlationId);
-      });
-    }
-    return total;
   }
 
   /** Dans la transaction d'administration appelante, qui écrit l'audit. */
@@ -169,107 +154,15 @@ export class StockService {
     return { id: locked.id, before: locked.onHand, after: onHand };
   }
 
-  private lock(tx: Transaction, variantId: string) {
-    return tx
-      .select()
-      .from(inventoryItem)
-      .where(eq(inventoryItem.variantId, variantId))
-      .orderBy(asc(inventoryItem.id))
-      .for('update');
-  }
-
-  private async expireHeld(tx: Transaction, variantId: string, correlationId: string) {
-    const due = await tx
-      .select()
-      .from(stockReservation)
-      .where(
-        and(
-          eq(stockReservation.variantId, variantId),
-          eq(stockReservation.state, 'held'),
-          lte(stockReservation.expiresAt, sql`now()`),
-        ),
-      );
-    for (const row of due) await this.finish(tx, row, 'expired', correlationId);
-    return due.length;
-  }
-
-  private async end(reservationId: string, state: End, correlationId: string) {
+  private async end(reservationId: string, state: ReservationEnd, correlationId: string) {
     return this.deps.db.transaction(async (tx) => {
       const [row] = await tx
         .select()
         .from(stockReservation)
         .where(eq(stockReservation.id, reservationId));
       if (!row) return false;
-      await this.lock(tx, row.variantId);
-      return this.finish(tx, row, state, correlationId);
-    });
-  }
-
-  /** La mise à jour conditionnelle garantit qu'une réservation ne se solde qu'une fois. */
-  private async finish(tx: Transaction, row: Reservation, state: End, correlationId: string) {
-    const changed = await tx
-      .update(stockReservation)
-      .set({ state })
-      .where(
-        and(
-          eq(stockReservation.id, row.id),
-          eq(stockReservation.state, 'held'),
-          state === 'converted' ? gt(stockReservation.expiresAt, sql`now()`) : undefined,
-        ),
-      )
-      .returning({ id: stockReservation.id });
-    if (changed.length === 0) return false;
-    const [item] = await tx
-      .select({ id: inventoryItem.id })
-      .from(inventoryItem)
-      .where(
-        and(
-          eq(inventoryItem.warehouseId, row.warehouseId),
-          eq(inventoryItem.variantId, row.variantId),
-        ),
-      );
-    const sold = state === 'converted';
-    await this.move(
-      tx,
-      item!.id,
-      { reserved: -row.qty, onHand: sold ? -row.qty : 0 },
-      sold ? 'out' : 'release',
-      sold ? -row.qty : row.qty,
-      row.id,
-    );
-    await this.publish(tx, sold ? 'stock.converted' : 'stock.released', row, correlationId);
-    return true;
-  }
-
-  private async move(
-    tx: Transaction,
-    itemId: string,
-    delta: { reserved: number; onHand?: number },
-    kind: 'reserve' | 'release' | 'out',
-    qty: number,
-    reservationId: string,
-  ) {
-    await tx
-      .update(inventoryItem)
-      .set({
-        reserved: sql`${inventoryItem.reserved} + ${delta.reserved}`,
-        onHand: sql`${inventoryItem.onHand} + ${delta.onHand ?? 0}`,
-        updatedAt: new Date(),
-      })
-      .where(eq(inventoryItem.id, itemId));
-    await tx
-      .insert(inventoryMovement)
-      .values({ itemId, kind, qty, reason: `reservation.${kind}`, reservationId });
-  }
-
-  private publish(tx: Transaction, eventType: string, row: Reservation, correlationId: string) {
-    return appendOutboxEvent(tx, {
-      eventType,
-      aggregateType: 'variant',
-      aggregateId: row.variantId,
-      payload: { reservationId: row.id, quantity: row.qty },
-      correlationId,
-      idempotencyKey: `${eventType}:${row.id}`,
+      await lockInventory(tx, row.variantId);
+      return finishReservation(tx, row, state, correlationId);
     });
   }
 }

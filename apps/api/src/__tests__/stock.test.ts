@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createDb, expireReservations } from '@fanours/db';
 import { StockService } from '../modules/stock/stock.service.js';
 import { dataOf, draftProduct, idOf, staff } from './catalog-support.js';
 import { startHarness, type Client, type Harness } from './support.js';
@@ -98,7 +99,7 @@ describe('stock et réservations', () => {
     expect(await stock.convert(held.reservationId, 'test')).toBe(false);
     expect((await reserve(1)).reserved).toBe(true);
     expect(await levels()).toEqual({ on_hand: 1, reserved: 1 });
-    expect(await stock.expireReservations('test')).toBe(0);
+    expect(await expireReservations(createDb(h.appPool), 'test')).toBe(0);
   });
 
   it('refuse le rejeu d’un ajustement et un stock sous les réservations, avec audit', async () => {
