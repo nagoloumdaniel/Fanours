@@ -121,6 +121,26 @@ describe('CORS_ORIGINS', () => {
   });
 });
 
+describe('DATABASE_MIGRATION_URL', () => {
+  it('reste facultative, vide comprise', () => {
+    expect(
+      parseEnv({ ...validEnv, DATABASE_MIGRATION_URL: '' }).DATABASE_MIGRATION_URL,
+    ).toBeUndefined();
+  });
+
+  it('refuse le meme compte que DATABASE_URL, sans recopier la valeur', () => {
+    const run = () =>
+      parseEnv({ ...validEnv, DATABASE_MIGRATION_URL: 'postgres://u:secret@localhost:5432/db' });
+    expect(run).toThrow(/DATABASE_MIGRATION_URL/);
+    expect(run).not.toThrow(/secret/);
+  });
+
+  it('accepte un compte distinct', () => {
+    const url = 'postgres://owner:p@localhost:5432/db';
+    expect(parseEnv({ ...validEnv, DATABASE_MIGRATION_URL: url }).DATABASE_MIGRATION_URL).toBe(url);
+  });
+});
+
 describe('protocoles des URL', () => {
   it.each([
     ['APP_BASE_URL', 'javascript:alert(1)'],

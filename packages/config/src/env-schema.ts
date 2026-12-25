@@ -35,6 +35,11 @@ export const envSchema = z
     APP_BASE_URL: httpUrl,
     CORS_ORIGINS: corsOrigins,
     DATABASE_URL: urlWith(/^postgres(ql)?$/),
+    // Migrations et seed seuls : absente de l'application en production.
+    DATABASE_MIGRATION_URL: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      urlWith(/^postgres(ql)?$/).optional(),
+    ),
     REDIS_URL: urlWith(/^rediss?$/),
     SESSION_SECRET: z.string().min(32),
     LOG_HASH_KEY: z.string().min(32),
@@ -59,6 +64,14 @@ export const envSchema = z
     ANALYTICS_WRITE_KEY: z.string().min(1),
   })
   .superRefine((env, context) => {
+    const owner = env.DATABASE_MIGRATION_URL;
+    if (owner !== undefined && new URL(owner).username === new URL(env.DATABASE_URL).username) {
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_MIGRATION_URL'],
+        message: 'compte distinct de DATABASE_URL obligatoire',
+      });
+    }
     if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'production') return;
     for (const name of ['APP_BASE_URL', 'CDN_BASE_URL'] as const) {
       if (!/^https:/i.test(env[name])) {
