@@ -120,7 +120,9 @@ export async function resolveSession(db: Database, token: string): Promise<Sessi
 
   const roles = await rolesOf(db, row.user.id);
   // Un rôle accordé après l'ouverture de la session la raccourcit aussitôt.
-  const policy = sessionPolicy(roles.length > 0 ? 'admin' : profileFor(roles));
+  const policy = sessionPolicy(
+    roles.length > 0 ? 'admin' : (row.session.profile as SessionProfile),
+  );
   const createdAt = row.session.createdAt.getTime();
   const lastSeenAt = row.session.lastSeenAt.getTime();
   const now = Date.now();
