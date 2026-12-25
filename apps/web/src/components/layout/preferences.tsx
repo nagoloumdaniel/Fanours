@@ -18,7 +18,7 @@ export function LocaleSwitcher() {
               href={switchLocale(pathname, target)}
               hrefLang={target}
               lang={target}
-              aria-label={LOCALES[target].label}
+              aria-label={`${LOCALES[target].short}, ${LOCALES[target].label}`}
               aria-current={target === locale ? 'true' : undefined}
               className="inline-flex min-h-11 min-w-9 items-center justify-center rounded-control px-2 text-sm text-muted no-underline hover:text-ink aria-[current]:font-semibold aria-[current]:text-primary"
             >
