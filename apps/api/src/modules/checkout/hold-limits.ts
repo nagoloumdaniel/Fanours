@@ -1,0 +1,91 @@
+import { orderLine, orders, orderStatusEvent, type Transaction } from '@fanours/db';
+import {
+  ABANDON_WINDOW_SECONDS,
+  EXPIRY_COOLDOWN_SECONDS,
+  MAX_ABANDONED_ORDERS,
+  MAX_PENDING_ORDERS,
+  exceedsHeldCaps,
+  type HeldAmount,
+} from '@fanours/domain';
+import { numericToMinor } from '@fanours/pricing';
+import { and, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { ApiError } from '../../common/errors.js';
+
+/**
+ * À appeler avant toute réservation d'une commande non payée (création, relance).
+ * Le verrou par compte sérialise deux demandes simultanées.
+ */
+export async function assertCanHold(
+  tx: Transaction,
+  userId: string,
+  next: HeldAmount & { readonly units: number },
+  options: { readonly newOrder: boolean },
+): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`hold:${userId}`}))`);
+
+  const abandoned = await tx
+    .select({
+      reason: orderStatusEvent.reason,
+      age: sql<number>`extract(epoch FROM now() - ${orderStatusEvent.occurredAt})::int`,
+    })
+    .from(orderStatusEvent)
+    .innerJoin(orders, eq(orders.id, orderStatusEvent.orderId))
+    .where(
+      and(
+        eq(orders.userId, userId),
+        gt(
+          orderStatusEvent.occurredAt,
+          sql`now() - make_interval(secs => ${ABANDON_WINDOW_SECONDS})`,
+        ),
+        or(
+          eq(orderStatusEvent.reason, 'payment_window_expired'),
+          and(
+            eq(orderStatusEvent.fromStatus, 'pending_payment'),
+            eq(orderStatusEvent.toStatus, 'cancelled'),
+            eq(orderStatusEvent.actorType, 'customer'),
+          ),
+        ),
+      ),
+    );
+  if (abandoned.length >= MAX_ABANDONED_ORDERS) {
+    const oldest = Math.max(...abandoned.map((row) => row.age));
+    throw new ApiError('rate_limited', Math.max(1, ABANDON_WINDOW_SECONDS - oldest));
+  }
+  // La relance d'une commande expirée reste ouverte : seule une nouvelle attend.
+  const recent = abandoned
+    .filter((row) => row.reason === 'payment_window_expired')
+    .map((row) => row.age);
+  if (options.newOrder && recent.length > 0) {
+    const left = EXPIRY_COOLDOWN_SECONDS - Math.min(...recent);
+    if (left > 0) throw new ApiError('rate_limited', left);
+  }
+
+  const open = await tx
+    .select({ id: orders.id, currency: orders.currency, total: orders.totalAmount })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.userId, userId),
+        inArray(orders.status, ['pending_payment', 'payment_processing']),
+      ),
+    );
+  if (open.length >= MAX_PENDING_ORDERS) throw new ApiError('conflict');
+  const [held] = open.length
+    ? await tx
+        .select({ units: sql<number>`coalesce(sum(${orderLine.qty}), 0)::int` })
+        .from(orderLine)
+        .where(
+          inArray(
+            orderLine.orderId,
+            open.map((order) => order.id),
+          ),
+        )
+    : [{ units: 0 }];
+  const amounts = open.map((order) => ({
+    currency: order.currency,
+    totalMinor: numericToMinor(order.total, order.currency),
+  }));
+  if (exceedsHeldCaps(held!.units + next.units, [...amounts, next])) {
+    throw new ApiError('order_limit');
+  }
+}

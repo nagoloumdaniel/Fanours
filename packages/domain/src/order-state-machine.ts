@@ -86,6 +86,20 @@ export const ORDER_TRANSITIONS: readonly OrderTransition[] = [
     roles: ['customer'],
     allowsRankDecrease: false,
   },
+  {
+    id: 'T05b',
+    from: 'pending_payment',
+    to: 'cancelled',
+    roles: ['customer', 'support_agent', 'order_manager'],
+    allowsRankDecrease: false,
+  },
+  {
+    id: 'T05c',
+    from: 'payment_failed',
+    to: 'cancelled',
+    roles: ['customer', 'support_agent', 'order_manager'],
+    allowsRankDecrease: false,
+  },
   { id: 'T06', from: 'paid', to: 'awaiting_review', roles: ['system'], allowsRankDecrease: false },
   {
     id: 'T07',

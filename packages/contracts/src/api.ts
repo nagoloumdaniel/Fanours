@@ -10,6 +10,7 @@ export const API_ERROR_CODES = [
   'self_approval_forbidden',
   'not_found',
   'conflict',
+  'order_limit',
   'rate_limited',
   'payload_too_large',
   'upstream_unavailable',

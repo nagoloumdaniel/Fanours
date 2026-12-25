@@ -82,6 +82,8 @@ export const frFR = {
   'error.self_approval_forbidden': 'Vous ne pouvez pas approuver votre propre demande.',
   'error.not_found': 'Ressource introuvable.',
   'error.conflict': 'Cette action n’est plus possible. Actualisez la page.',
+  'error.order_limit':
+    'Cette commande dépasse le montant ou la quantité réservables avant paiement. Réduisez-la, ou demandez un devis.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',
@@ -456,6 +458,8 @@ export const frFR = {
   'checkout.submit': 'Enregistrer la commande',
   'checkout.noPaymentYet':
     'Aucun paiement à cette étape. La commande reste en attente de paiement.',
+  'order.cancel': 'Annuler la commande',
+  'order.cancel.confirm': 'Confirmer l’annulation',
   'order.status.draft': 'Brouillon',
   'order.status.pending_payment': 'En attente de paiement',
   'order.status.payment_processing': 'Paiement en cours',

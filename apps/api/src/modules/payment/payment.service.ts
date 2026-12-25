@@ -1,7 +1,7 @@
 // Ouvrir un paiement, relancer une commande échouée, simuler le prestataire.
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   orderLine,
@@ -11,15 +11,11 @@ import {
   refund,
   type Transaction,
 } from '@fanours/db';
-import {
-  MAX_PENDING_ORDERS,
-  ORDER_HOLD_SECONDS,
-  RETRY_WINDOW_SECONDS,
-  type OrderStatus,
-} from '@fanours/domain';
+import { ORDER_HOLD_SECONDS, RETRY_WINDOW_SECONDS, type OrderStatus } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
+import { assertCanHold } from '../checkout/hold-limits.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../stock/stock.service.js';
 import { providerFor, sign, type PaymentProvider, type ProviderEvent } from './provider.js';
@@ -136,16 +132,6 @@ export class PaymentService {
     await this.deps.db.transaction(async (tx) => {
       const order = await this.lockOwn(tx, userId, orderId);
       if (order.status !== 'payment_failed' || !retryable(order)) throw new ApiError('conflict');
-      const [pending] = await tx
-        .select({ n: count() })
-        .from(orders)
-        .where(
-          and(
-            eq(orders.userId, userId),
-            inArray(orders.status, ['pending_payment', 'payment_processing']),
-          ),
-        );
-      if (pending!.n >= MAX_PENDING_ORDERS) throw new ApiError('conflict');
       const [attempts] = await tx
         .select({ n: count() })
         .from(orderStatusEvent)
@@ -160,6 +146,16 @@ export class PaymentService {
         couponCode: string | null;
       };
       const lines = await tx.select().from(orderLine).where(eq(orderLine.orderId, orderId));
+      await assertCanHold(
+        tx,
+        userId,
+        {
+          currency: order.currency,
+          totalMinor: numericToMinor(order.totalAmount, order.currency),
+          units: lines.reduce((units, line) => units + line.qty, 0),
+        },
+        { newOrder: false },
+      );
       for (const line of lines.sort((a, b) => a.variantId.localeCompare(b.variantId))) {
         const held = await this.stock.reserveIn(tx, {
           cartId,

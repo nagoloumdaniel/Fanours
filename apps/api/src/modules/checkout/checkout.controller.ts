@@ -1,14 +1,16 @@
+import type { OrderRole } from '@fanours/domain';
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { reply } from '../../common/http.js';
+import { ApiError } from '../../common/errors.js';
 import { rateLimit, RATE_LIMITS } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
 import { Access } from '../auth/auth.guard.js';
 import { throttle } from '../catalog/catalog.controller.js';
 import { idParam } from '../catalog/contracts.js';
-import { RequirePermission } from '../rbac/rbac.guard.js';
+import { RequirePermission, RequireStaff } from '../rbac/rbac.guard.js';
 import { CheckoutService, type Buyer } from './checkout.service.js';
 import * as contract from './contracts.js';
 
@@ -58,6 +60,40 @@ export class CheckoutController {
   async detail(@Param('id') key: string, @Req() request: Request) {
     const found = await this.checkout.detail(authOf(request).userId, idParam.parse(key));
     return reply(request, contract.orderDetail, found);
+  }
+
+  @Post('orders/:id/cancel')
+  @HttpCode(200)
+  async cancel(@Param('id') key: string, @Req() request: Request) {
+    const { userId } = authOf(request);
+    await rateLimit(this.deps.redis, `checkout:${userId}`, RATE_LIMITS.checkout);
+    await this.checkout.cancel(idParam.parse(key), {
+      userId,
+      staff: false,
+      roles: [],
+      correlationId: request.correlationId,
+    });
+    return reply(request, z.object({ cancelled: z.boolean() }), { cancelled: true });
+  }
+
+  /** Support et gestion des commandes : le rôle est contrôlé par la machine d'états. */
+  @RequireStaff()
+  @Post('admin/orders/:id/cancel')
+  @HttpCode(200)
+  async cancelForCustomer(@Param('id') key: string, @Req() request: Request) {
+    const { userId, roles } = authOf(request);
+    const allowed = roles.flatMap((role): OrderRole[] => {
+      if (role === 'super_admin') return ['order_manager'];
+      return role === 'support_agent' || role === 'order_manager' ? [role] : [];
+    });
+    if (allowed.length === 0) throw new ApiError('forbidden');
+    await this.checkout.cancel(idParam.parse(key), {
+      userId,
+      staff: true,
+      roles: allowed,
+      correlationId: request.correlationId,
+    });
+    return reply(request, z.object({ cancelled: z.boolean() }), { cancelled: true });
   }
 
   @Post('quote-requests')

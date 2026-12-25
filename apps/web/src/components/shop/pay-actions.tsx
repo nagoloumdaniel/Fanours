@@ -5,6 +5,7 @@ import { Button, buttonClass } from '@fanours/ui';
 import { CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useSubmit } from '@/lib/forms';
 import { pathFor } from '@/lib/locale';
@@ -28,6 +29,10 @@ export function PayActions({
   const router = useRouter();
   const form = useSubmit();
   const base = `orders/${state.orderId}`;
+  // Deux temps sur place : aucune boîte de dialogue du navigateur.
+  const [confirming, setConfirming] = useState(false);
+  const cancellable =
+    state.orderStatus === 'pending_payment' || state.orderStatus === 'payment_failed';
 
   const pay = form.submit(async () => {
     const { path } = await api<{ path: string }>(`${base}/payment`, { body: {}, csrf });
@@ -35,6 +40,11 @@ export function PayActions({
   });
   const retry = form.submit(async () => {
     onChange(await api<PaymentState>(`${base}/retry`, { body: {}, csrf }));
+  });
+
+  const cancel = form.submit(async () => {
+    await api(`${base}/cancel`, { body: {}, csrf });
+    onChange(await api<PaymentState>(`${base}/payment`));
   });
 
   return (
@@ -54,6 +64,15 @@ export function PayActions({
         {state.retryable && (
           <Button variant="primary" onClick={() => retry()} disabled={form.pending}>
             {t('pay.retry')}
+          </Button>
+        )}
+        {cancellable && (
+          <Button
+            variant="secondary"
+            onClick={() => (confirming ? cancel() : setConfirming(true))}
+            disabled={form.pending}
+          >
+            {t(confirming ? 'order.cancel.confirm' : 'order.cancel')}
           </Button>
         )}
         {!result && state.payment && (

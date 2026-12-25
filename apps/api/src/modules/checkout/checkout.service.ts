@@ -1,6 +1,6 @@
 // Recalcul complet côté serveur : prix, coupon, transport, droits. Puis la commande.
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   cart,
@@ -8,14 +8,23 @@ import {
   orderLine,
   orders,
   orderStatusEvent,
+  payment,
   quoteRequest,
+  releaseCartStock,
+  releaseCoupon,
   shippingRate,
   tradeCountry,
   type Database,
   type Transaction,
 } from '@fanours/db';
-import { MAX_PENDING_ORDERS, ORDER_HOLD_SECONDS, type OrderStatus } from '@fanours/domain';
+import {
+  ORDER_HOLD_SECONDS,
+  allowedTransitions,
+  type OrderRole,
+  type OrderStatus,
+} from '@fanours/domain';
 import { fromMinorUnits, numericToMinor } from '@fanours/pricing';
+import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import { CartService, type CartLine, type CartRow } from '../cart/cart.service.js';
@@ -31,6 +40,14 @@ import {
   type OrderInput,
   type QuoteRequestInput,
 } from './contracts.js';
+import { assertCanHold } from './hold-limits.js';
+
+export interface CancelActor {
+  readonly userId: string;
+  readonly staff: boolean;
+  readonly roles: readonly OrderRole[];
+  readonly correlationId: string;
+}
 
 export interface Buyer {
   readonly userId: string;
@@ -222,11 +239,16 @@ export class CheckoutService {
       const same = await this.byKey(tx, key);
       if (same) return same;
       await this.lockCart(tx, priced);
-      const [pending] = await tx
-        .select({ n: count() })
-        .from(orders)
-        .where(and(eq(orders.userId, buyer.userId), eq(orders.status, 'pending_payment')));
-      if (pending!.n >= MAX_PENDING_ORDERS) throw new ApiError('conflict');
+      await assertCanHold(
+        tx,
+        buyer.userId,
+        {
+          currency: quote.currency,
+          totalMinor: quote.totalMinor!,
+          units: priced.lines.reduce((units, line) => units + line.quantity, 0),
+        },
+        { newOrder: true },
+      );
       return this.write(tx, buyer, key, input, priced);
     });
   }
@@ -373,6 +395,69 @@ export class CheckoutService {
       idempotencyKey: `order.created:${orderId}`,
     });
     return { id: orderId, number };
+  }
+
+  /**
+   * Annulation d'une commande jamais payée (T05b, T05c). Un paiement en cours
+   * de traitement l'interdit : l'argent est peut-être déjà parti.
+   */
+  async cancel(id: string, actor: CancelActor): Promise<void> {
+    await this.deps.db.transaction(async (tx) => {
+      const [order] = await tx
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, id), actor.staff ? undefined : eq(orders.userId, actor.userId)))
+        .for('update');
+      if (!order) throw new ApiError('not_found');
+      const from = order.status as OrderStatus;
+      const roles: readonly OrderRole[] = actor.staff ? actor.roles : ['customer'];
+      const unpaid = from === 'pending_payment' || from === 'payment_failed';
+      const allowed =
+        unpaid &&
+        roles.some((role) => allowedTransitions(from, role).some((t) => t.to === 'cancelled'));
+      if (!allowed) throw new ApiError('conflict');
+
+      await tx
+        .update(orders)
+        .set({ status: 'cancelled', updatedAt: new Date() })
+        .where(eq(orders.id, id));
+      await tx
+        .update(payment)
+        .set({ status: 'expired', updatedAt: new Date() })
+        .where(and(eq(payment.orderId, id), eq(payment.status, 'pending')));
+      await tx.insert(orderStatusEvent).values({
+        orderId: id,
+        fromStatus: from,
+        toStatus: 'cancelled',
+        actorType: actor.staff ? 'admin' : 'customer',
+        actorId: actor.userId,
+        correlationId: actor.correlationId,
+      });
+      await releaseCartStock(
+        tx,
+        (order.snapshot as { cartId: string }).cartId,
+        actor.correlationId,
+      );
+      await releaseCoupon(tx, id);
+      await appendOutboxEvent(tx, {
+        eventType: 'order.cancelled',
+        aggregateType: 'order',
+        aggregateId: id,
+        payload: {},
+        correlationId: actor.correlationId,
+        idempotencyKey: `order.cancelled:${id}`,
+      });
+      if (actor.staff) {
+        await writeAudit(tx, {
+          action: 'order.cancel',
+          objectType: 'order',
+          objectId: id,
+          actorId: actor.userId,
+          result: 'success',
+          correlationId: actor.correlationId,
+        });
+      }
+    });
   }
 
   private async byKey(db: Database | Transaction, key: string) {

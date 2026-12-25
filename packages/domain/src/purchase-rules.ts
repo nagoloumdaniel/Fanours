@@ -56,3 +56,35 @@ export const MAX_LINE_QUANTITY = 100_000;
 export const ORDER_HOLD_SECONDS = 60 * 60;
 /** Commandes non payées simultanées : un compte ne bloque pas tout le stock. */
 export const MAX_PENDING_ORDERS = 3;
+
+/** Ce qu'un compte peut retenir au total dans ses commandes non payées. */
+export const MAX_HELD_UNITS = 10_000;
+/** Plafond de valeur par devise, en unités mineures (ordre de grandeur de 20 000 EUR). */
+export const MAX_HELD_VALUE_MINOR: Readonly<Record<string, number>> = {
+  EUR: 2_000_000,
+  USD: 2_000_000,
+  XAF: 13_000_000,
+  XOF: 13_000_000,
+  JPY: 3_500_000,
+  CNY: 16_000_000,
+};
+/** Après une commande expirée, pas de nouvelle commande pendant ce délai. */
+export const EXPIRY_COOLDOWN_SECONDS = 60 * 60;
+/** Commandes expirées ou annulées en 24 h avant le blocage du compte. */
+export const MAX_ABANDONED_ORDERS = 5;
+export const ABANDON_WINDOW_SECONDS = 24 * 60 * 60;
+
+export interface HeldAmount {
+  readonly currency: string;
+  readonly totalMinor: number;
+}
+
+/** Les devises s'additionnent en fraction de leur plafond : en changer n'ouvre rien. */
+export function exceedsHeldCaps(units: number, amounts: readonly HeldAmount[]): boolean {
+  const share = amounts.reduce(
+    (used, { currency, totalMinor }) =>
+      used + totalMinor / (MAX_HELD_VALUE_MINOR[currency] ?? MAX_HELD_VALUE_MINOR['EUR']!),
+    0,
+  );
+  return units > MAX_HELD_UNITS || share > 1;
+}

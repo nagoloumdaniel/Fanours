@@ -16,6 +16,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   self_approval_forbidden: 403,
   not_found: 404,
   conflict: 409,
+  order_limit: 409,
   rate_limited: 429,
   payload_too_large: 413,
   upstream_unavailable: 502,

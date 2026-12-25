@@ -39,4 +39,13 @@ describe('machine à états des commandes', () => {
     const decreasing = ORDER_TRANSITIONS.filter((t) => t.allowsRankDecrease);
     expect(decreasing.map((t) => t.id)).toEqual(['T10', 'T31b', 'T32']);
   });
+
+  it('n’annule une commande impayée que pour le client, le support et les commandes', () => {
+    for (const from of ['pending_payment', 'payment_failed'] as const) {
+      for (const role of ['customer', 'support_agent', 'order_manager'] as const) {
+        expect(allowedTransitions(from, role).map((t) => t.to)).toContain('cancelled');
+      }
+    }
+    expect(allowedTransitions('payment_processing', 'customer')).toHaveLength(0);
+  });
 });

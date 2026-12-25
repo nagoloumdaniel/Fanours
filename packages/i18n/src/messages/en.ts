@@ -82,6 +82,8 @@ export const en: Messages = {
   'error.self_approval_forbidden': 'You cannot approve your own request.',
   'error.not_found': 'Resource not found.',
   'error.conflict': 'This action is no longer possible. Refresh the page.',
+  'error.order_limit':
+    'This order exceeds what can be reserved before payment. Reduce it, or request a quote.',
   'error.rate_limited': 'Too many attempts. Try again later.',
   'error.payload_too_large': 'The content sent is too large.',
   'error.upstream_unavailable': 'An external service is unavailable. Try again later.',
@@ -450,6 +452,8 @@ export const en: Messages = {
   'checkout.note.placeholder': 'Desired lead time, customisation…',
   'checkout.submit': 'Place the order',
   'checkout.noPaymentYet': 'No payment at this step. The order stays awaiting payment.',
+  'order.cancel': 'Cancel order',
+  'order.cancel.confirm': 'Confirm cancellation',
   'order.status.draft': 'Draft',
   'order.status.pending_payment': 'Awaiting payment',
   'order.status.payment_processing': 'Payment processing',
