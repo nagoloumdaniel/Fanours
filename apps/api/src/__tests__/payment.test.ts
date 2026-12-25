@@ -289,6 +289,16 @@ describe('paiement', () => {
     expect((await client.post(`/v1/orders/${pending.id}/payment`, {})).status).toBe(201);
   });
 
+  it('refuse clairement la relance quand le code promo a servi ailleurs', async () => {
+    const client = await buyer('reutilise');
+    const first = await placeOrder(client, 'ESSAI10');
+    await simulate(client, await open(client, first.id), 'fail');
+    await placeOrder(client, 'ESSAI10');
+    const retried = await client.post(`/v1/orders/${first.id}/retry`, {});
+    expect(retried.status).toBe(409);
+    expect(retried.body.error.code).toBe('coupon_used');
+  });
+
   it('n’encaisse pas une commande expirée, et le signale à la finance', async () => {
     const client = await buyer('tard');
     const placed = await placeOrder(client);

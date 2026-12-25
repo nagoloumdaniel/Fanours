@@ -84,6 +84,7 @@ export const zhCN: Messages = {
   'error.order_paused': '近期有订单未付款。请稍后再试，最长等待 24 小时。',
   'error.order_unavailable':
     '该订单目的地或其中某件商品已暂停销售，未发起任何付款。您可以取消此订单。',
+  'error.coupon_used': '该优惠码已用于您的另一个订单。请取消本订单，然后不使用该优惠码重新下单。',
   'error.rate_limited': '尝试次数过多，请稍后再试。',
   'error.payload_too_large': '发送的内容过大。',
   'error.upstream_unavailable': '外部服务暂时不可用，请稍后重试。',

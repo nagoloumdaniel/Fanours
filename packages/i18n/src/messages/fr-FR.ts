@@ -90,6 +90,8 @@ export const frFR = {
     'Des commandes récentes n’ont pas été payées. Réessayez plus tard, au plus tard dans 24 heures.',
   'error.order_unavailable':
     'La vente de cette commande est suspendue pour ce pays ou pour un de ses articles. Aucun paiement n’a été ouvert. Vous pouvez annuler la commande.',
+  'error.coupon_used':
+    'Ce code promo sert déjà sur une autre de vos commandes. Annulez celle-ci, puis commandez de nouveau sans ce code.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',

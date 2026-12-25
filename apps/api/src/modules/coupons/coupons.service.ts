@@ -143,6 +143,8 @@ export class CouponsService {
       .where(eq(couponRedemption.orderId, orderId));
     if (!used?.releasedAt) throw new ApiError('conflict');
     const [row] = await tx.select().from(coupon).where(eq(coupon.id, used.couponId)).for('update');
+    // Reprise sur une autre commande entre-temps : un seul usage actif par compte.
+    if (await this.alreadyUsed(tx, used.couponId, used.userId)) throw new ApiError('coupon_used');
     // La remise est déjà figée dans la commande : seuls l'état et la limite comptent ici.
     const usable = discountFor(row, Number.MAX_SAFE_INTEGER, used.currency);
     if (!usable.valid) throw new ApiError('conflict');

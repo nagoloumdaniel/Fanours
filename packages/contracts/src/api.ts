@@ -12,6 +12,7 @@ export const API_ERROR_CODES = [
   'conflict',
   'order_limit',
   'pending_limit',
+  'coupon_used',
   'order_paused',
   'order_unavailable',
   'rate_limited',
