@@ -1,4 +1,4 @@
-import type { NextConfig } from 'next';
+// En .mjs : un fichier .ts exigerait TypeScript dans l'image de production.
 
 // L'API reste sur la même origine que le site : cookie de session et CSRF sans CORS navigateur.
 const apiUrl = process.env['API_URL'] ?? 'http://127.0.0.1:4000';
@@ -13,7 +13,8 @@ const securityHeaders = [
 ];
 
 // La CSP, avec son nonce par requête, est posée par le middleware.
-const nextConfig: NextConfig = {
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,

@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/*.tsbuildinfo
+**/storybook-static
+**/test-results
+**/playwright-report
+**/coverage
+**/.env
+**/.env.*
+.git
+.local
+CLAUDE.md
+CONTEXT.md
+MIGRATION_ANALYSIS.md
