@@ -3,14 +3,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ProductPage } from '@/components/pages/product';
-import { localeOf, pathFor } from '@/lib/locale';
+import { localeOf } from '@/lib/locale';
+import { urlOf } from '@/lib/seo';
 import { publicApi } from '@/lib/server-api';
 import type { Product, Tier } from '@/lib/shop-types';
 
 // Le slug vient de la base : le refus par défaut du segment de langue ne vaut pas ici.
 export const dynamicParams = true;
-
-const SITE_URL = process.env['APP_BASE_URL'] ?? 'https://fanours.nagoloum.dev';
 
 interface Props {
   readonly params: Promise<{ locale: string; slug: string }>;
@@ -26,8 +25,8 @@ const load = cache(async (params: Props['params']) => {
   return { locale, product, tiers: found?.tiers ?? [] };
 });
 
-const urlOf = (locale: (typeof SUPPORTED_LOCALES)[number], slug: string) =>
-  `${SITE_URL}${pathFor(locale, `produits/${encodeURIComponent(slug)}`)}`;
+const productUrl = (locale: (typeof SUPPORTED_LOCALES)[number], slug: string) =>
+  urlOf(locale, `produits/${encodeURIComponent(slug)}`);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, product } = await load(params);
@@ -36,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const languages = Object.fromEntries(
     SUPPORTED_LOCALES.flatMap((other) => {
       const slug = product.slugs[other];
-      return slug ? [[LOCALES[other].route, urlOf(other, slug)]] : [];
+      return slug ? [[LOCALES[other].route, productUrl(other, slug)]] : [];
     }),
   );
   const fallback = product.slugs['fr-FR'];
@@ -44,8 +43,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: product.seoTitle ?? `${product.name} | ${t('app.name')}`,
     ...(description ? { description } : {}),
     alternates: {
-      canonical: urlOf(locale, product.slugs[locale]!),
-      languages: { ...languages, ...(fallback ? { 'x-default': urlOf('fr-FR', fallback) } : {}) },
+      canonical: productUrl(locale, product.slugs[locale]!),
+      languages: {
+        ...languages,
+        ...(fallback ? { 'x-default': productUrl('fr-FR', fallback) } : {}),
+      },
     },
   };
 }
@@ -53,7 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function Page({ params }: Props) {
   const { locale, product, tiers } = await load(params);
   const t = createTranslator(locale);
-  const url = urlOf(locale, product.slugs[locale]!);
+  const url = productUrl(locale, product.slugs[locale]!);
   // Le prix annoncé aux moteurs est celui du palier d'entrée, visible dans le tableau.
   const channel = product.salesModes.includes('wholesale') ? 'wholesale' : 'retail';
   const entry = tiers
@@ -85,7 +87,7 @@ export default async function Page({ params }: Props) {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { name: t('catalog.title'), item: `${SITE_URL}${pathFor(locale, 'catalogue')}` },
+        { name: t('catalog.title'), item: urlOf(locale, 'catalogue') },
         { name: product.name, item: url },
       ].map((element, i) => ({ '@type': 'ListItem', position: i + 1, ...element })),
     },

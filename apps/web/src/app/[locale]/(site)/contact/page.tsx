@@ -2,7 +2,7 @@ import { LegalPage, type LegalSection } from '@/components/legal/legal-page';
 import { localeOf, type LocaleParams } from '@/lib/locale';
 import { pageMetadata } from '@/lib/metadata';
 
-export const generateMetadata = pageMetadata('contact.title');
+export const generateMetadata = pageMetadata('contact.title', { path: 'contact' });
 
 const SECTIONS: readonly LegalSection[] = [
   { title: 'contact.email.title' },
