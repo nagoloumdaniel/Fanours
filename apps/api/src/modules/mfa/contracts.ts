@@ -1,0 +1,15 @@
+import { z } from 'zod';
+
+const code = z.string().min(1).max(20);
+const password = z.string().min(1).max(200);
+
+export const passwordInput = z.strictObject({ password });
+export const codeInput = z.strictObject({ code });
+export const disableInput = z.strictObject({ password, code });
+
+export const enrollmentOutput = z.strictObject({ secret: z.string(), otpauthUrl: z.string() });
+export const recoveryOutput = z.strictObject({
+  state: z.literal('authenticated'),
+  csrfToken: z.string(),
+  recoveryCodes: z.array(z.string()).length(10),
+});

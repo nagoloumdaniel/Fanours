@@ -110,6 +110,9 @@ export interface ReplyBody {
     readonly csrfToken: string;
     readonly user: Record<string, unknown>;
     readonly sessions: readonly { readonly id: string; readonly current: boolean }[];
+    readonly secret: string;
+    readonly otpauthUrl: string;
+    readonly recoveryCodes: readonly string[];
   };
   readonly error: { readonly code: string; readonly correlationId: string };
 }
