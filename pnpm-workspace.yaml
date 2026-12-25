@@ -1,0 +1,11 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 11 ne lit plus ces réglages dans .npmrc.
+autoInstallPeers: true
+strictPeerDependencies: false
+nodeLinker: isolated
+allowBuilds:
+  esbuild: true
+  unrs-resolver: false

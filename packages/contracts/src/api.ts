@@ -1,0 +1,31 @@
+export const API_ERROR_CODES = [
+  'validation_failed',
+  'unauthenticated',
+  'session_expired',
+  'forbidden',
+  'mfa_required',
+  'approval_required',
+  'self_approval_forbidden',
+  'not_found',
+  'conflict',
+  'rate_limited',
+  'payload_too_large',
+  'upstream_unavailable',
+  'internal_error',
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export interface ApiErrorBody {
+  readonly error: {
+    readonly code: ApiErrorCode;
+    readonly messageKey: string;
+    readonly correlationId: string;
+    readonly details?: Readonly<Record<string, string>>;
+  };
+}
+
+export interface ApiEnvelope<T> {
+  readonly data: T;
+  readonly correlationId: string;
+}

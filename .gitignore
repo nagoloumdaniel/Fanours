@@ -1,0 +1,20 @@
+# Notes de travail locales.
+/CONTEXT.md
+/MIGRATION_ANALYSIS.md
+
+node_modules/
+.next/
+dist/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+
+build/
+out/
+*.tsbuildinfo
+storybook-static/
+.DS_Store

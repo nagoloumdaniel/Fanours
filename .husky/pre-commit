@@ -1,0 +1,8 @@
+pnpm exec lint-staged
+
+# gitleaks est un binaire externe : le scan bloquant reste celui de la CI.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --no-banner
+else
+  echo "gitleaks absent : scan de secrets local non exécuté." >&2
+fi
