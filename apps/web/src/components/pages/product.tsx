@@ -218,15 +218,18 @@ export function ProductPage({
           })}
 
           <dl className="m-0 grid gap-4 sm:grid-cols-3">
-            <div>
-              <dt className="text-sm text-muted">{t('product.preparation.title')}</dt>
-              <dd className="m-0">
-                {t('product.preparation.body', {
-                  min: product.prepDelayDays.min,
-                  max: product.prepDelayDays.max,
-                })}
-              </dd>
-            </div>
+            {/* 0 : délai non renseigné. */}
+            {product.prepDelayDays.max > 0 && (
+              <div>
+                <dt className="text-sm text-muted">{t('product.preparation.title')}</dt>
+                <dd className="m-0">
+                  {t('product.preparation.body', {
+                    min: product.prepDelayDays.min,
+                    max: product.prepDelayDays.max,
+                  })}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-sm text-muted">{t('product.weight.title')}</dt>
               <dd className="m-0 tabular-nums">

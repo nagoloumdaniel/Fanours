@@ -157,6 +157,8 @@ test('un prix identique sur la grille, la fiche, le tableau et le JSON-LD', asyn
   expect(cards.length).toBeGreaterThan(0);
   for (const card of cards) {
     await page.goto(card.href);
+    // Un délai non renseigné ne s'affiche pas.
+    await expect.soft(page.getByText(/0 à 0 jours/), card.href).toHaveCount(0);
     const data = JSON.parse(
       (await page.locator('script[type="application/ld+json"]').textContent())!,
     ) as { offers?: { price: string } }[];
