@@ -328,6 +328,7 @@ export const refund = pgTable('refund', {
   idempotencyKey: text('idempotency_key').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  approvalId: uuid('approval_id'),
 });
 
 export const invoice = pgTable('invoice', {
@@ -342,6 +343,8 @@ export const invoice = pgTable('invoice', {
   locale: text('locale').notNull(),
   templateVersion: text('template_version').notNull(),
   seq: integer('seq').notNull(),
+  refundId: uuid('refund_id'),
+  snapshot: jsonb('snapshot').notNull().default({}),
 });
 
 export const notification = pgTable('notification', {
@@ -353,6 +356,7 @@ export const notification = pgTable('notification', {
   locale: text('locale').notNull().default('fr-FR'),
   readAt: timestamp('read_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  dedupeKey: text('dedupe_key'),
 });
 
 export const notificationPreference = pgTable(
@@ -389,7 +393,22 @@ export const emailDelivery = pgTable('email_delivery', {
   providerMessageId: text('provider_message_id'),
   sentAt: timestamp('sent_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  userId: uuid('user_id'),
+  payload: jsonb('payload').notNull().default({}),
+  attempts: integer('attempts').notNull().default(0),
+  nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+  lastError: text('last_error'),
 });
+
+export const invoiceCounter = pgTable(
+  'invoice_counter',
+  {
+    type: text('type').notNull(),
+    year: integer('year').notNull(),
+    last: integer('last').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.type, t.year] })],
+);
 
 export const webhookEvent = pgTable('webhook_event', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -482,6 +501,7 @@ export const commerceTables = {
   notificationPreference,
   emailTemplate,
   emailDelivery,
+  invoiceCounter,
   webhookEvent,
   address,
   shippingRate,

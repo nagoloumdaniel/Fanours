@@ -2,8 +2,9 @@
 import { ORDER_HOLD_SECONDS } from '@fanours/domain';
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Database, Transaction } from './client.js';
+import { notify } from './notify.js';
 import { appendOutboxEvent } from './outbox.js';
-import { orders, orderStatusEvent, stockReservation } from './schema-commerce.js';
+import { orders, orderStatusEvent, payment, stockReservation } from './schema-commerce.js';
 import { coupon, couponRedemption } from './schema-compliance.js';
 import { finishReservation, lockInventory } from './stock.js';
 
@@ -61,8 +62,19 @@ export async function expireOrders(
         .update(orders)
         .set({ status: 'payment_failed', updatedAt: new Date() })
         .where(and(eq(orders.id, id), stale))
-        .returning({ id: orders.id, snapshot: orders.snapshot });
+        .returning();
       if (!changed) return 0;
+      await tx
+        .update(payment)
+        .set({ status: 'expired', updatedAt: new Date() })
+        .where(and(eq(payment.orderId, id), eq(payment.status, 'pending')));
+      await notify(
+        tx,
+        changed,
+        'order_expired',
+        `order_expired:${id}:${changed.placedAt?.getTime()}`,
+        (changed.snapshot as { totalMinor: number }).totalMinor,
+      );
       await tx.insert(orderStatusEvent).values({
         orderId: id,
         fromStatus: 'pending_payment',
@@ -79,7 +91,7 @@ export async function expireOrders(
         aggregateId: id,
         payload: {},
         correlationId,
-        idempotencyKey: `order.payment_expired:${id}`,
+        idempotencyKey: `order.payment_expired:${id}:${changed.placedAt?.getTime()}`,
       });
       return 1;
     });
