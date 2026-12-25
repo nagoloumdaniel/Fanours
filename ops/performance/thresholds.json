@@ -1,0 +1,23 @@
+{
+  "catalogue": {
+    "path": "/v1/search?locale=fr-FR",
+    "p95_ms": 400,
+    "error_rate": 0.01,
+    "requests": 100,
+    "concurrency": 20
+  },
+  "search": {
+    "path": "/v1/search?locale=fr-FR&q=tasse",
+    "p95_ms": 600,
+    "error_rate": 0.01,
+    "requests": 50,
+    "concurrency": 10
+  },
+  "product": {
+    "path": "/v1/products/demo-tasse?locale=fr-FR",
+    "p95_ms": 400,
+    "error_rate": 0.01,
+    "requests": 200,
+    "concurrency": 20
+  }
+}
