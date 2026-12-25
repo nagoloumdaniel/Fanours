@@ -1,7 +1,7 @@
 // Base locale : migrations, compte de connexion de l'application, données de référence.
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
-import { seedDemoCatalog } from '../src/demo-seed.js';
+import { isLocalDatabaseUrl, seedDemoCatalog } from '../src/demo-seed.js';
 import { migrate } from '../src/migrate-core.js';
 import { seed } from '../src/seed.js';
 
@@ -10,10 +10,11 @@ const appUrl = process.env['DATABASE_URL'];
 
 async function main(): Promise<void> {
   if (!ownerUrl || !appUrl) throw new Error('DATABASE_URL et DATABASE_MIGRATION_URL requis.');
-  const app = new URL(appUrl);
-  if (!['localhost', '127.0.0.1'].includes(app.hostname)) {
-    throw new Error('local-setup ne modifie que une base locale.');
+  // Les migrations et le seed passent par l'adresse du propriétaire : les deux sont vérifiées.
+  if (!isLocalDatabaseUrl(appUrl) || !isLocalDatabaseUrl(ownerUrl)) {
+    throw new Error('local-setup ne modifie qu’une base locale.');
   }
+  const app = new URL(appUrl);
   const pool = new Pool({ connectionString: ownerUrl, max: 1 });
   try {
     await migrate({

@@ -9,4 +9,3 @@ export * from './seed.js';
 export * from './enrollment.js';
 export * from './outbox.js';
 export * from './stock.js';
-export * from './demo-seed.js';

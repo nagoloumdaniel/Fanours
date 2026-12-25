@@ -83,6 +83,18 @@ export async function startDatabases(prefix, env, ports) {
   // TCP : le serveur d'initialisation n'écoute que sur la socket locale.
   await waitFor(`${prefix}-postgres`, ['pg_isready', '-h', '127.0.0.1', '-d', database]);
   await waitFor(`${prefix}-redis`, ['redis-cli', 'ping']);
+  // Repère lu avant d'écrire des données fictives : posé dans le conteneur, jamais par le réseau.
+  docker([
+    'exec',
+    `${prefix}-postgres`,
+    'psql',
+    '-U',
+    decodeURIComponent(owner.username),
+    '-d',
+    database,
+    '-c',
+    `ALTER DATABASE "${database.replaceAll('"', '""')}" SET fanours.local_database = 'on'`,
+  ]);
   return { postgresPort, redisPort };
 }
 

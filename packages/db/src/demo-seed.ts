@@ -172,9 +172,34 @@ async function seedDemoTrade(tx: Transaction): Promise<void> {
   );
 }
 
-export async function seedDemoCatalog(connectionString: string): Promise<void> {
+/** `?host=` dans l'URL l'emporterait sur le nom d'hôte : tout paramètre est refusé. */
+export function isLocalDatabaseUrl(value: string | undefined): boolean {
+  if (value === undefined || !URL.canParse(value)) return false;
+  const url = new URL(value);
+  return ['localhost', '127.0.0.1'].includes(url.hostname) && url.search === '';
+}
+
+/**
+ * Données fictives, publiées et vendables : APP_ENV local, adresses locales, et
+ * repère posé par `docker exec` dans le conteneur local. Une base de production
+ * jointe par un tunnel sur localhost n'a pas ce repère.
+ */
+export async function seedDemoCatalog(
+  connectionString: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const urls = [connectionString, env['DATABASE_URL'], env['DATABASE_MIGRATION_URL']];
+  if (env['APP_ENV'] !== 'local' || !urls.every(isLocalDatabaseUrl)) {
+    throw new Error('Démonstration réservée à une base locale (APP_ENV=local, adresses locales).');
+  }
   const pool = createPool(connectionString);
   try {
+    const { rows } = await pool.query<{ marker: string | null }>(
+      `SELECT current_setting('fanours.local_database', true) AS marker`,
+    );
+    if (rows[0]?.marker !== 'on') {
+      throw new Error('Démonstration refusée : repère de base locale absent (pnpm dev:local).');
+    }
     await withTransaction(createDb(pool), async (tx) => {
       await seedDemoTrade(tx);
       const categories = new Map<string, string>();
