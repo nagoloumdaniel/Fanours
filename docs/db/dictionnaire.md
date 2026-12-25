@@ -1,4 +1,4 @@
-# Dictionnaire de données (Phase 1)
+# Dictionnaire de données (Phases 1 et 2)
 
 Source de vérité : `packages/db/migrations/*.sql`. Miroir typé : `packages/db/src/schema.ts`.
 
@@ -282,6 +282,8 @@ Vérification : `SELECT count(*) FROM public.audit_log a WHERE a.entry_hash <> p
 | `state` | text | oui | non | `pending` | application | interne | `pending`, `published`, `failed`, `dead` |
 | `attempts` | integer | oui | non | `0` | application | interne | Tentatives, positif ou nul |
 | `available_at` | timestamptz | oui | non | `now()` | base | interne | Prochaine publication possible |
+| `event_version` | integer | oui | non | `1` | application | interne | Version du contrat de l'événement |
+| `correlation_id` | text | oui | non | vide | application | interne | Trace de la requête d'origine |
 | `published_at` | timestamptz | non | non | aucun | application | interne | Obligatoire si `published` |
 | `last_error` | text | non | non | aucun | application | interne | Dernière erreur, sans secret |
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
@@ -299,3 +301,497 @@ Vérification : `SELECT count(*) FROM public.audit_log a WHERE a.entry_hash <> p
 | `consumed_at` | timestamptz | oui | non | `now()` | base | interne | Date de traitement |
 
 Aucune clé étrangère vers `outbox_event` : la purge de l'un ne bloque pas l'autre.
+
+# Tables de commerce (Phase 2)
+
+Migrations 0008 à 0015. Miroir typé : `packages/db/src/schema-commerce.ts`. Montants en `numeric`, convertis en unités mineures par l'application. Les contraintes `CHECK` et `ON DELETE` sont dans les migrations.
+
+## `cart`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `user_id` | uuid | non | aucun | FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `cart_item`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `cart_id` | uuid | oui | aucun | FOREIGN KEY (cart_id) REFERENCES cart(id) ON DELETE CASCADE ; UNIQUE (cart_id, variant_id) |
+| `variant_id` | uuid | oui | aucun | FOREIGN KEY (variant_id) REFERENCES product_variant(id) ON DELETE RESTRICT ; UNIQUE (cart_id, variant_id) |
+| `qty` | integer | oui | aucun |  |
+| `price_snapshot` | jsonb | oui | `'{}'::jsonb` |  |
+| `idempotency_key` | text | oui | aucun | UNIQUE (idempotency_key) |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `category`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `parent_id` | uuid | non | aucun | FOREIGN KEY (parent_id) REFERENCES category(id) ON DELETE RESTRICT |
+| `position` | integer | oui | `0` |  |
+| `image_key` | text | non | aucun |  |
+| `is_active` | boolean | oui | `true` |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `category_translation`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `category_id` | uuid | oui | aucun | FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE CASCADE ; PRIMARY KEY (category_id, locale) |
+| `locale` | text | oui | aucun | PRIMARY KEY (category_id, locale) ; UNIQUE (locale, slug) |
+| `name` | text | oui | aucun |  |
+| `slug` | text | oui | aucun | UNIQUE (locale, slug) |
+| `description` | text | oui | `''::text` |  |
+
+## `currency`
+
+Droits de `fanours_app` : SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `code` | character(3) | oui | aucun | PRIMARY KEY (code) |
+| `is_enabled` | boolean | oui | `false` |  |
+
+## `customer_price_rule`
+
+Droits de `fanours_app` : INSERT, SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `customer_id` | uuid | oui | aucun | FOREIGN KEY (customer_id) REFERENCES "user"(id) ON DELETE CASCADE ; UNIQUE NULLS NOT DISTINCT (customer_id, product_id, variant_id, currency, min_qty, valid_from) |
+| `product_id` | uuid | oui | aucun | FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE CASCADE ; FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE ; UNIQUE NULLS NOT DISTINCT (customer_id, product_id, variant_id, currency, min_qty, valid_from) |
+| `variant_id` | uuid | non | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE ; UNIQUE NULLS NOT DISTINCT (customer_id, product_id, variant_id, currency, min_qty, valid_from) |
+| `min_qty` | integer | oui | `1` | UNIQUE NULLS NOT DISTINCT (customer_id, product_id, variant_id, currency, min_qty, valid_from) |
+| `unit_price` | numeric(18,4) | non | aucun |  |
+| `discount_bps` | integer | non | aucun |  |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT ; UNIQUE NULLS NOT DISTINCT (customer_id, product_id, variant_id, currency, min_qty, valid_from) |
+| `priority` | integer | oui | `3` |  |
+| `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `valid_from` | timestamp with time zone | oui | `now()` | UNIQUE NULLS NOT DISTINCT (customer_id, product_id, variant_id, currency, min_qty, valid_from) |
+| `valid_to` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `email_delivery`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `template_key` | text | oui | aucun |  |
+| `to_email` | text | oui | aucun |  |
+| `template_version` | integer | oui | aucun |  |
+| `locale` | text | oui | aucun |  |
+| `idempotency_key` | text | oui | aucun | UNIQUE (idempotency_key) |
+| `status` | text | oui | `'pending'::text` |  |
+| `provider_message_id` | text | non | aucun |  |
+| `sent_at` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `email_template`
+
+Droits de `fanours_app` : SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `template_key` | text | oui | aucun | PRIMARY KEY (template_key, locale, version) |
+| `locale` | text | oui | aucun | PRIMARY KEY (template_key, locale, version) |
+| `version` | integer | oui | aucun | PRIMARY KEY (template_key, locale, version) |
+| `subject` | text | oui | aucun |  |
+| `body_html` | text | oui | aucun |  |
+
+## `home_slide`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `image_key` | text | oui | aucun |  |
+| `link_path` | text | oui | aucun |  |
+| `position` | integer | oui | `0` |  |
+| `is_active` | boolean | oui | `true` |  |
+| `starts_at` | timestamp with time zone | non | aucun |  |
+| `ends_at` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `home_slide_translation`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `slide_id` | uuid | oui | aucun | PRIMARY KEY (slide_id, locale) ; FOREIGN KEY (slide_id) REFERENCES home_slide(id) ON DELETE CASCADE |
+| `locale` | text | oui | aucun | PRIMARY KEY (slide_id, locale) |
+| `title` | text | oui | aucun |  |
+| `cta_label` | text | oui | aucun |  |
+
+## `inventory_item`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `warehouse_id` | uuid | oui | aucun | FOREIGN KEY (warehouse_id) REFERENCES warehouse(id) ON DELETE RESTRICT ; UNIQUE (warehouse_id, variant_id) |
+| `variant_id` | uuid | oui | aucun | FOREIGN KEY (variant_id) REFERENCES product_variant(id) ON DELETE RESTRICT ; UNIQUE (warehouse_id, variant_id) |
+| `on_hand` | integer | oui | `0` |  |
+| `reserved` | integer | oui | `0` |  |
+| `damaged` | integer | oui | `0` |  |
+| `in_quality_control` | integer | oui | `0` |  |
+| `incoming` | integer | oui | `0` |  |
+| `safety_stock` | integer | oui | `0` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `inventory_movement`
+
+Droits de `fanours_app` : INSERT, SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `item_id` | uuid | oui | aucun | FOREIGN KEY (item_id) REFERENCES inventory_item(id) ON DELETE RESTRICT |
+| `kind` | text | oui | aucun |  |
+| `qty` | integer | oui | aucun |  |
+| `reason` | text | oui | aucun |  |
+| `actor_id` | uuid | non | aucun |  |
+| `reservation_id` | uuid | non | aucun | FOREIGN KEY (reservation_id) REFERENCES stock_reservation(id) ON DELETE RESTRICT |
+| `idempotency_key` | text | non | aucun | UNIQUE (idempotency_key) |
+| `occurred_at` | timestamp with time zone | oui | `now()` |  |
+
+## `invoice`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `number` | text | oui | aucun | UNIQUE (number) |
+| `order_id` | uuid | oui | aucun | FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT ; UNIQUE (order_id, type) |
+| `type` | text | oui | aucun | UNIQUE (order_id, type) |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `total` | numeric(18,4) | oui | aucun |  |
+| `issued_at` | timestamp with time zone | oui | `now()` |  |
+| `pdf_storage_key` | text | non | aucun |  |
+| `locale` | text | oui | aucun |  |
+| `template_version` | text | oui | aucun |  |
+| `seq` | integer | oui | aucun |  |
+
+## `notification`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `user_id` | uuid | oui | aucun | FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE |
+| `type` | text | oui | aucun |  |
+| `channel` | text | oui | `'in_app'::text` |  |
+| `payload` | jsonb | oui | aucun |  |
+| `locale` | text | oui | `'fr-FR'::text` |  |
+| `read_at` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `notification_preference`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `user_id` | uuid | oui | aucun | PRIMARY KEY (user_id, type, channel) ; FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE |
+| `type` | text | oui | aucun | PRIMARY KEY (user_id, type, channel) |
+| `channel` | text | oui | aucun | PRIMARY KEY (user_id, type, channel) |
+| `enabled` | boolean | oui | `true` |  |
+
+## `order_line`
+
+Droits de `fanours_app` : INSERT, SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `order_id` | uuid | oui | aucun | FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT |
+| `variant_id` | uuid | oui | aucun | FOREIGN KEY (variant_id) REFERENCES product_variant(id) ON DELETE RESTRICT |
+| `sku` | text | oui | aucun |  |
+| `qty` | integer | oui | aucun |  |
+| `unit_price` | numeric(18,4) | oui | aucun |  |
+| `price_tier_ref` | jsonb | oui | aucun |  |
+| `tax_amount` | numeric(18,4) | oui | `0` |  |
+| `duty_amount` | numeric(18,4) | oui | `0` |  |
+| `line_total` | numeric(18,4) | oui | aucun |  |
+| `snapshot` | jsonb | oui | `'{}'::jsonb` |  |
+
+## `order_status_event`
+
+Droits de `fanours_app` : INSERT, SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `order_id` | uuid | oui | aucun | FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT |
+| `from_status` | text | oui | aucun |  |
+| `to_status` | text | oui | aucun |  |
+| `actor_type` | text | oui | aucun |  |
+| `actor_id` | uuid | non | aucun |  |
+| `reason` | text | non | aucun |  |
+| `correlation_id` | text | oui | aucun |  |
+| `occurred_at` | timestamp with time zone | oui | `now()` |  |
+
+## `orders`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `number` | text | oui | aucun | UNIQUE (number) |
+| `user_id` | uuid | oui | aucun | FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE RESTRICT |
+| `status` | text | oui | `'draft'::text` |  |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `total_amount` | numeric(18,4) | oui | aucun |  |
+| `refunded_amount` | numeric(18,4) | oui | `0` |  |
+| `idempotency_key` | text | oui | aucun | UNIQUE (idempotency_key) |
+| `incoterm` | text | oui | aucun |  |
+| `sales_mode` | text | oui | aucun |  |
+| `destination_country` | character(2) | oui | aucun |  |
+| `snapshot` | jsonb | oui | aucun |  |
+| `placed_at` | timestamp with time zone | non | aucun |  |
+| `paid_at` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `payment`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `order_id` | uuid | oui | aucun | FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT |
+| `provider` | text | oui | aucun | UNIQUE (provider, provider_payment_id) |
+| `provider_payment_id` | text | non | aucun | UNIQUE (provider, provider_payment_id) |
+| `method` | text | oui | aucun |  |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `amount` | numeric(18,4) | oui | aucun |  |
+| `status` | text | oui | `'pending'::text` |  |
+| `idempotency_key` | text | oui | aucun | UNIQUE (idempotency_key) |
+| `paid_at` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `payment_event`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `payment_id` | uuid | non | aucun | FOREIGN KEY (payment_id) REFERENCES payment(id) ON DELETE RESTRICT |
+| `provider` | text | oui | aucun | UNIQUE (provider, provider_event_id) |
+| `provider_event_id` | text | oui | aucun | UNIQUE (provider, provider_event_id) |
+| `type` | text | oui | aucun |  |
+| `raw_payload` | jsonb | oui | aucun |  |
+| `signature_valid` | boolean | oui | aucun |  |
+| `received_at` | timestamp with time zone | oui | `now()` |  |
+| `processed_at` | timestamp with time zone | non | aucun |  |
+| `processing_result` | text | non | aucun |  |
+
+## `price_tier`
+
+Droits de `fanours_app` : INSERT, SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `product_id` | uuid | oui | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE ; FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE CASCADE |
+| `variant_id` | uuid | non | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE |
+| `channel` | text | oui | aucun |  |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `min_qty` | integer | oui | aucun |  |
+| `max_qty` | integer | non | aucun |  |
+| `unit_price` | numeric(18,4) | oui | aucun |  |
+| `valid_from` | timestamp with time zone | oui | `now()` |  |
+| `valid_to` | timestamp with time zone | non | aucun |  |
+| `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `product`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `sku` | text | oui | aucun | UNIQUE (sku) |
+| `status` | text | oui | `'draft'::text` |  |
+| `sales_modes` | text[] | oui | aucun |  |
+| `moq` | integer | oui | aucun |  |
+| `order_multiple` | integer | oui | aucun |  |
+| `category_id` | uuid | non | aucun | FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT |
+| `is_featured` | boolean | oui | `false` |  |
+| `position` | integer | oui | `0` |  |
+| `origin_country` | character(2) | oui | aucun |  |
+| `hs_code` | text | non | aucun |  |
+| `net_weight_g` | integer | oui | aucun |  |
+| `gross_weight_g` | integer | oui | aucun |  |
+| `length_mm` | integer | oui | aucun |  |
+| `width_mm` | integer | oui | aucun |  |
+| `height_mm` | integer | oui | aucun |  |
+| `prep_delay_min_days` | integer | oui | `0` |  |
+| `prep_delay_max_days` | integer | oui | `0` |  |
+| `restock_lead_days` | integer | oui | `0` |  |
+| `required_documents` | text[] | oui | `'{}'::text[]` |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `product_compliance`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `product_id` | uuid | oui | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE ; FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE CASCADE ; UNIQUE NULLS NOT DISTINCT (product_id, variant_id) |
+| `variant_id` | uuid | non | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE ; UNIQUE NULLS NOT DISTINCT (product_id, variant_id) |
+| `hs_code_proposed` | text | non | aucun |  |
+| `hs_code_validated` | text | non | aucun |  |
+| `hs_version` | text | non | aucun |  |
+| `hs_authority` | text | non | aucun |  |
+| `origin_country` | character(2) | oui | aucun |  |
+| `restricted_countries` | text[] | oui | `'{}'::text[]` |  |
+| `required_documents` | text[] | oui | `'{}'::text[]` |  |
+| `notes` | text | non | aucun |  |
+| `reviewed_by` | uuid | non | aucun | FOREIGN KEY (reviewed_by) REFERENCES "user"(id) ON DELETE SET NULL |
+| `reviewed_at` | timestamp with time zone | non | aucun |  |
+
+## `product_media`
+
+Droits de `fanours_app` : DELETE, INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `product_id` | uuid | oui | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE ; FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE CASCADE |
+| `variant_id` | uuid | non | aucun | FOREIGN KEY (product_id, variant_id) REFERENCES product_variant(product_id, id) ON DELETE CASCADE |
+| `storage_key` | text | oui | aucun | UNIQUE (storage_key) |
+| `media_type` | text | oui | `'image'::text` |  |
+| `position` | integer | oui | `0` |  |
+| `alt` | jsonb | oui | `'{}'::jsonb` |  |
+| `width` | integer | non | aucun |  |
+| `height` | integer | non | aucun |  |
+
+## `product_translation`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `product_id` | uuid | oui | aucun | PRIMARY KEY (product_id, locale) ; FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE CASCADE |
+| `locale` | text | oui | aucun | PRIMARY KEY (product_id, locale) ; UNIQUE (locale, slug) |
+| `name` | text | oui | aucun |  |
+| `short_desc` | text | oui | `''::text` |  |
+| `description` | text | oui | `''::text` |  |
+| `slug` | text | oui | aucun | UNIQUE (locale, slug) |
+| `seo_title` | text | non | aucun |  |
+| `seo_desc` | text | non | aucun |  |
+| `search_vector` | tsvector | non | `((setweight(to_tsvector('simple'::regconfig, fold_text(name)), 'A'::"char") \|\| setweight(to_tsvector('simple'::regconfig, fold_text(short_desc)), 'B'::"char")) \|\| setweight(to_tsvector('simple'::regconfig, fold_text(description)), 'C'::"char"))` |  |
+
+## `product_variant`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) ; UNIQUE (product_id, id) |
+| `product_id` | uuid | oui | aucun | FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE CASCADE ; UNIQUE (product_id, id) |
+| `sku` | text | oui | aucun | UNIQUE (sku) |
+| `attributes` | jsonb | oui | `'{}'::jsonb` |  |
+| `barcode` | text | non | aucun |  |
+| `weight_g` | integer | non | aucun |  |
+| `moq` | integer | non | aucun |  |
+| `order_multiple` | integer | non | aucun |  |
+| `is_active` | boolean | oui | `true` |  |
+
+## `refund`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `payment_id` | uuid | oui | aucun | FOREIGN KEY (payment_id) REFERENCES payment(id) ON DELETE RESTRICT |
+| `provider_refund_id` | text | non | aucun | UNIQUE (provider_refund_id) |
+| `amount` | numeric(18,4) | oui | aucun |  |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `reason` | text | oui | aucun |  |
+| `status` | text | oui | `'pending'::text` |  |
+| `requested_by` | uuid | oui | aucun | FOREIGN KEY (requested_by) REFERENCES "user"(id) ON DELETE RESTRICT |
+| `approved_by` | uuid | non | aucun | FOREIGN KEY (approved_by) REFERENCES "user"(id) ON DELETE RESTRICT |
+| `idempotency_key` | text | oui | aucun | UNIQUE (idempotency_key) |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `stock_reservation`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `cart_id` | uuid | oui | aucun | FOREIGN KEY (cart_id) REFERENCES cart(id) ON DELETE RESTRICT |
+| `variant_id` | uuid | oui | aucun | FOREIGN KEY (variant_id) REFERENCES product_variant(id) ON DELETE RESTRICT |
+| `warehouse_id` | uuid | oui | aucun | FOREIGN KEY (warehouse_id) REFERENCES warehouse(id) ON DELETE RESTRICT |
+| `qty` | integer | oui | aucun |  |
+| `state` | text | oui | `'held'::text` |  |
+| `expires_at` | timestamp with time zone | oui | aucun |  |
+| `idempotency_key` | text | oui | aucun | UNIQUE (idempotency_key) |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `warehouse`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `code` | text | oui | aucun | UNIQUE (code) |
+| `name` | text | oui | aucun |  |
+| `country` | character(2) | oui | aucun |  |
+| `timezone` | text | oui | `'UTC'::text` |  |
+
+## `webhook_event`
+
+Droits de `fanours_app` : INSERT, SELECT, UPDATE.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `provider` | text | oui | aucun | UNIQUE (provider, provider_event_id) |
+| `provider_event_id` | text | oui | aucun | UNIQUE (provider, provider_event_id) |
+| `type` | text | oui | aucun |  |
+| `signature_valid` | boolean | oui | aucun |  |
+| `payload` | jsonb | oui | aucun |  |
+| `status` | text | oui | `'received'::text` |  |
+| `attempts` | integer | oui | `0` |  |
+| `last_error` | text | non | aucun |  |
+| `received_at` | timestamp with time zone | oui | `now()` |  |
