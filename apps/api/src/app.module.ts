@@ -11,6 +11,8 @@ import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
 import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
 import { PricingService } from './modules/pricing/pricing.service.js';
+import { StockController } from './modules/stock/stock.controller.js';
+import { StockService } from './modules/stock/stock.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
@@ -29,6 +31,7 @@ export class AppModule {
         CatalogAdminController,
         PricingController,
         PriceChangeController,
+        StockController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -42,6 +45,7 @@ export class AppModule {
         MfaService,
         CatalogService,
         PricingService,
+        StockService,
       ],
     };
   }
