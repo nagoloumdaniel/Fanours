@@ -139,3 +139,21 @@ export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>
   'super_admin:admin_role:manage_roles': ROLE_APPROVERS,
   'super_admin:country:update': ['super_admin', 'compliance_manager'],
 });
+
+/** Types de demandes à double contrôle et permissions qu'ils couvrent. */
+export const APPROVAL_PERMISSIONS = deepFreeze({
+  refund: ['refund:refund'],
+  financial_export: ['export_financial:export'],
+  price_tier_change: ['price_tier:create', 'price_tier:update', 'price_tier:delete'],
+  role_change: ['admin_role:update', 'admin_role:manage_roles'],
+  country_suspension: ['country:update'],
+} as const satisfies Record<string, readonly `${Resource}:${Action}`[]>);
+
+export type ApprovalKind = keyof typeof APPROVAL_PERMISSIONS;
+
+/** Rôles qui peuvent approuver ce type pour un demandeur ; vide s'il ne peut pas le demander. */
+export function approversFor(requester: readonly Role[], kind: ApprovalKind): readonly Role[] {
+  return requester.flatMap((role) =>
+    APPROVAL_PERMISSIONS[kind].flatMap((permission) => FOUR_EYES[`${role}:${permission}`] ?? []),
+  );
+}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { FOUR_EYES, PERMISSIONS, ROLES, type Action, type Resource, type Role } from '../index.js';
+import {
+  FOUR_EYES,
+  PERMISSIONS,
+  ROLES,
+  type Action,
+  type Resource,
+  type Role,
+  APPROVAL_PERMISSIONS,
+  approversFor,
+} from '../index.js';
 
 describe('matrice RBAC', () => {
   it('declare les 9 roles', () => {
@@ -51,5 +60,21 @@ describe('matrice RBAC', () => {
       expect(PERMISSIONS[role]?.business_document, role).toBeUndefined();
     }
     expect(PERMISSIONS.support_agent?.refund).toEqual(['read']);
+  });
+});
+
+describe('double contrôle : types de demande', () => {
+  it('couvre chaque permission à quatre yeux par un seul type', () => {
+    const covered: string[] = Object.values(APPROVAL_PERMISSIONS).flat();
+    expect(new Set(covered).size).toBe(covered.length);
+    for (const key of Object.keys(FOUR_EYES)) {
+      expect(covered).toContain(key.slice(key.indexOf(':') + 1));
+    }
+  });
+
+  it('donne les approbateurs selon le rôle du demandeur', () => {
+    expect(approversFor(['finance_manager'], 'refund')).toContain('finance_manager');
+    expect(approversFor(['support_agent'], 'refund')).toEqual([]);
+    expect(approversFor([], 'refund')).toEqual([]);
   });
 });

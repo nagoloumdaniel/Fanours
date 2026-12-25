@@ -7,6 +7,7 @@ import { createLogger } from '@fanours/observability';
 import { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { GenericContainer } from 'testcontainers';
+import { computeTotp } from '../common/totp.js';
 import { createApp } from '../create-app.js';
 import type { MailMessage } from '../common/mailer.js';
 
@@ -113,6 +114,7 @@ export interface ReplyBody {
     readonly secret: string;
     readonly otpauthUrl: string;
     readonly recoveryCodes: readonly string[];
+    readonly permissions: readonly string[];
   };
   readonly error: { readonly code: string; readonly correlationId: string };
 }
@@ -190,4 +192,36 @@ export async function signIn(harness: Harness, email: string, password = PASSWOR
   const client = new Client(harness);
   const reply = await client.post('/v1/auth/signin', { email, password });
   return { client, reply };
+}
+
+export const code = (secret: string) => computeTotp(secret, Math.floor(Date.now() / 30_000));
+
+/** Rend le code courant de nouveau utilisable, sans attendre 30 secondes. */
+export const forgetCounter = (harness: Harness) =>
+  harness.owner.query('UPDATE mfa_method SET last_counter = 0');
+
+export async function userIdOf(harness: Harness, email: string): Promise<string> {
+  const found = await harness.owner.query<{ id: string }>(
+    'SELECT id FROM "user" WHERE email_normalized = $1',
+    [email],
+  );
+  return found.rows[0]!.id;
+}
+
+export async function grant(harness: Harness, email: string, role: string): Promise<void> {
+  await harness.owner.query(
+    'INSERT INTO user_role (user_id, role_code, is_bootstrap) VALUES ($1, $2, true)',
+    [await userIdOf(harness, email), role],
+  );
+}
+
+export async function enroll(harness: Harness, email: string) {
+  const client = await registerVerified(harness, email);
+  await client.post('/v1/auth/signin', { email, password: PASSWORD });
+  const started = await client.post('/v1/mfa/enroll', { password: PASSWORD });
+  const secret = started.body.data.secret;
+  const confirmed = await client.post('/v1/mfa/enroll/confirm', { code: code(secret) });
+  if (confirmed.status !== 200) throw new Error(`enrôlement refusé : ${confirmed.status}`);
+  await forgetCounter(harness);
+  return { client, secret, recoveryCodes: confirmed.body.data.recoveryCodes };
 }

@@ -1,0 +1,51 @@
+import {
+  Inject,
+  Injectable,
+  SetMetadata,
+  type CanActivate,
+  type ExecutionContext,
+} from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants.js';
+import { Reflector } from '@nestjs/core';
+import type { Action, Resource } from '@fanours/domain';
+import type { Request } from 'express';
+import { DEPS, type AppDeps } from '../../common/deps.js';
+import { clientOf } from '../../common/http.js';
+import { authOf } from '../auth/auth.controller.js';
+import { RbacService } from './rbac.service.js';
+
+const REQUIRED = 'fanours:permission';
+
+export const RequirePermission = (resource: Resource, action: Action) =>
+  SetMetadata(REQUIRED, { resource, action });
+/** Tout compte doté d'un rôle, second facteur vérifié. */
+export const RequireStaff = () => SetMetadata(REQUIRED, 'staff');
+
+/**
+ * Après AuthGuard. Une route sous v1/admin sans annotation est refusée : l'oubli
+ * ferme la route au lieu de l'ouvrir.
+ */
+@Injectable()
+export class RbacGuard implements CanActivate {
+  constructor(
+    @Inject(DEPS) private readonly deps: AppDeps,
+    @Inject(Reflector) private readonly reflector: Reflector,
+    @Inject(RbacService) private readonly rbac: RbacService,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const required = this.reflector.getAllAndOverride<
+      { resource: Resource; action: Action } | 'staff' | undefined
+    >(REQUIRED, [context.getHandler(), context.getClass()]);
+    const path = String(Reflect.getMetadata(PATH_METADATA, context.getClass()));
+    if (required === undefined && !/^\/?v1\/admin(\/|$)/i.test(path)) return true;
+
+    const request = context.switchToHttp().getRequest<Request>();
+    await this.rbac.assertStaff(
+      authOf(request),
+      required,
+      clientOf(request, this.deps.config.logHashKey),
+    );
+    return true;
+  }
+}

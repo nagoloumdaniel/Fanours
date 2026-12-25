@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { computeTotp } from '../common/totp.js';
 import {
   Client,
   PASSWORD,
+  code,
+  enroll,
+  forgetCounter,
+  grant,
   lastMail,
   registerVerified,
   signIn,
   startHarness,
+  userIdOf,
   type Harness,
 } from './support.js';
 
@@ -18,33 +22,7 @@ afterAll(async () => {
   await harness.stop();
 });
 
-const code = (secret: string) => computeTotp(secret, Math.floor(Date.now() / 30_000));
 const sql = (text: string, values: unknown[] = []) => harness.owner.query(text, values);
-/** Rend le code courant de nouveau utilisable, sans attendre 30 secondes. */
-const forgetCounter = () => sql('UPDATE mfa_method SET last_counter = 0');
-
-async function enroll(email: string) {
-  const client = await registerVerified(harness, email);
-  await client.post('/v1/auth/signin', { email, password: PASSWORD });
-  const started = await client.post('/v1/mfa/enroll', { password: PASSWORD });
-  const secret = started.body.data.secret;
-  const confirmed = await client.post('/v1/mfa/enroll/confirm', { code: code(secret) });
-  expect(confirmed.status).toBe(200);
-  await forgetCounter();
-  return { client, secret, recoveryCodes: confirmed.body.data.recoveryCodes };
-}
-
-async function userIdOf(email: string): Promise<string> {
-  const found = await sql('SELECT id FROM "user" WHERE email_normalized = $1', [email]);
-  return (found.rows[0] as { id: string }).id;
-}
-
-const grant = async (email: string, role: string) => {
-  await sql('INSERT INTO user_role (user_id, role_code, is_bootstrap) VALUES ($1, $2, true)', [
-    await userIdOf(email),
-    role,
-  ]);
-};
 
 describe('enrôlement', () => {
   it('exige le mot de passe et ne stocke ni secret ni code en clair', async () => {
@@ -75,7 +53,7 @@ describe('enrôlement', () => {
   });
 
   it('régression Cyna : le secret ne ressort plus jamais', async () => {
-    const { client, secret } = await enroll('secret@example.test');
+    const { client, secret } = await enroll(harness, 'secret@example.test');
     const profile = await client.get('/v1/auth/session');
     expect(profile.body.data.user['mfaEnabled']).toBe(true);
     expect(JSON.stringify(profile.body)).not.toContain(secret);
@@ -86,11 +64,11 @@ describe('enrôlement', () => {
 
 describe('second facteur à la connexion', () => {
   it('n’ouvre rien avant le code, puis fait tourner la session', async () => {
-    const { secret } = await enroll('login@example.test');
+    const { secret } = await enroll(harness, 'login@example.test');
     const { client, reply } = await signIn(harness, 'login@example.test');
     expect(reply.body.data.state).toBe('mfa_required');
     for (const path of ['/v1/auth/sessions', '/v1/admin/session']) {
-      expect((await client.get(path)).status).toBeGreaterThanOrEqual(403);
+      expect((await client.get(path)).body.error.code).toBe('mfa_required');
     }
     expect((await client.post('/v1/mfa/enroll', { password: PASSWORD })).status).toBe(403);
     const pending = client.cookie;
@@ -104,7 +82,7 @@ describe('second facteur à la connexion', () => {
   });
 
   it('refuse le rejeu d’un code déjà utilisé', async () => {
-    const { secret } = await enroll('replay@example.test');
+    const { secret } = await enroll(harness, 'replay@example.test');
     const used = code(secret);
     const first = (await signIn(harness, 'replay@example.test')).client;
     expect((await first.post('/v1/mfa/challenge', { code: used })).status).toBe(200);
@@ -115,7 +93,7 @@ describe('second facteur à la connexion', () => {
   });
 
   it('limite à 5 essais et journalise les échecs', async () => {
-    await enroll('brute@example.test');
+    await enroll(harness, 'brute@example.test');
     const { client } = await signIn(harness, 'brute@example.test');
     const statuses = [];
     for (let i = 0; i < 6; i += 1) {
@@ -127,19 +105,19 @@ describe('second facteur à la connexion', () => {
   });
 
   it('expire la session en attente après 10 minutes', async () => {
-    await enroll('pending@example.test');
+    await enroll(harness, 'pending@example.test');
     const { client } = await signIn(harness, 'pending@example.test');
     await sql(
       `UPDATE session SET created_at = now() - interval '11 minutes',
               absolute_expires_at = now() - interval '1 minute'
         WHERE mfa_verified_at IS NULL AND user_id = $1`,
-      [await userIdOf('pending@example.test')],
+      [await userIdOf(harness, 'pending@example.test')],
     );
     expect((await client.get('/v1/auth/session')).body.error.code).toBe('session_expired');
   });
 
   it('consomme un code de récupération une seule fois et ferme les autres sessions', async () => {
-    const { client: enrolled, recoveryCodes } = await enroll('recover@example.test');
+    const { client: enrolled, recoveryCodes } = await enroll(harness, 'recover@example.test');
     const recovery = recoveryCodes[0]!;
     const { client } = await signIn(harness, 'recover@example.test');
     const passed = await client.post('/v1/mfa/recover', { code: recovery.toLowerCase() });
@@ -151,7 +129,7 @@ describe('second facteur à la connexion', () => {
 
   it('reste exigé après une réinitialisation du mot de passe', async () => {
     const email = 'reset@example.test';
-    await enroll(email);
+    await enroll(harness, email);
     await new Client(harness).post('/v1/auth/password/forgot', { email });
     const { token } = lastMail(harness, 'password_reset', email);
     const password = 'un nouveau mot de passe';
@@ -162,7 +140,7 @@ describe('second facteur à la connexion', () => {
 
 describe('désactivation et élévation', () => {
   it('élève la session avec un code frais', async () => {
-    const { client, secret } = await enroll('elevate@example.test');
+    const { client, secret } = await enroll(harness, 'elevate@example.test');
     const before = client.cookie;
     const elevated = await client.post('/v1/mfa/elevate', { code: code(secret) });
     expect(elevated.status).toBe(200);
@@ -172,7 +150,7 @@ describe('désactivation et élévation', () => {
   });
 
   it('désactive avec mot de passe et code', async () => {
-    const { client, secret } = await enroll('disable@example.test');
+    const { client, secret } = await enroll(harness, 'disable@example.test');
     const wrong = await client.post('/v1/mfa/disable', { password: 'faux', code: code(secret) });
     expect(wrong.status).toBe(401);
     const done = await client.post('/v1/mfa/disable', { password: PASSWORD, code: code(secret) });
@@ -184,7 +162,7 @@ describe('désactivation et élévation', () => {
   it('impose l’enrôlement aux rôles finance, et interdit la désactivation', async () => {
     const email = 'finance@example.test';
     await registerVerified(harness, email);
-    await grant(email, 'finance_manager');
+    await grant(harness, email, 'finance_manager');
     const { client, reply } = await signIn(harness, email);
     expect(reply.body.data.state).toBe('mfa_enrollment_required');
     expect((await client.get('/v1/auth/sessions')).body.error.code).toBe('mfa_required');
@@ -192,7 +170,7 @@ describe('désactivation et élévation', () => {
     const secret = (await client.post('/v1/mfa/enroll', { password: PASSWORD })).body.data.secret;
     const confirmed = await client.post('/v1/mfa/enroll/confirm', { code: code(secret) });
     expect(confirmed.body.data.state).toBe('authenticated');
-    await forgetCounter();
+    await forgetCounter(harness);
     const refused = await client.post('/v1/mfa/disable', {
       password: PASSWORD,
       code: code(secret),
