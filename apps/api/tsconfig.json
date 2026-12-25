@@ -1,0 +1,38 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "lib": ["ES2023"],
+    "outDir": "dist",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "experimentalDecorators": true
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../packages/compliance"
+    },
+    {
+      "path": "../../packages/config"
+    },
+    {
+      "path": "../../packages/contracts"
+    },
+    {
+      "path": "../../packages/db"
+    },
+    {
+      "path": "../../packages/domain"
+    },
+    {
+      "path": "../../packages/i18n/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/observability"
+    },
+    {
+      "path": "../../packages/pricing"
+    }
+  ]
+}

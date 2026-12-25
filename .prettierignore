@@ -1,0 +1,20 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+pnpm-lock.yaml
+playwright-report
+test-results
+storybook-static
+.local
+next-env.d.ts
+
+# Documents de pilotage : jamais reformatés par l'outil.
+/CLAUDE.md
+/CONTEXT.md
+/MIGRATION_ANALYSIS.md
+/ROADMAP.md
+/README.md
+/Cahier_des_charges_Fanours.md
+/docs

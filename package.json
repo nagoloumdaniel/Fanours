@@ -1,0 +1,49 @@
+{
+  "name": "fanours",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.13.1",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev:local": "node scripts/dev-local.mjs",
+    "prepare": "husky",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,md,json,yml,yaml}\"",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:unit": "turbo run test:unit",
+    "test:integration": "turbo run test:integration",
+    "test:e2e": "playwright test",
+    "test:e2e:functional": "playwright test --project=functional",
+    "test:e2e:visual": "playwright test --project=visual",
+    "test:e2e:shard": "playwright test --shard",
+    "db:migrate": "pnpm --filter @fanours/db migrate",
+    "auth:mfa-token": "pnpm --filter @fanours/db mfa-token",
+    "db:generate": "pnpm --filter @fanours/db generate",
+    "db:seed:synthetic": "pnpm --filter @fanours/db seed"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "19.6.0",
+    "@commitlint/config-conventional": "19.6.0",
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.55.1",
+    "@types/node": "24.10.1",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "9.1.0",
+    "eslint-import-resolver-typescript": "4.4.4",
+    "eslint-plugin-boundaries": "7.4.5",
+    "husky": "9.1.7",
+    "lint-staged": "^15.5.2",
+    "prettier": "3.4.2",
+    "turbo": "^2.9.14",
+    "typescript": "5.6.3",
+    "typescript-eslint": "^8.71.1",
+    "vitest": "^4.1.12"
+  }
+}

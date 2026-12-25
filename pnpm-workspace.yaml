@@ -1,0 +1,19 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 11 ne lit plus ces réglages dans .npmrc.
+autoInstallPeers: true
+strictPeerDependencies: false
+nodeLinker: isolated
+allowBuilds:
+  argon2: false
+  cpu-features: false
+  esbuild: true
+  protobufjs: false
+  ssh2: false
+  unrs-resolver: false
+
+# Correctifs de sécurité de dépendances transitives (pnpm audit).
+overrides:
+  'postcss@<8.5.23': '^8.5.23'

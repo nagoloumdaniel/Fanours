@@ -1,0 +1,40 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "useUnknownInCatchVariables": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "baseUrl": ".",
+    "paths": {
+      "@fanours/config": ["packages/config/src/index.ts"],
+      "@fanours/contracts": ["packages/contracts/src/index.ts"],
+      "@fanours/domain": ["packages/domain/src/index.ts"],
+      "@fanours/db": ["packages/db/src/index.ts"],
+      "@fanours/pricing": ["packages/pricing/src/index.ts"],
+      "@fanours/compliance": ["packages/compliance/src/index.ts"],
+      "@fanours/i18n": ["packages/i18n/src/index.ts"],
+      "@fanours/ui": ["packages/ui/src/index.ts"],
+      "@fanours/observability": ["packages/observability/src/index.ts"]
+    }
+  },
+  "exclude": ["node_modules", "dist", ".next", "coverage"]
+}

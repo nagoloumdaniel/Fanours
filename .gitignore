@@ -1,0 +1,26 @@
+# Notes de travail locales.
+/CONTEXT.md
+/MIGRATION_ANALYSIS.md
+
+node_modules/
+.next/
+next-env.d.ts
+dist/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+# E-mails de développement et état des tests E2E.
+.local/
+.env
+.env.*
+!.env.example
+
+build/
+out/
+*.tsbuildinfo
+storybook-static/
+.DS_Store
+
+# Diff informatif de drizzle-kit, jamais appliqué.
+packages/db/drizzle/

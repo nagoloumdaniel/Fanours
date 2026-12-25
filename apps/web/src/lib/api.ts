@@ -1,0 +1,54 @@
+import type { ApiEnvelope, ApiErrorBody, ApiErrorCode } from '@fanours/contracts';
+
+export type FailureCode = ApiErrorCode | 'network';
+
+export class ApiFailure extends Error {
+  constructor(readonly code: FailureCode) {
+    super(code);
+  }
+}
+
+export type SessionState = 'authenticated' | 'mfa_required' | 'mfa_enrollment_required';
+
+export interface Session {
+  readonly state: SessionState;
+  readonly csrfToken: string;
+  readonly roles: readonly string[];
+  readonly user: {
+    readonly email: string;
+    readonly displayName: string | null;
+    readonly mfaEnabled: boolean;
+  };
+}
+
+/** Appel à l'API, sur la même origine. Aucune réponse n'est mise en cache. */
+export async function api<T>(
+  path: string,
+  {
+    body,
+    csrf,
+    method,
+  }: { body?: unknown; csrf?: string; method?: 'PATCH' | 'PUT' | 'DELETE' } = {},
+): Promise<T> {
+  let response: Response;
+  let payload: unknown;
+  try {
+    response = await fetch(`/api/v1/${path}`, {
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
+      headers: {
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    payload = response.status === 204 ? { data: undefined } : await response.json();
+  } catch {
+    throw new ApiFailure('network');
+  }
+  if (!response.ok) {
+    throw new ApiFailure((payload as Partial<ApiErrorBody>).error?.code ?? 'network');
+  }
+  return (payload as ApiEnvelope<T>).data;
+}
