@@ -41,6 +41,11 @@ Hors périmètre initial : application native iOS/Android, marketplace multi-ven
 
 Sans objet pour le moment : il n'y a pas encore de code à installer ni à exécuter.
 
+### Design system
+
+`pnpm --filter @fanours/ui storybook` ouvre les composants sur http://localhost:6006, en clair et en sombre.
+Les couleurs, rayons et ombres se modifient seulement dans `packages/ui/src/styles/tokens.css`.
+
 ## Contenu du dépôt
 
 Sur la branche `main`, le dépôt ne contient que ce README. Les documents de pilotage sont dans la PR ouverte [#1](https://github.com/nagoloumdaniel/Fanours/pull/1) (branche `feat/roadmap-and-project-instructions`) :
