@@ -26,6 +26,7 @@ export const RESOURCES = [
   'business_document',
   'business_account',
   'customs_document',
+  'stock',
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -70,10 +71,12 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_document: ['read', 'create', 'update', 'delete'],
     business_account: ['read', 'create', 'update', 'delete'],
     customs_document: ['read', 'create', 'update', 'delete'],
+    stock: ['read', 'update'],
   },
   catalog_manager: {
     product: ['read', 'create', 'update', 'delete', 'export'],
     price_tier: ['read', 'create', 'update', 'approve'],
+    stock: ['read', 'update'],
   },
   order_manager: {
     order: ['read', 'create', 'update', 'export'],
@@ -81,6 +84,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   },
   logistics_operator: {
     order: ['read', 'update'],
+    stock: ['read', 'update'],
     business_account: ['read'],
   },
   finance_manager: {

@@ -1,0 +1,50 @@
+export const SALES_MODES = ['wholesale', 'retail'] as const;
+export type SalesMode = (typeof SALES_MODES)[number];
+
+export interface PurchaseRulesInput {
+  readonly salesModes: readonly SalesMode[];
+  readonly requestedMode: SalesMode;
+  readonly moq: number;
+  readonly orderMultiple: number;
+  readonly variantMoq?: number | null;
+  readonly variantOrderMultiple?: number | null;
+  readonly quantity: number;
+}
+
+export type PurchaseRefusal =
+  | 'invalid_quantity'
+  | 'sales_mode_disabled'
+  | 'below_moq'
+  | 'not_a_multiple';
+
+export interface PurchaseRules {
+  readonly allowed: boolean;
+  readonly reason: PurchaseRefusal | null;
+  /** Minimum et incrément appliqués (ceux de la variante priment). */
+  readonly moq: number;
+  readonly orderMultiple: number;
+  /** Plus petite quantité valide supérieure ou égale à la demande. */
+  readonly nextValidQuantity: number;
+}
+
+/**
+ * Les quantités valides sont les multiples de l'incrément à partir du MOQ.
+ * Le détail (retail) n'impose ni MOQ ni incrément : ils décrivent l'achat en gros.
+ */
+export function resolvePurchaseRules(input: PurchaseRulesInput): PurchaseRules {
+  const wholesale = input.requestedMode === 'wholesale';
+  const moq = wholesale ? (input.variantMoq ?? input.moq) : 1;
+  const orderMultiple = wholesale ? (input.variantOrderMultiple ?? input.orderMultiple) : 1;
+  const { quantity } = input;
+  const nextValidQuantity =
+    Math.ceil(Math.max(moq, Number.isFinite(quantity) ? quantity : moq) / orderMultiple) *
+    orderMultiple;
+
+  let reason: PurchaseRefusal | null = null;
+  if (!input.salesModes.includes(input.requestedMode)) reason = 'sales_mode_disabled';
+  else if (!Number.isSafeInteger(quantity) || quantity <= 0) reason = 'invalid_quantity';
+  else if (quantity < moq) reason = 'below_moq';
+  else if (quantity % orderMultiple !== 0) reason = 'not_a_multiple';
+
+  return { allowed: reason === null, reason, moq, orderMultiple, nextValidQuantity };
+}
