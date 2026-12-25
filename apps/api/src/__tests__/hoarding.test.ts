@@ -79,6 +79,7 @@ describe('accaparement du stock', () => {
     await expire();
     const again = await order(client);
     expect(again.reply.status).toBe(429);
+    expect(again.reply.body.error.code).toBe('order_paused');
     expect(Number(again.reply.headers.get('retry-after'))).toBeGreaterThan(0);
   });
 
@@ -119,6 +120,14 @@ describe('accaparement du stock', () => {
       expect(placed.reply.status).toBe(201);
       await client.post(`/v1/orders/${placed.id}/cancel`, {});
     }
-    expect((await order(client)).reply.status).toBe(429);
+    expect((await order(client)).reply.body.error.code).toBe('order_paused');
+  });
+
+  it('dit pourquoi une quatrième commande en attente est refusée', async () => {
+    const client = await buyer('quatre');
+    for (let turn = 0; turn < 3; turn += 1) expect((await order(client)).reply.status).toBe(201);
+    const { reply } = await order(client);
+    expect(reply.status).toBe(409);
+    expect(reply.body.error.code).toBe('pending_limit');
   });
 });

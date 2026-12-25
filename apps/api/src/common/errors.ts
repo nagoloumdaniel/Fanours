@@ -17,6 +17,8 @@ const STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   conflict: 409,
   order_limit: 409,
+  pending_limit: 409,
+  order_paused: 429,
   rate_limited: 429,
   payload_too_large: 413,
   upstream_unavailable: 502,

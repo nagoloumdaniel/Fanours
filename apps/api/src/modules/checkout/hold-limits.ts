@@ -49,7 +49,7 @@ export async function assertCanHold(
     );
   if (abandoned.length >= MAX_ABANDONED_ORDERS) {
     const oldest = Math.max(...abandoned.map((row) => row.age));
-    throw new ApiError('rate_limited', Math.max(1, ABANDON_WINDOW_SECONDS - oldest));
+    throw new ApiError('order_paused', Math.max(1, ABANDON_WINDOW_SECONDS - oldest));
   }
   // La relance d'une commande expirée reste ouverte : seule une nouvelle attend.
   const recent = abandoned
@@ -57,7 +57,7 @@ export async function assertCanHold(
     .map((row) => row.age);
   if (options.newOrder && recent.length > 0) {
     const left = EXPIRY_COOLDOWN_SECONDS - Math.min(...recent);
-    if (left > 0) throw new ApiError('rate_limited', left);
+    if (left > 0) throw new ApiError('order_paused', left);
   }
 
   const open = await tx
@@ -69,7 +69,7 @@ export async function assertCanHold(
         inArray(orders.status, ['pending_payment', 'payment_processing']),
       ),
     );
-  if (open.length >= MAX_PENDING_ORDERS) throw new ApiError('conflict');
+  if (open.length >= MAX_PENDING_ORDERS) throw new ApiError('pending_limit');
   const [held] = open.length
     ? await tx
         .select({ units: sql<number>`coalesce(sum(${orderLine.qty}), 0)::int` })

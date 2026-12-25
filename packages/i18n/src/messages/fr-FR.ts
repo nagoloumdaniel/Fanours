@@ -84,6 +84,10 @@ export const frFR = {
   'error.conflict': 'Cette action n’est plus possible. Actualisez la page.',
   'error.order_limit':
     'Cette commande dépasse le montant ou la quantité réservables avant paiement. Réduisez-la, ou demandez un devis.',
+  'error.pending_limit':
+    'Vous avez déjà 3 commandes en attente de paiement. Payez ou annulez l’une d’elles avant d’en créer une autre.',
+  'error.order_paused':
+    'Des commandes récentes n’ont pas été payées. Réessayez plus tard, au plus tard dans 24 heures.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',

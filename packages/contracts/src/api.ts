@@ -11,6 +11,8 @@ export const API_ERROR_CODES = [
   'not_found',
   'conflict',
   'order_limit',
+  'pending_limit',
+  'order_paused',
   'rate_limited',
   'payload_too_large',
   'upstream_unavailable',

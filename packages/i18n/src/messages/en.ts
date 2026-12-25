@@ -84,6 +84,9 @@ export const en: Messages = {
   'error.conflict': 'This action is no longer possible. Refresh the page.',
   'error.order_limit':
     'This order exceeds what can be reserved before payment. Reduce it, or request a quote.',
+  'error.pending_limit':
+    'You already have 3 orders awaiting payment. Pay or cancel one before creating another.',
+  'error.order_paused': 'Recent orders were not paid. Try again later, within 24 hours at most.',
   'error.rate_limited': 'Too many attempts. Try again later.',
   'error.payload_too_large': 'The content sent is too large.',
   'error.upstream_unavailable': 'An external service is unavailable. Try again later.',
