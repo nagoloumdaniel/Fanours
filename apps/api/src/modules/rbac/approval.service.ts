@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { adminActionApproval, user, type Transaction } from '@fanours/db';
 import { approversFor, type ApprovalKind } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
@@ -76,6 +76,38 @@ export class ApprovalService {
       await writeAudit(tx, this.event('approval.requested', actor, created.id, correlationId));
       return created;
     });
+  }
+
+  /** Demandes encore ouvertes d'un type, les plus récentes d'abord. */
+  async pending(kind: ApprovalKind) {
+    const rows = await this.deps.db
+      .select()
+      .from(adminActionApproval)
+      .where(
+        and(
+          eq(adminActionApproval.kind, kind),
+          inArray(adminActionApproval.approvalStatus, ['pending', 'approved']),
+          sql`${adminActionApproval.expiresAt} > now()`,
+        ),
+      )
+      .orderBy(desc(adminActionApproval.createdAt))
+      .limit(100);
+    return rows.map((row) => ({
+      id: row.id,
+      status: row.approvalStatus,
+      requestedBy: row.requestedBy,
+      change: row.payload,
+    }));
+  }
+
+  /** Une demande d'un autre type est introuvable par cette route. */
+  async get(kind: ApprovalKind, id: string) {
+    const [row] = await this.deps.db
+      .select()
+      .from(adminActionApproval)
+      .where(and(eq(adminActionApproval.id, id), eq(adminActionApproval.kind, kind)));
+    if (!row) throw new ApiError('not_found');
+    return row;
   }
 
   /** Atomique : la mise à jour conditionnelle ne réussit qu'une fois. */

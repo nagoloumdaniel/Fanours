@@ -1,10 +1,7 @@
 import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
-import { adminActionApproval } from '@fanours/db';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { DEPS, type AppDeps } from '../../common/deps.js';
-import { ApiError } from '../../common/errors.js';
 import { reply } from '../../common/http.js';
 import { authOf } from '../auth/auth.controller.js';
 import { Access } from '../auth/auth.guard.js';
@@ -71,45 +68,10 @@ export class PriceChangeController {
     @Inject(PricingService) private readonly pricing: PricingService,
   ) {}
 
-  private async find(key: string) {
-    const [row] = await this.deps.db
-      .select()
-      .from(adminActionApproval)
-      .where(
-        and(
-          eq(adminActionApproval.id, idParam.parse(key)),
-          eq(adminActionApproval.kind, 'price_tier_change'),
-        ),
-      );
-    if (!row) throw new ApiError('not_found');
-    return row;
-  }
-
   @RequirePermission('price_tier', 'read')
   @Get()
   async pending(@Req() request: Request) {
-    const rows = await this.deps.db
-      .select()
-      .from(adminActionApproval)
-      .where(
-        and(
-          eq(adminActionApproval.kind, 'price_tier_change'),
-          inArray(adminActionApproval.approvalStatus, ['pending', 'approved']),
-          sql`${adminActionApproval.expiresAt} > now()`,
-        ),
-      )
-      .orderBy(desc(adminActionApproval.createdAt))
-      .limit(100);
-    return reply(
-      request,
-      z.unknown(),
-      rows.map((row) => ({
-        id: row.id,
-        status: row.approvalStatus,
-        requestedBy: row.requestedBy,
-        change: row.payload,
-      })),
-    );
+    return reply(request, z.unknown(), await this.approvals.pending('price_tier_change'));
   }
 
   @RequirePermission('price_tier', 'create')
@@ -127,7 +89,7 @@ export class PriceChangeController {
   @RequirePermission('price_tier', 'approve')
   @Post(':id/approve')
   async approve(@Param('id') key: string, @Req() request: Request) {
-    const { id } = await this.find(key);
+    const { id } = await this.approvals.get('price_tier_change', idParam.parse(key));
     await this.approvals.approve(authOf(request), id, request.correlationId);
     return reply(request, idOutput, { id });
   }
@@ -135,7 +97,7 @@ export class PriceChangeController {
   @RequirePermission('price_tier', 'update')
   @Post(':id/execute')
   async execute(@Param('id') key: string, @Req() request: Request) {
-    const { id, payload } = await this.find(key);
+    const { id, payload } = await this.approvals.get('price_tier_change', idParam.parse(key));
     // Ce qui s'exécute est la demande stockée, immuable en base.
     const change = contract.priceChange.parse(payload);
     const actor = authOf(request);

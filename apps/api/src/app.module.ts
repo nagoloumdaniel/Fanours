@@ -7,6 +7,11 @@ import { AuthService } from './modules/auth/auth.service.js';
 import { CatalogAdminController } from './modules/catalog/catalog-admin.controller.js';
 import { CatalogController } from './modules/catalog/catalog.controller.js';
 import { CatalogService } from './modules/catalog/catalog.service.js';
+import {
+  ComplianceAdminController,
+  ImportEstimateController,
+} from './modules/compliance/compliance.controller.js';
+import { ComplianceService } from './modules/compliance/compliance.service.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
 import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
@@ -35,6 +40,8 @@ export class AppModule {
         PriceChangeController,
         StockController,
         SearchController,
+        ImportEstimateController,
+        ComplianceAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -50,6 +57,7 @@ export class AppModule {
         PricingService,
         StockService,
         SearchService,
+        ComplianceService,
       ],
     };
   }
