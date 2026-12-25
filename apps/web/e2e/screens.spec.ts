@@ -112,6 +112,8 @@ test('écrans : langues, thèmes, largeurs, axe, survol, console', async ({ page
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(url);
       await settle(page);
+      const raw = (await page.locator('body').innerText()).match(/\{\w+\}/g);
+      if (raw) problems.push(`${url} : texte non rempli ${raw.join(' ')}`);
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 800 });
         const overflow = await page.evaluate(

@@ -227,7 +227,8 @@ export function OrderPage({ id }: { readonly id: string }) {
         ]}
       />
       <p className="m-0 text-sm">
-        {data.incoterm} · {t('checkout.delivery', data.delivery)}
+        {data.incoterm} ·{' '}
+        {t('checkout.delivery', { min: data.delivery.minDays, max: data.delivery.maxDays })}
       </p>
       {data.dueOnDeliveryMinor > 0 && (
         <p className="m-0 text-sm">
