@@ -302,6 +302,33 @@ describe('paiement', () => {
     );
     expect(found.rows[0]!.processing_result).toBe('late_payment');
   });
+
+  it('inscrit un paiement tardif ou en double pour la finance, avec une alerte', async () => {
+    const client = await buyer('finance');
+    const anomalies = async () =>
+      (
+        await h.owner.query<{ result: string }>(
+          `SELECT payload->>'result' AS result FROM outbox_event
+            WHERE event_type = 'payment.anomaly' AND payload->>'orderId' = $1 ORDER BY 1`,
+          [placed.id],
+        )
+      ).rows.map((row) => row.result);
+    const placed = await placeOrder(client);
+    const first = await open(client, placed.id);
+    await simulate(client, first, 'fail');
+    await webhook(await event(first, 'payment.succeeded'));
+    expect(await anomalies()).toEqual(['late_payment']);
+
+    const other = await placeOrder(client);
+    const lost = await open(client, other.id);
+    await simulate(client, lost, 'fail');
+    await client.post(`/v1/orders/${other.id}/retry`, {});
+    await simulate(client, await open(client, other.id), 'succeed');
+    placed.id = other.id;
+    await webhook(await event(lost, 'payment.succeeded'));
+    expect(await anomalies()).toEqual(['duplicate_payment']);
+    expect(h.logs.join()).toMatch(/"level":"error"[^\n]*payment\.anomaly/);
+  });
 });
 
 describe('remboursement', () => {

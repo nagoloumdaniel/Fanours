@@ -76,7 +76,7 @@ export class WebhookService {
         .set({ processedAt: sql`now()`, processingResult: result })
         .where(eq(paymentEvent.id, recorded.id));
       if (result !== 'applied' && result !== 'ignored') {
-        this.deps.logger.warn(
+        this.deps.logger.error(
           { correlation_id: correlationId, result, type: event.type },
           'payment.anomaly',
         );
@@ -141,9 +141,9 @@ export class WebhookService {
       .set({ status: 'succeeded', paidAt: sql`now()`, updatedAt: new Date() })
       .where(eq(payment.id, row.id));
     // L'argent est là mais la commande ne l'attend plus : la finance rembourse.
-    if (other) return 'duplicate_payment';
+    if (other) return this.flag(context, order, 'duplicate_payment');
     if (order.status !== 'pending_payment' && order.status !== 'payment_processing') {
-      return 'late_payment';
+      return this.flag(context, order, 'late_payment');
     }
     if (order.status === 'pending_payment') await this.move(context, order, 'T02');
     const short = await this.takeStock(context, order);
@@ -168,7 +168,25 @@ export class WebhookService {
       correlationId,
       idempotencyKey: `order.paid:${order.id}`,
     });
-    return short ? 'stock_shortfall' : 'applied';
+    return short ? this.flag(context, order, 'stock_shortfall') : 'applied';
+  }
+
+  /** Argent encaissé sans marchandise à livrer : trace durable pour la finance. */
+  private async flag(
+    { tx, event, correlationId }: Context,
+    order: OrderRow,
+    result: 'duplicate_payment' | 'late_payment' | 'stock_shortfall',
+  ): Promise<string> {
+    const { reference, amountMinor, currency } = event.data;
+    await appendOutboxEvent(tx, {
+      eventType: 'payment.anomaly',
+      aggregateType: 'order',
+      aggregateId: order.id,
+      payload: { result, orderId: order.id, reference, amountMinor, currency },
+      correlationId,
+      idempotencyKey: `payment.anomaly:${reference}:${result}`,
+    });
+    return result;
   }
 
   /** Paiement en cours : le stock reste retenu au-delà du délai d'une commande impayée. */
