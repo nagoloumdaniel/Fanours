@@ -11,6 +11,7 @@ import type { Action, Resource } from '@fanours/domain';
 import type { Request } from 'express';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { clientOf } from '../../common/http.js';
+import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
 import { RbacService } from './rbac.service.js';
 
@@ -53,6 +54,8 @@ export class RbacGuard implements CanActivate {
     if (required === undefined && !isAdminRoute(context)) return true;
 
     const request = context.switchToHttp().getRequest<Request>();
+    // Avant le contrôle des droits : un refus écrit aussi une ligne d'audit.
+    await rateLimit(this.deps.redis, `admin:${authOf(request).userId}`, RATE_LIMITS.admin);
     await this.rbac.assertStaff(
       authOf(request),
       required,

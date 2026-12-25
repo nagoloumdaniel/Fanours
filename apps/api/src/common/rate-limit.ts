@@ -13,6 +13,7 @@ export const RATE_LIMITS = {
   catalog: { limit: 600, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
   coupon: { limit: 20, windowSeconds: 60 },
+  admin: { limit: 300, windowSeconds: 60 },
 } as const;
 
 export type RateRule = (typeof RATE_LIMITS)[keyof typeof RATE_LIMITS];

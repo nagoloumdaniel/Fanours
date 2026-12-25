@@ -50,3 +50,15 @@ describe('champs sensibles d’un produit', () => {
     expect(await patch(marketing, { isFeatured: true })).toBe(200);
   });
 });
+
+describe('limite des routes d’administration', () => {
+  it('répond 429 au-delà de 300 appels par minute et par compte, refus compris', async () => {
+    const support = await staff(h, 'droits-d@example.test', 'support_agent');
+    const statuses: number[] = [];
+    for (let call = 0; call < 301; call += 1) {
+      statuses.push((await support.get('/v1/admin/products')).status);
+    }
+    expect(statuses.slice(0, 300).every((status) => status === 403)).toBe(true);
+    expect(statuses[300]).toBe(429);
+  });
+});
