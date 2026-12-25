@@ -134,6 +134,7 @@ export const zhCN: Messages = {
   'common.optional': '选填',
   'common.required': '必填',
   'common.moq': '起订量',
+  'money.indicative': '{amount}（仅供参考）',
   'common.currencyNote': '金额仅供参考，不含运费与清关费用',
   'common.taxNote': '税费与清关费用在确认订单时计算',
 

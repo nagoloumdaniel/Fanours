@@ -141,6 +141,7 @@ export const frFR = {
   'common.optional': 'facultatif',
   'common.required': 'obligatoire',
   'common.moq': 'MOQ',
+  'money.indicative': '{amount} (indicatif)',
   'common.currencyNote': 'Montant indicatif, hors frais de transport et de douane',
   'common.taxNote': 'Taxes et frais de douane calculés lors de la confirmation',
 

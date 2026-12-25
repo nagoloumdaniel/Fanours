@@ -139,6 +139,7 @@ export const en: Messages = {
   'common.optional': 'optional',
   'common.required': 'required',
   'common.moq': 'MOQ',
+  'money.indicative': '{amount} (indicative)',
   'common.currencyNote': 'Indicative amount, excluding shipping and customs fees',
   'common.taxNote': 'Taxes and customs fees are calculated when the order is confirmed',
 

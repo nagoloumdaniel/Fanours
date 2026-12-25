@@ -12,10 +12,10 @@ const DEPENDENCIES = {
   observability: ['config', 'domain'],
   compliance: ['domain', 'db'],
   db: ['domain', 'config'],
-  pricing: ['domain', 'compliance', 'db'],
+  pricing: ['domain', 'compliance', 'db', 'i18n'],
   ui: ['i18n'],
   'app-web': ['ui', 'i18n', 'domain', 'contracts', 'config', 'compliance'],
-  'app-api': ['db', 'domain', 'contracts', 'config', 'observability', 'compliance'],
+  'app-api': ['db', 'domain', 'contracts', 'config', 'observability', 'compliance', 'i18n'],
   'app-worker': ['db', 'contracts', 'config', 'observability'],
 };
 
