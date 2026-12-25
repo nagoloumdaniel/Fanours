@@ -1,0 +1,85 @@
+import { SALES_MODES } from '@fanours/domain';
+import { CURRENCIES, REFERENCE_CURRENCY } from '@fanours/pricing';
+import { z } from 'zod';
+import { locale } from '../catalog/contracts.js';
+
+export const currency = z.enum(CURRENCIES as [string, ...string[]]);
+const quantity = z.number().int().min(1).max(1_000_000);
+const amount = z.number().int().min(1).max(1_000_000_000);
+
+export const quoteQuery = z.strictObject({
+  locale: locale.default('fr-FR'),
+  variantId: z.uuid(),
+  channel: z.enum(SALES_MODES).default('wholesale'),
+  currency: currency.default(REFERENCE_CURRENCY),
+  quantity: z.coerce.number().int().min(1).max(1_000_000),
+});
+
+export const quoteOutput = z.strictObject({
+  allowed: z.boolean(),
+  reason: z
+    .enum(['invalid_quantity', 'sales_mode_disabled', 'below_moq', 'not_a_multiple', 'no_price'])
+    .nullable(),
+  nextValidQuantity: z.number().int(),
+  currency: z.string(),
+  unitAmountMinor: z.number().int().nullable(),
+  totalAmountMinor: z.number().int().nullable(),
+});
+
+const tier = z.strictObject({
+  minQty: quantity,
+  maxQty: quantity.nullable(),
+  unitAmountMinor: amount,
+});
+
+const scope = { productId: z.uuid(), variantId: z.uuid().nullable() };
+
+export const priceChange = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('replace_tiers'),
+    ...scope,
+    channel: z.enum(SALES_MODES),
+    currency,
+    tiers: z
+      .array(tier)
+      .min(1)
+      .max(10)
+      .refine(
+        (tiers) =>
+          tiers.every((t, i) => {
+            const next = tiers[i + 1];
+            if (t.maxQty !== null && t.maxQty < t.minQty) return false;
+            return next === undefined || (t.maxQty !== null && next.minQty > t.maxQty);
+          }),
+        'paliers croissants et disjoints',
+      ),
+  }),
+  z
+    .strictObject({
+      action: z.literal('customer_rule'),
+      ...scope,
+      customerId: z.uuid(),
+      currency,
+      minQty: quantity,
+      unitAmountMinor: amount.nullable(),
+      discountBps: z.number().int().min(1).max(9999).nullable(),
+      priority: z.number().int().min(1).max(9),
+      validTo: z.iso.datetime().nullable(),
+    })
+    .refine((rule) => (rule.unitAmountMinor === null) !== (rule.discountBps === null)),
+  z.strictObject({ action: z.literal('end_customer_rule'), ruleId: z.uuid() }),
+]);
+export type PriceChange = z.infer<typeof priceChange>;
+
+export const publicTiersOutput = z.strictObject({
+  currency: z.string(),
+  tiers: z.array(
+    z.strictObject({
+      variantId: z.uuid().nullable(),
+      channel: z.enum(SALES_MODES),
+      minQty: z.number().int(),
+      maxQty: z.number().int().nullable(),
+      unitAmountMinor: z.number().int(),
+    }),
+  ),
+});

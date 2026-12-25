@@ -9,6 +9,8 @@ import { CatalogController } from './modules/catalog/catalog.controller.js';
 import { CatalogService } from './modules/catalog/catalog.service.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
+import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
+import { PricingService } from './modules/pricing/pricing.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
@@ -25,6 +27,8 @@ export class AppModule {
         AdminController,
         CatalogController,
         CatalogAdminController,
+        PricingController,
+        PriceChangeController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -37,6 +41,7 @@ export class AppModule {
         ApprovalService,
         MfaService,
         CatalogService,
+        PricingService,
       ],
     };
   }
