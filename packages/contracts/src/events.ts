@@ -9,6 +9,12 @@ export const EVENT_TYPES = [
   'mfa.recovery_code_used',
   'session.revoked',
   'audit.control_event',
+  'catalog.product_status_changed',
+  'catalog.price_changed',
+  'stock.adjusted',
+  'stock.reserved',
+  'stock.released',
+  'stock.converted',
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
