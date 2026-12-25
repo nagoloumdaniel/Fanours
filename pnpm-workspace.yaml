@@ -13,3 +13,7 @@ allowBuilds:
   protobufjs: false
   ssh2: false
   unrs-resolver: false
+
+# Correctifs de sécurité de dépendances transitives (pnpm audit).
+overrides:
+  'postcss@<8.5.23': '^8.5.23'
