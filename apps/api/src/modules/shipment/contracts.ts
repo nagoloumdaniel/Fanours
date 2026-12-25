@@ -1,5 +1,12 @@
 import { SHIPMENT_STATUSES } from '@fanours/domain';
+import { SUPPORTED_LOCALES } from '@fanours/i18n';
 import { z } from 'zod';
+import { EXPORT_DOCUMENT_KINDS } from './export-documents.js';
+
+export const documentKind = z.enum(EXPORT_DOCUMENT_KINDS);
+export const documentLocale = z.enum(SUPPORTED_LOCALES);
+export const linkBody = z.strictObject({ locale: documentLocale.optional() });
+export const link = z.strictObject({ url: z.string() });
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const size = z.number().int().min(1).max(100_000);

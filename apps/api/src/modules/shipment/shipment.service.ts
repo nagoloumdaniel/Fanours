@@ -26,14 +26,21 @@ import {
   type ShipmentStatus,
 } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@fanours/i18n';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import type { SessionContext } from '../auth/sessions.js';
 import type { Address } from '../checkout/contracts.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
+import { signedQuery, validLink } from '../payment/documents.js';
 import type { DispatchBody } from './contracts.js';
 import { dispatchInput, packParcels, paidValues, type DossierLine } from './dossier.js';
+import {
+  renderShipmentDocument,
+  type ExportDocumentKind,
+  type ExportDossier,
+} from './export-documents.js';
 import { shippingProviderFor, type CarrierEvent, type ShippingProvider } from './provider.js';
 
 type OrderRow = typeof orders.$inferSelect;
@@ -68,6 +75,9 @@ function nextStep(from: OrderStatus, to: OrderStatus): string | null {
   if (from === 'in_transit') return to === 'delivered' ? 'T19' : 'T17';
   return null;
 }
+
+const ref = (id: string, kind: ExportDocumentKind, locale: Locale) =>
+  `shipment:${id}:${kind}:${locale}`;
 
 @Injectable()
 export class ShipmentService {
@@ -261,6 +271,7 @@ export class ShipmentService {
       lines,
       packages: parcels,
       totalValueMinor: paid,
+      shippingMinor: kept.shippingMinor,
       netWeightG: sum(lines.map((line) => line.netWeightG)),
       grossWeightG: sum(parcels.map((parcel) => parcel.weightG)),
       attestedDocuments: input.attestedDocuments,
@@ -483,6 +494,48 @@ export class ShipmentService {
         quantity: line.qty,
       })),
       shipment: found ? await this.tracked(found) : null,
+    };
+  }
+
+  /** Lien de cinq minutes vers un document du dossier figé. */
+  async documentLink(
+    orderId: string,
+    kind: ExportDocumentKind,
+    locale: Locale | undefined,
+    userId?: string,
+  ): Promise<{ url: string }> {
+    const [found] = await this.deps.db
+      .select({ id: shipment.id, snapshot: orders.snapshot })
+      .from(shipment)
+      .innerJoin(orders, eq(orders.id, shipment.orderId))
+      .where(
+        and(eq(orders.id, orderId), userId === undefined ? undefined : eq(orders.userId, userId)),
+      );
+    if (!found) throw new ApiError('not_found');
+    const kept = (found.snapshot as { locale: string }).locale;
+    const language = locale ?? (isLocale(kept) ? kept : DEFAULT_LOCALE);
+    const signed = signedQuery(this.deps.config.sessionSecret, ref(found.id, kind, language));
+    return { url: `/v1/shipment-documents/${found.id}/${kind}/${language}?${signed}` };
+  }
+
+  /** La signature tient lieu de session. Rien n'est écrit : le dossier est immuable. */
+  async document(
+    id: string,
+    kind: ExportDocumentKind,
+    locale: Locale,
+    expires: number,
+    signature: string,
+  ) {
+    const { sessionSecret } = this.deps.config;
+    if (!validLink(sessionSecret, ref(id, kind, locale), expires, signature)) {
+      throw new ApiError('not_found');
+    }
+    const [row] = await this.deps.db.select().from(shipment).where(eq(shipment.id, id));
+    if (!row) throw new ApiError('not_found');
+    const dossier = row.dossier as ExportDossier;
+    return {
+      content: await renderShipmentDocument(kind, dossier, locale),
+      fileName: `${kind}-${dossier.orderNumber}.pdf`,
     };
   }
 

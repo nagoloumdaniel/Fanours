@@ -2,11 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
   Post,
+  Query,
   Req,
+  StreamableFile,
   type RawBodyRequest,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -36,6 +39,51 @@ export class ShipmentController {
   async mine(@Param('id') key: string, @Req() request: Request) {
     const found = await this.shipments.view(idParam.parse(key), authOf(request).userId);
     return reply(request, contract.buyerShipment, { shipment: found.shipment });
+  }
+
+  @Post('orders/:id/shipment/documents/:kind')
+  @HttpCode(200)
+  async documentLink(
+    @Param('id') key: string,
+    @Param('kind') kind: string,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    const { locale } = contract.linkBody.parse(body ?? {});
+    const url = await this.shipments.documentLink(
+      idParam.parse(key),
+      contract.documentKind.parse(kind),
+      locale,
+      authOf(request).userId,
+    );
+    return reply(request, contract.link, url);
+  }
+
+  @Access('signed')
+  @Get('shipment-documents/:id/:kind/:locale')
+  @Header('X-Robots-Tag', 'noindex')
+  async download(
+    @Param('id') key: string,
+    @Param('kind') kind: string,
+    @Param('locale') locale: string,
+    @Query() query: unknown,
+    @Req() request: Request,
+  ) {
+    await throttle(this.deps, request);
+    const { expires, signature } = z
+      .strictObject({ expires: z.coerce.number().int(), signature: z.string().max(128) })
+      .parse(query);
+    const { content, fileName } = await this.shipments.document(
+      idParam.parse(key),
+      contract.documentKind.parse(kind),
+      contract.documentLocale.parse(locale),
+      expires,
+      signature,
+    );
+    return new StreamableFile(content, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${fileName}"`,
+    });
   }
 
   /** Appel du transporteur : la signature du corps brut tient lieu d'authentification. */
@@ -71,6 +119,24 @@ export class ShipmentAdminController {
   async detail(@Param('id') key: string, @Req() request: Request) {
     const found = await this.shipments.view(idParam.parse(key));
     return reply(request, contract.adminShipment, found);
+  }
+
+  @RequirePermission('order', 'update')
+  @Post('orders/:id/shipment/documents/:kind')
+  @HttpCode(200)
+  async documentLink(
+    @Param('id') key: string,
+    @Param('kind') kind: string,
+    @Body() body: unknown,
+    @Req() request: Request,
+  ) {
+    const { locale } = contract.linkBody.parse(body ?? {});
+    const url = await this.shipments.documentLink(
+      idParam.parse(key),
+      contract.documentKind.parse(kind),
+      locale,
+    );
+    return reply(request, contract.link, url);
   }
 
   @RequirePermission('order', 'update')

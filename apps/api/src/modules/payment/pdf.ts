@@ -53,14 +53,12 @@ interface Font {
   hasGlyphForCodePoint(codePoint: number): boolean;
 }
 
-export function renderDocument(data: DocumentData): Promise<Buffer> {
-  const { locale, snapshot } = data;
-  const t = createTranslator(locale);
-  const money = (amount: number) => formatMoney(amount, snapshot.currency, locale);
+/** Page A4 et écriture multilingue, communes aux reçus et aux documents d'export. */
+export function createSheet(title: string, date: Date, locale: Locale) {
   const doc = new PDFDocument({
     size: 'A4',
     margin: MARGIN,
-    info: { Title: data.number, Author: 'Fanours', CreationDate: data.issuedAt },
+    info: { Title: title, Author: 'Fanours', CreationDate: date },
     lang: locale,
     displayTitle: true,
   });
@@ -129,6 +127,23 @@ export function renderDocument(data: DocumentData): Promise<Buffer> {
     return y + lines.length * height;
   };
 
+  return {
+    doc,
+    write,
+    margin: MARGIN,
+    end: () => {
+      doc.end();
+      return done;
+    },
+  };
+}
+
+export function renderDocument(data: DocumentData): Promise<Buffer> {
+  const { locale, snapshot } = data;
+  const t = createTranslator(locale);
+  const money = (amount: number) => formatMoney(amount, snapshot.currency, locale);
+  const { doc, write, end } = createSheet(data.number, data.issuedAt, locale);
+
   let y = write('Fanours', MARGIN, MARGIN, { size: 20, weight: 700 });
   y = write(`${t(`invoice.type.${data.type}`)} ${data.number}`, MARGIN, y + 8, {
     size: 14,
@@ -169,6 +184,5 @@ export function renderDocument(data: DocumentData): Promise<Buffer> {
   y = write(t('invoice.total'), MARGIN, y + 4, { weight: 700, width: WIDTH - 150 });
   write(t('invoice.notFiscal'), MARGIN, y + 24, { size: 8 });
 
-  doc.end();
-  return done;
+  return end();
 }
