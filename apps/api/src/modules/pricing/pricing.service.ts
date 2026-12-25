@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import {
+  adminActionApproval,
   appendOutboxEvent,
   customerPriceRule,
   priceTier,
@@ -141,6 +142,17 @@ export class PricingService {
     }));
   }
 
+  /** Ni le demandeur ni l'approbateur ne fixent leur propre prix. */
+  private async assertNotBeneficiary(tx: Transaction, approvalId: string, customerId: string) {
+    const [approval] = await tx
+      .select()
+      .from(adminActionApproval)
+      .where(eq(adminActionApproval.id, approvalId));
+    if (approval?.requestedBy === customerId || approval?.approvedBy === customerId) {
+      throw new ApiError('self_approval_forbidden');
+    }
+  }
+
   /** Effet d'une demande approuvée, dans la transaction qui consomme l'approbation. */
   async apply(
     tx: Transaction,
@@ -168,6 +180,7 @@ export class PricingService {
       const code = change.currency;
       await assertCurrency(tx, code);
       const { unitAmountMinor, validTo } = change;
+      await this.assertNotBeneficiary(tx, approvalId, change.customerId);
       await tx.insert(customerPriceRule).values({
         customerId: change.customerId,
         productId,

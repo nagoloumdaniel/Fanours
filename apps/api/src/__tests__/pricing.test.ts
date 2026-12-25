@@ -151,4 +151,27 @@ describe('changements de prix à double contrôle', () => {
     const open = await h.owner.query('SELECT 1 FROM customer_price_rule WHERE valid_to IS NULL');
     expect(open.rowCount).toBe(0);
   });
+
+  it('refuse à un bénéficiaire de demander ou d’approuver son propre prix', async () => {
+    for (const email of ['prix-a@example.test', 'prix-b@example.test']) {
+      const requested = await requester.post('/v1/admin/price-changes', {
+        action: 'customer_rule',
+        customerId: await userIdOf(h, email),
+        productId: item.id,
+        variantId: null,
+        currency: 'EUR',
+        minQty: 6,
+        unitAmountMinor: 1,
+        discountBps: null,
+        priority: 1,
+        validTo: null,
+      });
+      const id = idOf(requested);
+      await approver.post(`/v1/admin/price-changes/${id}/approve`);
+      const executed = await requester.post(`/v1/admin/price-changes/${id}/execute`);
+      expect(executed.status, email).toBe(403);
+    }
+    const rules = await h.owner.query('SELECT 1 FROM customer_price_rule WHERE unit_price < 1');
+    expect(rules.rowCount).toBe(0);
+  });
 });
