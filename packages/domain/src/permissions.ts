@@ -47,7 +47,15 @@ export type PermissionTable = {
   readonly [R in Role]?: { readonly [Res in Resource]?: readonly Action[] };
 };
 
-export const PERMISSIONS: PermissionTable = {
+// Gel profond : un Set gelé resterait modifiable par add() et delete().
+function deepFreeze<T extends object>(value: T): Readonly<T> {
+  for (const child of Object.values(value)) {
+    if (typeof child === 'object' && child !== null) deepFreeze(child);
+  }
+  return Object.freeze(value);
+}
+
+export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   super_admin: {
     order: ['read', 'create', 'update', 'delete', 'export'],
     product: ['read', 'create', 'update', 'delete', 'export'],
@@ -55,10 +63,10 @@ export const PERMISSIONS: PermissionTable = {
     export: ['read', 'export'],
     export_financial: ['read', 'export', 'approve'],
     refund: ['read', 'create', 'refund', 'approve'],
-    admin_role: ['read', 'update', 'manage_roles'],
+    admin_role: ['read', 'update', 'manage_roles', 'approve'],
     audit_log: ['read', 'export'],
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
-    country: ['read', 'update'],
+    country: ['read', 'update', 'approve'],
     business_document: ['read', 'create', 'update', 'delete'],
     business_account: ['read', 'create', 'update', 'delete'],
     customs_document: ['read', 'create', 'update', 'delete'],
@@ -66,12 +74,10 @@ export const PERMISSIONS: PermissionTable = {
   catalog_manager: {
     product: ['read', 'create', 'update', 'delete', 'export'],
     price_tier: ['read', 'create', 'update', 'approve'],
-    business_document: ['read', 'update'],
   },
   order_manager: {
     order: ['read', 'create', 'update', 'export'],
     business_account: ['read'],
-    business_document: ['read'],
   },
   logistics_operator: {
     order: ['read', 'update'],
@@ -87,13 +93,13 @@ export const PERMISSIONS: PermissionTable = {
   support_agent: {
     order: ['read'],
     business_account: ['read'],
-    business_document: ['read'],
-    refund: ['read', 'create'],
+    // Cahier §16.12 : le support ne rembourse pas. Pas d'action « demander » distincte.
+    refund: ['read'],
   },
   compliance_manager: {
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete'],
-    country: ['read'],
+    country: ['read', 'approve'],
     product: ['read', 'update'],
     business_document: ['read', 'update'],
     business_account: ['read'],
@@ -107,15 +113,29 @@ export const PERMISSIONS: PermissionTable = {
     product: ['read'],
     audit_log: ['read'],
   },
-};
+});
 
-export const FOUR_EYES = new Set<string>([
-  'super_admin:price_tier:update',
-  'catalog_manager:price_tier:update',
-  'super_admin:export_financial:export',
-  'finance_manager:export_financial:export',
-  'super_admin:refund:refund',
-  'finance_manager:refund:refund',
-  'super_admin:admin_role:manage_roles',
-  'super_admin:country:update',
-]);
+export type PermissionCode = `${Role}:${Resource}:${Action}`;
+
+// Qui approuve. L'approbateur est toujours une autre personne que le demandeur
+// (contrainte no_self_approval).
+const PRICE_APPROVERS: readonly Role[] = ['super_admin', 'catalog_manager'];
+const FINANCE_APPROVERS: readonly Role[] = ['super_admin', 'finance_manager'];
+const ROLE_APPROVERS: readonly Role[] = ['super_admin'];
+
+export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>>> = deepFreeze<
+  Partial<Record<PermissionCode, readonly Role[]>>
+>({
+  'super_admin:price_tier:create': PRICE_APPROVERS,
+  'super_admin:price_tier:update': PRICE_APPROVERS,
+  'super_admin:price_tier:delete': PRICE_APPROVERS,
+  'catalog_manager:price_tier:create': PRICE_APPROVERS,
+  'catalog_manager:price_tier:update': PRICE_APPROVERS,
+  'super_admin:export_financial:export': FINANCE_APPROVERS,
+  'finance_manager:export_financial:export': FINANCE_APPROVERS,
+  'super_admin:refund:refund': FINANCE_APPROVERS,
+  'finance_manager:refund:refund': FINANCE_APPROVERS,
+  'super_admin:admin_role:update': ROLE_APPROVERS,
+  'super_admin:admin_role:manage_roles': ROLE_APPROVERS,
+  'super_admin:country:update': ['super_admin', 'compliance_manager'],
+});
