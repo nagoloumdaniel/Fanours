@@ -184,6 +184,8 @@ export const outboxEvent = pgTable('outbox_event', {
   publishedAt: timestamp('published_at', { withTimezone: true }),
   lastError: text('last_error'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  eventVersion: integer('event_version').notNull().default(1),
+  correlationId: text('correlation_id').notNull().default(''),
 });
 
 export const consumedEvent = pgTable(

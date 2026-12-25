@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import * as schema from './schema.js';
+import * as core from './schema.js';
+import * as commerce from './schema-commerce.js';
+
+const schema = { ...core, ...commerce };
 
 export type Database = NodePgDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];

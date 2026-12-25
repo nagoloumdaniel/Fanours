@@ -1,5 +1,6 @@
 // Point d'entrée unique de @fanours/db. Les phases suivantes l'étendent.
 export * from './schema.js';
+export * from './schema-commerce.js';
 export * from './client.js';
 export * from './migrate-core.js';
 export * from './seed.js';

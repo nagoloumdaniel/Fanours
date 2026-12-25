@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getTableConfig } from 'drizzle-orm/pg-core';
-import { tables } from '../schema.js';
+import { tables as core } from '../schema.js';
+import { commerceTables } from '../schema-commerce.js';
 import { startDatabase, type TestDatabase } from './support.js';
 
+const tables = { ...core, ...commerceTables };
 let database: TestDatabase;
 
 const normalize = (type: string) =>

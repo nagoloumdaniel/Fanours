@@ -220,7 +220,9 @@ describe('4. double contrôle', () => {
     await expect(
       database.pool.query('DELETE FROM admin_action_approval WHERE id = $1', [id]),
     ).rejects.toThrow(/interdit/);
-    await expect(database.pool.query('TRUNCATE admin_action_approval')).rejects.toThrow(/interdit/);
+    await expect(database.pool.query('TRUNCATE admin_action_approval CASCADE')).rejects.toThrow(
+      /interdit/,
+    );
   });
 
   it('refuse deux exécutions avec la même référence', async () => {
