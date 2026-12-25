@@ -43,7 +43,7 @@ export class PaymentController {
   @Post('orders/:id/payment')
   async initiate(@Param('id') key: string, @Req() request: Request) {
     const userId = await this.buyer(request);
-    const started = await this.payments.initiate(userId, idParam.parse(key));
+    const started = await this.payments.initiate(userId, idParam.parse(key), request.correlationId);
     return reply(request, contract.initiation, started);
   }
 

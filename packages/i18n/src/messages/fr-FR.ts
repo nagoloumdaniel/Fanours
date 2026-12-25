@@ -88,6 +88,8 @@ export const frFR = {
     'Vous avez déjà 3 commandes en attente de paiement. Payez ou annulez l’une d’elles avant d’en créer une autre.',
   'error.order_paused':
     'Des commandes récentes n’ont pas été payées. Réessayez plus tard, au plus tard dans 24 heures.',
+  'error.order_unavailable':
+    'La vente de cette commande est suspendue pour ce pays ou pour un de ses articles. Aucun paiement n’a été ouvert. Vous pouvez annuler la commande.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',

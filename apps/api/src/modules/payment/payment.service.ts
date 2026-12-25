@@ -16,6 +16,7 @@ import { numericToMinor } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import { assertCanHold } from '../checkout/hold-limits.js';
+import { ComplianceService } from '../compliance/compliance.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../stock/stock.service.js';
 import { providerFor, sign, type PaymentProvider, type ProviderEvent } from './provider.js';
@@ -32,6 +33,7 @@ export class PaymentService {
     @Inject(StockService) private readonly stock: StockService,
     @Inject(CouponsService) private readonly coupons: CouponsService,
     @Inject(WebhookService) private readonly webhooks: WebhookService,
+    @Inject(ComplianceService) private readonly compliance: ComplianceService,
   ) {}
 
   private provider(): PaymentProvider {
@@ -41,8 +43,9 @@ export class PaymentService {
   }
 
   /** Un seul essai ouvert par commande : un double clic rend le même. */
-  async initiate(userId: string, orderId: string) {
+  async initiate(userId: string, orderId: string, correlationId: string) {
     const provider = this.provider();
+    await this.assertStillSold(userId, orderId, correlationId);
     return this.deps.db.transaction(async (tx) => {
       const order = await this.lockOwn(tx, userId, orderId);
       if (order.status !== 'pending_payment' || expired(order)) throw new ApiError('conflict');
@@ -79,6 +82,34 @@ export class PaymentService {
       })
       .returning({ id: payment.id });
     return created!.id;
+  }
+
+  /**
+   * Le pays ou un article peut être suspendu après la commande : aucun paiement
+   * ne s'ouvre sans la même conformité qu'à la commande. Hors transaction, pour
+   * que les alertes de règles restent écrites après un refus.
+   */
+  private async assertStillSold(userId: string, orderId: string, correlationId: string) {
+    const { db } = this.deps;
+    const [order] = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.userId, userId)));
+    if (!order) throw new ApiError('not_found');
+    const lines = await db.select().from(orderLine).where(eq(orderLine.orderId, orderId));
+    const { status } = await this.compliance.assess({
+      countryCode: order.destinationCountry,
+      currency: order.currency,
+      lines: lines.map((line) => ({
+        productId: (line.snapshot as { productId: string }).productId,
+        variantId: line.variantId,
+        goodsMinor: numericToMinor(line.unitPrice, order.currency) * line.qty,
+        quantity: line.qty,
+      })),
+      shippingMinor: (order.snapshot as { shippingMinor: number }).shippingMinor,
+      correlationId,
+    });
+    if (status !== 'confirmed') throw new ApiError('order_unavailable');
   }
 
   /** Ce que le serveur sait : seule source de « payé » pour le site. */
@@ -129,6 +160,7 @@ export class PaymentService {
 
   /** T05 : le stock et le coupon sont repris, aux prix figés de la commande. */
   async retry(userId: string, orderId: string, correlationId: string) {
+    await this.assertStillSold(userId, orderId, correlationId);
     await this.deps.db.transaction(async (tx) => {
       const order = await this.lockOwn(tx, userId, orderId);
       if (order.status !== 'payment_failed' || !retryable(order)) throw new ApiError('conflict');

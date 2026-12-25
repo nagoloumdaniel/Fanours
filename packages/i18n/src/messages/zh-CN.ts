@@ -82,6 +82,8 @@ export const zhCN: Messages = {
   'error.order_limit': '此订单超出付款前可预留的数量或金额。请减少数量，或申请报价。',
   'error.pending_limit': '您已有 3 个待付款订单。请先支付或取消其中一个，再创建新订单。',
   'error.order_paused': '近期有订单未付款。请稍后再试，最长等待 24 小时。',
+  'error.order_unavailable':
+    '该订单目的地或其中某件商品已暂停销售，未发起任何付款。您可以取消此订单。',
   'error.rate_limited': '尝试次数过多，请稍后再试。',
   'error.payload_too_large': '发送的内容过大。',
   'error.upstream_unavailable': '外部服务暂时不可用，请稍后重试。',

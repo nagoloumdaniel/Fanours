@@ -267,6 +267,28 @@ describe('paiement', () => {
     expect((await status(client, placed.id)).orderStatus).toBe('paid');
   });
 
+  it('n’ouvre ni ne relance un paiement vers un pays suspendu', async () => {
+    const client = await buyer('suspendu');
+    const pending = await placeOrder(client);
+    const failed = await placeOrder(client);
+    await simulate(client, await open(client, failed.id), 'fail');
+    const sell = async (salesStatus: string) => {
+      await h.owner.query('ALTER TABLE trade_country DISABLE TRIGGER USER');
+      await h.owner.query(`UPDATE trade_country SET sales_status = $1 WHERE code = 'ZZ'`, [
+        salesStatus,
+      ]);
+      await h.owner.query('ALTER TABLE trade_country ENABLE TRIGGER USER');
+    };
+    await sell('blocked');
+    for (const path of [`${pending.id}/payment`, `${failed.id}/retry`]) {
+      const reply = await client.post(`/v1/orders/${path}`, {});
+      expect(reply.status).toBe(409);
+      expect(reply.body.error.code).toBe('order_unavailable');
+    }
+    await sell('open');
+    expect((await client.post(`/v1/orders/${pending.id}/payment`, {})).status).toBe(201);
+  });
+
   it('n’encaisse pas une commande expirée, et le signale à la finance', async () => {
     const client = await buyer('tard');
     const placed = await placeOrder(client);

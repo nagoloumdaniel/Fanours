@@ -87,6 +87,8 @@ export const en: Messages = {
   'error.pending_limit':
     'You already have 3 orders awaiting payment. Pay or cancel one before creating another.',
   'error.order_paused': 'Recent orders were not paid. Try again later, within 24 hours at most.',
+  'error.order_unavailable':
+    'This order can no longer be sold to this country, or one of its items is suspended. No payment was opened. You can cancel the order.',
   'error.rate_limited': 'Too many attempts. Try again later.',
   'error.payload_too_large': 'The content sent is too large.',
   'error.upstream_unavailable': 'An external service is unavailable. Try again later.',
