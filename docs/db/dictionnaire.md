@@ -795,3 +795,134 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 | `attempts` | integer | oui | `0` |  |
 | `last_error` | text | non | aucun |  |
 | `received_at` | timestamp with time zone | oui | `now()` |  |
+
+## `trade_country`
+
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval_id, required_rule_types, revision, sales_status, updated_at.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `code` | character(2) | oui | aucun | PRIMARY KEY (code) |
+| `sales_status` | text | oui | `'quote_only'::text` |  |
+| `required_rule_types` | text[] | oui | `'{vat,duty}'::text[]` |  |
+| `revision` | integer | oui | `1` |  |
+| `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `trade_rule`
+
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : closed_approval_id, is_active.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `key` | text | oui | aucun | UNIQUE (key) |
+| `country_code` | character(2) | oui | aucun |  |
+| `rule_type` | text | oui | aucun |  |
+| `scope` | text | oui | aucun |  |
+| `category_id` | uuid | non | aucun | FOREIGN KEY (category_id) REFERENCES category(id) ON DELETE RESTRICT |
+| `product_id` | uuid | non | aucun | FOREIGN KEY (product_id) REFERENCES product(id) ON DELETE RESTRICT |
+| `hs_prefix` | text | non | aucun |  |
+| `priority` | integer | oui | `100` |  |
+| `is_active` | boolean | oui | `true` |  |
+| `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `trade_rule_version`
+
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : closed_approval_id, valid_to.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `trade_rule_id` | uuid | oui | aucun | FOREIGN KEY (trade_rule_id) REFERENCES trade_rule(id) ON DELETE RESTRICT ; UNIQUE (trade_rule_id, version_no) |
+| `version_no` | integer | oui | aucun | UNIQUE (trade_rule_id, version_no) |
+| `valid_from` | timestamp with time zone | oui | aucun |  |
+| `valid_to` | timestamp with time zone | non | aucun |  |
+| `calculation_mode` | text | oui | aucun |  |
+| `taxable_base` | text | oui | `'goods'::text` |  |
+| `rate_bps` | integer | non | aucun |  |
+| `rate_low_bps` | integer | non | aucun |  |
+| `rate_high_bps` | integer | non | aucun |  |
+| `amount` | numeric(18,4) | non | aucun |  |
+| `threshold_amount` | numeric(18,4) | non | aucun |  |
+| `currency` | character(3) | non | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `certainty` | text | oui | `'incomplete'::text` |  |
+| `note` | text | non | aucun |  |
+| `source_url` | text | oui | aucun |  |
+| `source_authority` | text | oui | aucun |  |
+| `source_title` | text | oui | aucun |  |
+| `source_consulted_at` | date | oui | aucun |  |
+| `validated_by` | uuid | non | aucun | FOREIGN KEY (validated_by) REFERENCES "user"(id) ON DELETE RESTRICT |
+| `validated_at` | timestamp with time zone | non | aucun |  |
+| `review_due_at` | timestamp with time zone | non | aucun |  |
+| `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `compliance_alert`
+
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : resolved_at, resolved_by, status.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `rule_id` | uuid | oui | aucun | FOREIGN KEY (rule_id) REFERENCES trade_rule(id) ON DELETE RESTRICT |
+| `kind` | text | oui | aucun |  |
+| `severity` | text | oui | aucun |  |
+| `status` | text | oui | `'open'::text` |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `resolved_at` | timestamp with time zone | non | aucun |  |
+| `resolved_by` | uuid | non | aucun | FOREIGN KEY (resolved_by) REFERENCES "user"(id) ON DELETE SET NULL |
+
+## `fx_rate`
+
+Droits de `fanours_app` : INSERT, SELECT.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `base` | character(3) | oui | aucun | FOREIGN KEY (base) REFERENCES currency(code) ON DELETE RESTRICT ; PRIMARY KEY (base, quote, as_of) |
+| `quote` | character(3) | oui | aucun | PRIMARY KEY (base, quote, as_of) ; FOREIGN KEY (quote) REFERENCES currency(code) ON DELETE RESTRICT |
+| `rate` | numeric(20,10) | oui | aucun |  |
+| `as_of` | timestamp with time zone | oui | aucun | PRIMARY KEY (base, quote, as_of) |
+| `source` | text | oui | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+
+## `coupon`
+
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : amount, closed_approval_id, code, currency, ends_at, is_active, kind, max_redemptions, min_amount, percent_bps, redeemed_count, revision, starts_at, updated_at.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `id` | uuid | oui | `gen_random_uuid()` | PRIMARY KEY (id) |
+| `code` | text | oui | aucun | UNIQUE (code) |
+| `kind` | text | oui | aucun |  |
+| `percent_bps` | integer | non | aucun |  |
+| `amount` | numeric(18,4) | non | aucun |  |
+| `currency` | character(3) | non | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `min_amount` | numeric(18,4) | non | aucun |  |
+| `starts_at` | timestamp with time zone | non | aucun |  |
+| `ends_at` | timestamp with time zone | non | aucun |  |
+| `max_redemptions` | integer | non | aucun |  |
+| `redeemed_count` | integer | oui | `0` |  |
+| `is_active` | boolean | oui | `true` |  |
+| `revision` | integer | oui | `1` |  |
+| `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
+| `updated_at` | timestamp with time zone | oui | `now()` |  |
+
+## `coupon_redemption`
+
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : released_at.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `order_id` | uuid | oui | aucun | FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT ; PRIMARY KEY (order_id) |
+| `coupon_id` | uuid | oui | aucun | FOREIGN KEY (coupon_id) REFERENCES coupon(id) ON DELETE RESTRICT |
+| `user_id` | uuid | oui | aucun | FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE RESTRICT |
+| `amount` | numeric(18,4) | oui | aucun |  |
+| `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
+| `released_at` | timestamp with time zone | non | aucun |  |
+| `created_at` | timestamp with time zone | oui | `now()` |  |
