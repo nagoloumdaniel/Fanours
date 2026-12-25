@@ -59,7 +59,8 @@ env.DATABASE_MIGRATION_URL = withPort(env.DATABASE_MIGRATION_URL, ports.postgres
 env.REDIS_URL = withPort(env.REDIS_URL, ports.redisPort);
 
 pnpm(BUILD_DEPENDENCIES);
-pnpm('--filter @fanours/db exec tsx scripts/local-setup.ts', env);
+// Catalogue fictif : la base jetable est locale et porte le repère exigé par le seed.
+pnpm('--filter @fanours/db exec tsx scripts/local-setup.ts', { ...env, APP_ENV: 'local' });
 
 mkdirSync(join(root, '.local', 'e2e'), { recursive: true });
 // Lu par les tests : boîte aux lettres et connexion propriétaire de la base jetable.
@@ -67,6 +68,7 @@ writeFileSync(
   join(root, '.local', 'e2e', 'state.json'),
   JSON.stringify({ mailDir: env.MAIL_DIR, ownerUrl: env.DATABASE_MIGRATION_URL }),
 );
+run(process.execPath, ['apps/worker/dist/main.js'], env);
 run(process.execPath, ['apps/api/scripts/dev-server.mjs'], env).on('exit', (code) =>
   process.exit(code ?? 0),
 );

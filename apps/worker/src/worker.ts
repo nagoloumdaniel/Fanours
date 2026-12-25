@@ -1,6 +1,7 @@
 // Tâches périodiques : publier l'outbox, libérer le stock échu, alerter la conformité.
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
+  expireOrders,
   expireReservations,
   relayOutbox,
   sweepTradeRules,
@@ -46,8 +47,20 @@ export interface Job {
   readonly run: (correlationId: string) => Promise<number>;
 }
 
+/** Battement lu par la sonde de santé : absent, le worker est arrêté ou bloqué. */
+export const HEARTBEAT_KEY = 'fanours:worker:heartbeat';
+export const HEARTBEAT_TTL_SECONDS = 90;
+
 export function createJobs(db: Database, redis: Redis): Job[] {
   return [
+    {
+      name: 'heartbeat',
+      everyMs: 15_000,
+      run: async () => {
+        await redis.set(HEARTBEAT_KEY, new Date().toISOString(), 'EX', HEARTBEAT_TTL_SECONDS);
+        return 0;
+      },
+    },
     {
       name: 'outbox',
       everyMs: 1_000,
@@ -62,6 +75,7 @@ export function createJobs(db: Database, redis: Redis): Job[] {
       },
     },
     { name: 'reservations', everyMs: 30_000, run: (id) => expireReservations(db, id) },
+    { name: 'orders', everyMs: 60_000, run: (id) => expireOrders(db, id) },
     { name: 'trade-rules', everyMs: 60 * 60_000, run: (id) => sweepTradeRules(db, id) },
   ];
 }
