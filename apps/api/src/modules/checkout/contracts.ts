@@ -87,7 +87,7 @@ export const checkoutQuote = z.strictObject({
   currency: z.string(),
   subtotalMinor: amount,
   discountMinor: amount,
-  coupon: z.enum(['applied', 'invalid', 'below_minimum']).nullable(),
+  coupon: z.enum(['applied', 'invalid']).nullable(),
   shipping: z
     .strictObject({
       amountMinor: amount,

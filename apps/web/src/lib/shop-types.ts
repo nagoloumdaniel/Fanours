@@ -154,7 +154,7 @@ export interface CheckoutQuote {
   readonly currency: string;
   readonly subtotalMinor: number;
   readonly discountMinor: number;
-  readonly coupon: 'applied' | 'invalid' | 'below_minimum' | null;
+  readonly coupon: 'applied' | 'invalid' | null;
   readonly shipping: {
     amountMinor: number;
     incoterm: 'DAP' | 'DDP';

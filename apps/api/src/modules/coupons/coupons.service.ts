@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq, like, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, like, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   coupon,
@@ -19,21 +19,18 @@ export type CouponChange = Extract<PriceChange, { action: 'create_coupon' | 'upd
 
 export type CouponResult =
   | { readonly valid: true; readonly couponId: string; readonly discountMinor: number }
-  | {
-      readonly valid: false;
-      readonly reason: 'invalid' | 'below_minimum';
-      readonly discountMinor: 0;
-    };
+  | { readonly valid: false; readonly reason: 'invalid'; readonly discountMinor: 0 };
 
-const refused = (reason: 'invalid' | 'below_minimum'): CouponResult => ({
+const refused = (): CouponResult => ({
   valid: false,
-  reason,
+  reason: 'invalid',
   discountMinor: 0,
 });
 
 /**
  * La remise sur un sous-total hors taxes. Un code inconnu, inactif, hors
- * période, épuisé ou d'une autre devise donne la même réponse : pas d'énumération.
+ * période, épuisé, d'une autre devise ou sous son minimum donne la même
+ * réponse : pas d'énumération.
  */
 export function discountFor(
   row: typeof coupon.$inferSelect | undefined,
@@ -48,10 +45,10 @@ export function discountFor(
     (row.maxRedemptions !== null && row.redeemedCount >= row.maxRedemptions) ||
     (row.currency !== null && row.currency !== currency)
   ) {
-    return refused('invalid');
+    return refused();
   }
   if (row.minAmount !== null && subtotalMinor < numericToMinor(row.minAmount, currency)) {
-    return refused('below_minimum');
+    return refused();
   }
   const raw =
     row.kind === 'percent'
@@ -68,10 +65,30 @@ export class CouponsService {
     code: string,
     subtotalMinor: number,
     currency: CurrencyCode,
+    userId?: string,
     db: Database | Transaction = this.deps.db,
   ): Promise<CouponResult> {
     const [row] = await db.select().from(coupon).where(eq(coupon.code, code));
+    if (row && userId !== undefined && (await this.alreadyUsed(db, row.id, userId))) {
+      return refused();
+    }
     return discountFor(row, subtotalMinor, currency);
+  }
+
+  /** Un seul usage actif par compte ; un usage rendu ne compte plus. */
+  private async alreadyUsed(db: Database | Transaction, couponId: string, userId: string) {
+    const [found] = await db
+      .select({ orderId: couponRedemption.orderId })
+      .from(couponRedemption)
+      .where(
+        and(
+          eq(couponRedemption.couponId, couponId),
+          eq(couponRedemption.userId, userId),
+          isNull(couponRedemption.releasedAt),
+        ),
+      )
+      .limit(1);
+    return found !== undefined;
   }
 
   /**
@@ -103,6 +120,7 @@ export class CouponsService {
     }
     const result = discountFor(row, input.subtotalMinor, input.currency);
     if (!result.valid) return result;
+    if (await this.alreadyUsed(tx, result.couponId, input.userId)) return refused();
     await tx
       .update(coupon)
       .set({ redeemedCount: sql`${coupon.redeemedCount} + 1` })

@@ -341,7 +341,6 @@ export const frFR = {
   'coupon.apply': 'Appliquer le code',
   'coupon.discount': 'Remise',
   'coupon.invalid': 'Ce code n’est pas utilisable.',
-  'coupon.below_minimum': 'Le montant minimum de ce code n’est pas atteint.',
   'home.slides.label': 'À la une',
   'home.categories.title': 'Catégories',
   'home.featured.title': 'Produits mis en avant',

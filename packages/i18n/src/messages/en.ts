@@ -337,7 +337,6 @@ export const en: Messages = {
   'coupon.apply': 'Apply code',
   'coupon.discount': 'Discount',
   'coupon.invalid': 'This code cannot be used.',
-  'coupon.below_minimum': 'The minimum amount for this code is not reached.',
   'home.slides.label': 'Highlights',
   'home.categories.title': 'Categories',
   'home.featured.title': 'Featured products',

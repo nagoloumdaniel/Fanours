@@ -299,9 +299,7 @@ function Order({ viewer }: { readonly viewer: Session }) {
               placeholder={t('coupon.placeholder')}
               value={code}
               onChange={setCode}
-              {...(quote?.coupon === 'invalid' || quote?.coupon === 'below_minimum'
-                ? { error: t(`coupon.${quote.coupon}`) }
-                : {})}
+              {...(quote?.coupon === 'invalid' ? { error: t('coupon.invalid') } : {})}
             />
             <Button variant="secondary" onClick={applyCoupon} disabled={!country}>
               {t('coupon.apply')}

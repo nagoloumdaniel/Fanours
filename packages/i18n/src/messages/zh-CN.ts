@@ -325,7 +325,6 @@ export const zhCN: Messages = {
   'coupon.apply': '使用优惠码',
   'coupon.discount': '折扣',
   'coupon.invalid': '该优惠码无法使用。',
-  'coupon.below_minimum': '未达到该优惠码的最低金额。',
   'home.slides.label': '精选推荐',
   'home.categories.title': '分类',
   'home.featured.title': '推荐商品',

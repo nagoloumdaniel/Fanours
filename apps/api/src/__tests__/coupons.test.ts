@@ -73,7 +73,7 @@ describe('codes promo', () => {
   it('plafonne un montant fixe, exige le minimum et la bonne devise', async () => {
     const fixed = { kind: 'fixed', percentBps: null, amountMinor: 10_000, currency: 'EUR' };
     await change(coupon({ ...fixed, code: 'FIXE', minAmountMinor: 7000 }));
-    expect(await answer('FIXE', 6)).toMatchObject({ valid: false, reason: 'below_minimum' });
+    expect(await answer('FIXE', 6)).toMatchObject({ valid: false, reason: 'invalid' });
     expect(await answer('FIXE', 12)).toMatchObject({ valid: true, discountMinor: 10_000 });
     await change(coupon({ ...fixed, code: 'GROS', amountMinor: 1_000_000 }));
     expect(await answer('GROS', 6)).toMatchObject({ discountMinor: 6000 });

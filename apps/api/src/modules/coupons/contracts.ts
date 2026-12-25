@@ -59,7 +59,7 @@ export const validateInput = z.strictObject({
     .max(20),
 });
 
-export const COUPON_REFUSALS = ['invalid', 'below_minimum'] as const;
+export const COUPON_REFUSALS = ['invalid'] as const;
 
 export const validateOutput = z.strictObject({
   valid: z.boolean(),
