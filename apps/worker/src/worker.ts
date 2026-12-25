@@ -4,6 +4,7 @@ import {
   deliverEmails,
   expireOrders,
   expireReservations,
+  purgeGuestCarts,
   relayOutbox,
   sweepTradeRules,
   type Database,
@@ -83,6 +84,7 @@ export function createJobs(db: Database, redis: Redis, send: Send, appBaseUrl: s
     },
     { name: 'reservations', everyMs: 30_000, run: (id) => expireReservations(db, id) },
     { name: 'orders', everyMs: 60_000, run: (id) => expireOrders(db, id) },
+    { name: 'guest-carts', everyMs: 60 * 60_000, run: () => purgeGuestCarts(db) },
     { name: 'trade-rules', everyMs: 60 * 60_000, run: (id) => sweepTradeRules(db, id) },
   ];
 }

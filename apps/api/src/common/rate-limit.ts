@@ -15,6 +15,7 @@ export const RATE_LIMITS = {
   coupon: { limit: 20, windowSeconds: 60 },
   cart: { limit: 120, windowSeconds: 60 },
   checkout: { limit: 30, windowSeconds: 60 },
+  quoteRequest: { limit: 10, windowSeconds: 86_400 },
   admin: { limit: 300, windowSeconds: 60 },
 } as const;
 

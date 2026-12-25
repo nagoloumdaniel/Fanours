@@ -27,6 +27,9 @@ import { fromMinorUnits, numericToMinor } from '@fanours/pricing';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
+import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
+import { PricingService } from '../pricing/pricing.service.js';
+import { CatalogService } from '../catalog/catalog.service.js';
 import { CartService, type CartLine, type CartRow } from '../cart/cart.service.js';
 import type { CatalogLocale } from '../catalog/contracts.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
@@ -96,6 +99,21 @@ export class CheckoutService {
     @Inject(FxService) private readonly fx: FxService,
   ) {}
 
+  /** Les mêmes services, lisant tous dans la transaction : une seule connexion. */
+  private within(tx: Transaction): CheckoutService {
+    const deps = { ...this.deps, db: tx as unknown as Database };
+    const fx = new FxService(deps);
+    const pricing = new PricingService(deps, new CatalogService(deps));
+    return new CheckoutService(
+      deps,
+      new CartService(deps, pricing, fx),
+      new ComplianceService(deps),
+      new CouponsService(deps),
+      this.stock,
+      fx,
+    );
+  }
+
   async countries(): Promise<string[]> {
     const rows = await this.deps.db.select({ code: tradeCountry.code }).from(tradeCountry);
     return rows.map((row) => row.code).sort();
@@ -118,7 +136,7 @@ export class CheckoutService {
     const goods = lines.map((line) => line.totalAmountMinor!);
     const subtotalMinor = sum(goods);
     const coupon = couponCode
-      ? await this.coupons.evaluate(couponCode, subtotalMinor, currency)
+      ? await this.coupons.evaluate(couponCode, subtotalMinor, currency, buyer.userId)
       : null;
     const discountMinor = coupon?.discountMinor ?? 0;
 
@@ -220,31 +238,35 @@ export class CheckoutService {
     const replay = await this.byKey(this.deps.db, key);
     if (replay) return replay;
 
-    const priced = await this.price(buyer, input.shippingAddress.country, input.couponCode);
-    const { quote } = priced;
-    if (
-      quote.status !== 'orderable' ||
-      quote.totalMinor !== input.expectedTotalMinor ||
-      (quote.coupon !== null && quote.coupon !== 'applied')
-    ) {
-      throw new ApiError('conflict');
-    }
-    // Les frais à l'arrivée se confirment explicitement (cahier §11.4).
-    if (quote.dueOnDeliveryMinor > 0 && !input.acknowledgeDeliveryCharges) {
-      throw new ApiError('validation_failed');
-    }
-
     return this.deps.db.transaction(async (tx) => {
+      // Le verrou d'abord : un double envoi attend, puis retrouve sa commande.
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
       const same = await this.byKey(tx, key);
       if (same) return same;
+      const priced = await this.within(tx).price(
+        buyer,
+        input.shippingAddress.country,
+        input.couponCode,
+      );
+      const { quote } = priced;
+      if (
+        quote.status !== 'orderable' ||
+        quote.totalMinor !== input.expectedTotalMinor ||
+        (quote.coupon !== null && quote.coupon !== 'applied')
+      ) {
+        throw new ApiError('conflict');
+      }
+      // Les frais à l'arrivée se confirment explicitement (cahier §11.4).
+      if (quote.dueOnDeliveryMinor > 0 && !input.acknowledgeDeliveryCharges) {
+        throw new ApiError('validation_failed');
+      }
       await this.lockCart(tx, priced);
       await assertCanHold(
         tx,
         buyer.userId,
         {
           currency: quote.currency,
-          totalMinor: quote.totalMinor!,
+          totalMinor: quote.totalMinor,
           units: priced.lines.reduce((units, line) => units + line.quantity, 0),
         },
         { newOrder: true },
@@ -547,6 +569,7 @@ export class CheckoutService {
         .where(eq(quoteRequest.idempotencyKey, key));
     const [same] = await find();
     if (same) return same;
+    await rateLimit(this.deps.redis, `quote:${buyer.userId}`, RATE_LIMITS.quoteRequest);
     const { quote, lines, charges } = await this.price(buyer, input.shippingAddress.country, null);
     if (quote.status === 'blocked') throw new ApiError('conflict');
     const [created] = await this.deps.db

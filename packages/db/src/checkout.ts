@@ -1,10 +1,17 @@
 // Sorties d'une commande, partagées par l'API et le worker : stock, coupon, échéance.
 import { ORDER_HOLD_SECONDS } from '@fanours/domain';
-import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Database, Transaction } from './client.js';
 import { notify } from './notify.js';
 import { appendOutboxEvent } from './outbox.js';
-import { orders, orderStatusEvent, payment, stockReservation } from './schema-commerce.js';
+import {
+  cart,
+  cartItem,
+  orders,
+  orderStatusEvent,
+  payment,
+  stockReservation,
+} from './schema-commerce.js';
 import { coupon, couponRedemption } from './schema-compliance.js';
 import { finishReservation, lockInventory } from './stock.js';
 
@@ -97,4 +104,29 @@ export async function expireOrders(
     });
   }
   return total;
+}
+
+const GUEST_CART_DAYS = 30;
+
+/** Paniers sans compte abandonnés : ni commande ni réservation ne les référence. */
+export async function purgeGuestCarts(database: Database): Promise<number> {
+  return database.transaction(async (tx) => {
+    const stale = await tx
+      .select({ id: cart.id })
+      .from(cart)
+      .where(
+        and(
+          isNull(cart.userId),
+          lte(cart.updatedAt, sql`now() - make_interval(days => ${GUEST_CART_DAYS})`),
+          sql`NOT EXISTS (SELECT 1 FROM ${stockReservation} WHERE ${stockReservation.cartId} = ${cart.id})`,
+        ),
+      )
+      .limit(500)
+      .for('update', { skipLocked: true });
+    if (stale.length === 0) return 0;
+    const ids = stale.map((row) => row.id);
+    await tx.delete(cartItem).where(inArray(cartItem.cartId, ids));
+    await tx.delete(cart).where(inArray(cart.id, ids));
+    return ids.length;
+  });
 }
