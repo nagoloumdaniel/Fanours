@@ -43,7 +43,7 @@ export function HeaderNav() {
             <li key={item.path}>
               <Link
                 {...props}
-                className="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-ink no-underline hover:bg-surface-secondary aria-[current]:text-primary"
+                className="inline-flex min-h-11 items-center rounded-control px-2 text-sm lg:px-4 font-medium text-ink no-underline hover:bg-surface-secondary aria-[current]:text-primary"
               >
                 {label}
               </Link>
