@@ -1,0 +1,108 @@
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { migrate } from '../migrate-core.js';
+import { migrationsDir, startDatabase, type TestDatabase } from './support.js';
+
+let database: TestDatabase;
+let directory: string;
+
+const run = (dir = directory) => migrate({ directory: dir, client: database.pool });
+const appliedCount = async () =>
+  (await database.pool.query<{ n: number }>('SELECT count(*)::int AS n FROM schema_migrations'))
+    .rows[0]?.n;
+
+beforeAll(async () => {
+  database = await startDatabase({ migrated: false });
+});
+afterAll(async () => {
+  await database.stop();
+});
+beforeEach(async () => {
+  await database.pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+  directory = await mkdtemp(join(tmpdir(), 'fanours-migrations-'));
+  await cp(migrationsDir, directory, { recursive: true });
+});
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+describe('migrations', () => {
+  it('applique tout sur une base vide, puis ignore tout au rejeu', async () => {
+    const first = await run();
+    expect(first.map((m) => m.status)).toEqual(['applied', 'applied', 'applied', 'applied']);
+    const second = await run();
+    expect(second.map((m) => m.status)).toEqual(['skipped', 'skipped', 'skipped', 'skipped']);
+    expect(await appliedCount()).toBe(4);
+  });
+
+  it('cree les tables attendues', async () => {
+    await run();
+    const result = await database.pool.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.tables
+        WHERE table_schema = 'public' ORDER BY table_name`,
+    );
+    expect(result.rows.map((row) => row.table_name)).toEqual([
+      'admin_action_approval',
+      'audit_log',
+      'auth_identity',
+      'consumed_event',
+      'mfa_method',
+      'outbox_event',
+      'permission',
+      'recovery_code',
+      'role',
+      'schema_migrations',
+      'session',
+      'user',
+      'user_role',
+    ]);
+  });
+
+  it('refuse une migration modifiee apres application', async () => {
+    await run();
+    const file = join(directory, '0002_identity.sql');
+    await writeFile(file, `${await readFile(file, 'utf8')}\n-- altere`);
+    await expect(run()).rejects.toThrow(/0002.*modifiee/s);
+  });
+
+  it('ignore la difference de fins de ligne CRLF', async () => {
+    await run();
+    const file = join(directory, '0002_identity.sql');
+    await writeFile(file, (await readFile(file, 'utf8')).replace(/\r?\n/g, '\r\n'));
+    await expect(run()).resolves.toHaveLength(4);
+  });
+
+  it('refuse une migration appliquee puis supprimee', async () => {
+    await run();
+    await rm(join(directory, '0004_outbox.sql'));
+    await expect(run()).rejects.toThrow(/0004.*absente/s);
+  });
+
+  it('refuse deux fichiers de meme numero et un nom hors convention', async () => {
+    await writeFile(join(directory, '0004_bis.sql'), 'SELECT 1;');
+    await expect(run()).rejects.toThrow(/0004/);
+    await rm(join(directory, '0004_bis.sql'));
+    await writeFile(join(directory, '5_court.sql'), 'SELECT 1;');
+    await expect(run()).rejects.toThrow(/5_court\.sql/);
+  });
+
+  it('annule entierement une migration en echec, puis reprend', async () => {
+    const broken = join(directory, '0005_broken.sql');
+    await writeFile(broken, 'CREATE TABLE partial (id int); SELECT boom;');
+    await expect(run()).rejects.toThrow(/boom/);
+    expect(await appliedCount()).toBe(4);
+    const table = await database.pool.query("SELECT to_regclass('public.partial') AS t");
+    expect(table.rows[0]).toEqual({ t: null });
+    await writeFile(broken, 'CREATE TABLE partial (id int);');
+    expect((await run()).at(-1)?.status).toBe('applied');
+  });
+
+  it('serialise deux executions concurrentes', async () => {
+    const results = await Promise.all([run(), run()]);
+    const applied = results.flat().filter((m) => m.status === 'applied');
+    expect(applied).toHaveLength(4);
+    expect(await appliedCount()).toBe(4);
+  });
+});

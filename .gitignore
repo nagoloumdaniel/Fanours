@@ -18,3 +18,6 @@ out/
 *.tsbuildinfo
 storybook-static/
 .DS_Store
+
+# Diff informatif de drizzle-kit, jamais appliqué.
+packages/db/drizzle/
