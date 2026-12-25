@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, count, desc, eq, isNull, like, sql } from 'drizzle-orm';
+import { and, count, desc, eq, like, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   coupon,
   couponRedemption,
+  releaseCoupon,
   type Database,
   type Transaction,
 } from '@fanours/db';
@@ -117,18 +118,8 @@ export class CouponsService {
   }
 
   /** Commande annulée ou paiement abandonné : l'usage est rendu, une seule fois. */
-  async release(tx: Transaction, orderId: string): Promise<boolean> {
-    const [released] = await tx
-      .update(couponRedemption)
-      .set({ releasedAt: sql`now()` })
-      .where(and(eq(couponRedemption.orderId, orderId), isNull(couponRedemption.releasedAt)))
-      .returning({ couponId: couponRedemption.couponId });
-    if (!released) return false;
-    await tx
-      .update(coupon)
-      .set({ redeemedCount: sql`${coupon.redeemedCount} - 1` })
-      .where(eq(coupon.id, released.couponId));
-    return true;
+  release(tx: Transaction, orderId: string): Promise<boolean> {
+    return releaseCoupon(tx, orderId);
   }
 
   async list({

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, expireReservations } from '@fanours/db';
 import { StockService } from '../modules/stock/stock.service.js';
 import { dataOf, draftProduct, idOf, staff } from './catalog-support.js';
-import { startHarness, type Client, type Harness } from './support.js';
+import { startHarness, userIdOf, type Client, type Harness } from './support.js';
 
 let h: Harness;
 let logistics: Client;
@@ -11,6 +11,7 @@ let stock: StockService;
 let variantId: string;
 let warehouseId: string;
 let cartId: string;
+let userId: string;
 
 const adjust = (delta: number, idempotencyKey: string = randomUUID()) =>
   logistics.post('/v1/admin/stock/adjustments', {
@@ -24,6 +25,7 @@ const adjust = (delta: number, idempotencyKey: string = randomUUID()) =>
 const reserve = (quantity: number, idempotencyKey: string = randomUUID(), ttlSeconds?: number) =>
   stock.reserve({
     cartId,
+    userId,
     variantId,
     quantity,
     idempotencyKey,
@@ -48,10 +50,19 @@ beforeAll(async () => {
   warehouseId = idOf(
     await logistics.post('/v1/admin/warehouses', { code: 'GZ-1', name: 'Essai', country: 'CN' }),
   );
+  userId = await userIdOf(h, 'stock-cat@example.test');
   const cart = await h.owner.query<{ id: string }>(
-    `INSERT INTO cart (currency) VALUES ('EUR') RETURNING id`,
+    `INSERT INTO cart (user_id, currency) VALUES ($1, 'EUR') RETURNING id`,
+    [userId],
   );
   cartId = cart.rows[0]!.id;
+  await h.owner.query(
+    `UPDATE product SET status = 'published', moq = 1, order_multiple = 1 WHERE sku = 'PAD-1'`,
+  );
+  await h.owner.query(
+    `INSERT INTO cart_item (cart_id, variant_id, qty, idempotency_key) VALUES ($1, $2, 100, 'pad')`,
+    [cartId, variantId],
+  );
 });
 afterAll(async () => {
   await h.stop();
@@ -83,11 +94,11 @@ describe('stock et réservations', () => {
     const second = await reserve(2);
     if (!first.reserved || !second.reserved) throw new Error('réservation refusée');
     const releases = await Promise.all(
-      [1, 2].map(() => stock.release(first.reservationId, 'test')),
+      [1, 2].map(() => stock.release(first.reservationId, cartId, 'test')),
     );
     expect(releases.filter(Boolean)).toHaveLength(1);
-    expect(await stock.convert(second.reservationId, 'test')).toBe(true);
-    expect(await stock.release(second.reservationId, 'test')).toBe(false);
+    expect(await stock.convert(second.reservationId, cartId, 'test')).toBe(true);
+    expect(await stock.release(second.reservationId, cartId, 'test')).toBe(false);
     expect(await levels()).toEqual({ on_hand: 8, reserved: 0 });
   });
 
@@ -96,10 +107,46 @@ describe('stock et réservations', () => {
     const held = await reserve(1, randomUUID(), 1);
     if (!held.reserved) throw new Error('réservation refusée');
     await new Promise((resolve) => setTimeout(resolve, 1100));
-    expect(await stock.convert(held.reservationId, 'test')).toBe(false);
+    expect(await stock.convert(held.reservationId, cartId, 'test')).toBe(false);
     expect((await reserve(1)).reserved).toBe(true);
     expect(await levels()).toEqual({ on_hand: 1, reserved: 1 });
     expect(await expireReservations(createDb(h.appPool), 'test')).toBe(0);
+  });
+
+  it('ne libère ni ne convertit la réservation d’un autre panier', async () => {
+    await adjust(5);
+    const held = await reserve(2);
+    if (!held.reserved) throw new Error('réservation refusée');
+    const other = randomUUID();
+    expect(await stock.release(held.reservationId, other, 'test')).toBe(false);
+    expect(await stock.convert(held.reservationId, other, 'test')).toBe(false);
+    expect(await levels()).toEqual({ on_hand: 5, reserved: 2 });
+  });
+
+  it('refuse un panier d’autrui, un produit retiré, un minimum non atteint et l’excès', async () => {
+    await adjust(500);
+    const attempt = (input: Partial<Parameters<StockService['reserve']>[0]>) =>
+      stock.reserve({
+        cartId,
+        userId,
+        variantId,
+        quantity: 10,
+        idempotencyKey: randomUUID(),
+        correlationId: 'test',
+        ...input,
+      });
+    await expect(attempt({ userId: randomUUID() })).rejects.toThrow('not_found');
+    await expect(attempt({ cartId: randomUUID() })).rejects.toThrow('not_found');
+    await expect(attempt({ quantity: 101 })).rejects.toThrow('validation_failed');
+    await attempt({ quantity: 60 });
+    // La somme des réservations ne dépasse pas la ligne du panier.
+    await expect(attempt({ quantity: 41 })).rejects.toThrow('validation_failed');
+    await h.owner.query(`UPDATE product SET moq = 200 WHERE sku = 'PAD-1'`);
+    await expect(attempt({})).rejects.toThrow('validation_failed');
+    await h.owner.query(`UPDATE product SET moq = 1, status = 'suspended' WHERE sku = 'PAD-1'`);
+    await expect(attempt({})).rejects.toThrow('not_found');
+    await h.owner.query(`UPDATE product SET status = 'published' WHERE sku = 'PAD-1'`);
+    expect(await levels()).toEqual({ on_hand: 500, reserved: 60 });
   });
 
   it('refuse le rejeu d’un ajustement et un stock sous les réservations, avec audit', async () => {

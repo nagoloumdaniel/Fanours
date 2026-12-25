@@ -2,17 +2,22 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
+  cart,
+  cartItem,
   expireHeld,
   finishReservation,
   inventoryItem,
   inventoryMovement,
   lockInventory,
   moveStock,
+  product,
+  productVariant,
   publishStockEvent,
   stockReservation,
   type ReservationEnd,
   type Transaction,
 } from '@fanours/db';
+import { MAX_LINE_QUANTITY, resolvePurchaseRules, type SalesMode } from '@fanours/domain';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 
@@ -20,6 +25,8 @@ export const RESERVATION_TTL_SECONDS = 15 * 60;
 
 export interface ReserveInput {
   readonly cartId: string;
+  /** Compte de la session, jamais une valeur du navigateur. */
+  readonly userId: string;
   readonly variantId: string;
   readonly quantity: number;
   readonly idempotencyKey: string;
@@ -59,56 +66,117 @@ export class StockService {
 
   /** Une réservation tient dans un seul entrepôt. */
   async reserve(input: ReserveInput): Promise<ReserveResult> {
-    const { variantId, quantity, idempotencyKey } = input;
+    const { quantity } = input;
     if (!Number.isSafeInteger(quantity) || quantity <= 0) {
       return { reserved: false, reason: 'invalid_quantity' };
     }
-    return this.deps.db.transaction(async (tx) => {
-      await lockInventory(tx, variantId);
-      // Lu sous verrou : une double soumission voit la réservation de la première.
-      const [same] = await tx
-        .select()
-        .from(stockReservation)
-        .where(eq(stockReservation.idempotencyKey, idempotencyKey));
-      if (same) {
-        if (same.cartId !== input.cartId || same.variantId !== variantId || same.qty !== quantity) {
-          throw new ApiError('conflict');
-        }
-        if (same.state !== 'held') throw new ApiError('conflict');
-        return { reserved: true, reservationId: same.id, expiresAt: same.expiresAt };
-      }
-
-      await expireHeld(tx, variantId, input.correlationId);
-      // Relu après les libérations.
-      const item = (await lockInventory(tx, variantId)).find((row) => available(row) >= quantity);
-      if (!item) return { reserved: false, reason: 'insufficient_stock' };
-
-      const ttl = input.ttlSeconds ?? RESERVATION_TTL_SECONDS;
-      const [created] = await tx
-        .insert(stockReservation)
-        .values({
-          cartId: input.cartId,
-          variantId,
-          warehouseId: item.warehouseId,
-          qty: quantity,
-          idempotencyKey,
-          expiresAt: sql`now() + make_interval(secs => ${ttl})`,
-        })
-        .returning();
-      const held = created!;
-      await moveStock(tx, item.id, { reserved: quantity }, 'reserve', quantity, held.id);
-      await publishStockEvent(tx, 'stock.reserved', held, input.correlationId);
-      return { reserved: true, reservationId: held.id, expiresAt: held.expiresAt };
-    });
+    return this.deps.db.transaction((tx) => this.reserveIn(tx, input));
   }
 
-  release(reservationId: string, correlationId: string): Promise<boolean> {
-    return this.end(reservationId, 'released', correlationId);
+  /**
+   * Dans la transaction appelante. Le panier doit appartenir au compte, être
+   * ouvert et contenir la quantité ; la variante doit être en vente.
+   */
+  async reserveIn(tx: Transaction, input: ReserveInput): Promise<ReserveResult> {
+    const { variantId, quantity, idempotencyKey } = input;
+    await this.assertReservable(tx, input);
+    await lockInventory(tx, variantId);
+    // Lu sous verrou : une double soumission voit la réservation de la première.
+    const [same] = await tx
+      .select()
+      .from(stockReservation)
+      .where(eq(stockReservation.idempotencyKey, idempotencyKey));
+    if (same) {
+      if (same.cartId !== input.cartId || same.variantId !== variantId || same.qty !== quantity) {
+        throw new ApiError('conflict');
+      }
+      if (same.state !== 'held') throw new ApiError('conflict');
+      return { reserved: true, reservationId: same.id, expiresAt: same.expiresAt };
+    }
+
+    await expireHeld(tx, variantId, input.correlationId);
+    // Relu après les libérations.
+    const item = (await lockInventory(tx, variantId)).find((row) => available(row) >= quantity);
+    await this.assertWithinCart(tx, input);
+    if (!item) return { reserved: false, reason: 'insufficient_stock' };
+
+    const ttl = input.ttlSeconds ?? RESERVATION_TTL_SECONDS;
+    const [created] = await tx
+      .insert(stockReservation)
+      .values({
+        cartId: input.cartId,
+        variantId,
+        warehouseId: item.warehouseId,
+        qty: quantity,
+        idempotencyKey,
+        expiresAt: sql`now() + make_interval(secs => ${ttl})`,
+      })
+      .returning();
+    const held = created!;
+    await moveStock(tx, item.id, { reserved: quantity }, 'reserve', quantity, held.id);
+    await publishStockEvent(tx, 'stock.reserved', held, input.correlationId);
+    return { reserved: true, reservationId: held.id, expiresAt: held.expiresAt };
+  }
+
+  /** Sans le bon panier, la réservation d'un autre est introuvable. */
+  release(reservationId: string, cartId: string, correlationId: string): Promise<boolean> {
+    return this.end(reservationId, cartId, 'released', correlationId);
   }
 
   /** La marchandise sort du stock. Refusé si la réservation a expiré. */
-  convert(reservationId: string, correlationId: string): Promise<boolean> {
-    return this.end(reservationId, 'converted', correlationId);
+  convert(reservationId: string, cartId: string, correlationId: string): Promise<boolean> {
+    return this.end(reservationId, cartId, 'converted', correlationId);
+  }
+
+  private async assertReservable(tx: Transaction, input: ReserveInput): Promise<void> {
+    // Verrou du panier : la somme des réservations ne se calcule pas en parallèle.
+    const [found] = await tx.select().from(cart).where(eq(cart.id, input.cartId)).for('update');
+    if (!found || found.userId !== input.userId || found.closedAt !== null) {
+      throw new ApiError('not_found');
+    }
+    const [sold] = await tx
+      .select({ product, variant: productVariant })
+      .from(productVariant)
+      .innerJoin(product, eq(product.id, productVariant.productId))
+      .where(
+        and(
+          eq(productVariant.id, input.variantId),
+          eq(productVariant.isActive, true),
+          eq(product.status, 'published'),
+        ),
+      );
+    if (!sold) throw new ApiError('not_found');
+    const rules = resolvePurchaseRules({
+      salesModes: sold.product.salesModes as SalesMode[],
+      requestedMode: found.salesMode as SalesMode,
+      moq: sold.product.moq,
+      orderMultiple: sold.product.orderMultiple,
+      variantMoq: sold.variant.moq,
+      variantOrderMultiple: sold.variant.orderMultiple,
+      quantity: input.quantity,
+    });
+    if (!rules.allowed || input.quantity > MAX_LINE_QUANTITY) {
+      throw new ApiError('validation_failed');
+    }
+  }
+
+  /** Jamais plus de stock retenu que la quantité présente au panier. */
+  private async assertWithinCart(tx: Transaction, input: ReserveInput): Promise<void> {
+    const [line] = await tx
+      .select({ qty: cartItem.qty })
+      .from(cartItem)
+      .where(and(eq(cartItem.cartId, input.cartId), eq(cartItem.variantId, input.variantId)));
+    const [held] = await tx
+      .select({ total: sql<number>`coalesce(sum(${stockReservation.qty}), 0)::int` })
+      .from(stockReservation)
+      .where(
+        and(
+          eq(stockReservation.cartId, input.cartId),
+          eq(stockReservation.variantId, input.variantId),
+          eq(stockReservation.state, 'held'),
+        ),
+      );
+    if (!line || held!.total + input.quantity > line.qty) throw new ApiError('validation_failed');
   }
 
   /** Dans la transaction d'administration appelante, qui écrit l'audit. */
@@ -154,12 +222,17 @@ export class StockService {
     return { id: locked.id, before: locked.onHand, after: onHand };
   }
 
-  private async end(reservationId: string, state: ReservationEnd, correlationId: string) {
+  private async end(
+    reservationId: string,
+    cartId: string,
+    state: ReservationEnd,
+    correlationId: string,
+  ) {
     return this.deps.db.transaction(async (tx) => {
       const [row] = await tx
         .select()
         .from(stockReservation)
-        .where(eq(stockReservation.id, reservationId));
+        .where(and(eq(stockReservation.id, reservationId), eq(stockReservation.cartId, cartId)));
       if (!row) return false;
       await lockInventory(tx, row.variantId);
       return finishReservation(tx, row, state, correlationId);
