@@ -11,7 +11,7 @@ import type { Product, Tier } from '@/lib/shop-types';
 export const dynamicParams = true;
 export const revalidate = 60;
 
-const SITE_URL = process.env['SITE_URL'] ?? 'https://fanours.nagoloum.dev';
+const SITE_URL = process.env['APP_BASE_URL'] ?? 'https://fanours.nagoloum.dev';
 
 interface Props {
   readonly params: Promise<{ locale: string; slug: string }>;
