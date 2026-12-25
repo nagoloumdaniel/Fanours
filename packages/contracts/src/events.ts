@@ -20,6 +20,8 @@ export const EVENT_TYPES = [
   'compliance.alert_raised',
   'shipment.dispatched',
   'shipment.status_changed',
+  'return.requested',
+  'dispute.opened',
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];

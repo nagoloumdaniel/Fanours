@@ -529,6 +529,10 @@ export const zhCN: Messages = {
   'shipmentDoc.parcel': '包裹 {number}',
   'shipmentDoc.netWeight': '净重',
   'shipmentDoc.grossWeight': '毛重',
+  'mail.return_updated.subject': '订单 {number} 的退货有新进展',
+  'mail.return_updated.body': '您的退货申请状态已更新。\n详情：{url}',
+  'mail.dispute_updated.subject': '订单 {number} 的问题反馈有回复',
+  'mail.dispute_updated.body': '我们的团队已回复您的反馈。\n详情：{url}',
   'mail.payment_succeeded.subject': '订单 {number} 已收到付款',
   'mail.payment_succeeded.body':
     '我们已收到您为订单 {number} 支付的 {amount}。\n\n查看订单：{url}\n\nFanours',

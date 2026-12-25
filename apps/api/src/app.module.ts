@@ -49,6 +49,8 @@ import {
   ShipmentController,
 } from './modules/shipment/shipment.controller.js';
 import { ShipmentService } from './modules/shipment/shipment.service.js';
+import { ReturnsAdminController, ReturnsController } from './modules/returns/returns.controller.js';
+import { ReturnsService } from './modules/returns/returns.service.js';
 import { SearchController } from './modules/search/search.controller.js';
 import { SearchService } from './modules/search/search.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
@@ -92,6 +94,8 @@ export class AppModule {
         QuoteAdminController,
         ShipmentController,
         ShipmentAdminController,
+        ReturnsController,
+        ReturnsAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -119,6 +123,7 @@ export class AppModule {
         BusinessService,
         QuoteService,
         ShipmentService,
+        ReturnsService,
       ],
     };
   }

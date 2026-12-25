@@ -552,6 +552,10 @@ export const frFR = {
   'shipmentDoc.parcel': 'Colis n° {number}',
   'shipmentDoc.netWeight': 'Poids net',
   'shipmentDoc.grossWeight': 'Poids brut',
+  'mail.return_updated.subject': 'Votre retour pour la commande {number} a avancé',
+  'mail.return_updated.body': 'Le statut de votre demande de retour a changé.\nDétails : {url}',
+  'mail.dispute_updated.subject': 'Réponse à votre signalement, commande {number}',
+  'mail.dispute_updated.body': 'Notre équipe a répondu à votre signalement.\nDétails : {url}',
   'mail.payment_succeeded.subject': 'Paiement reçu pour la commande {number}',
   'mail.payment_succeeded.body':
     'Nous avons reçu votre paiement de {amount} pour la commande {number}.\n\nVoir la commande : {url}\n\nFanours',

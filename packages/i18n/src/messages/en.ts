@@ -545,6 +545,10 @@ export const en: Messages = {
   'shipmentDoc.parcel': 'Parcel {number}',
   'shipmentDoc.netWeight': 'Net weight',
   'shipmentDoc.grossWeight': 'Gross weight',
+  'mail.return_updated.subject': 'Your return for order {number} has moved on',
+  'mail.return_updated.body': 'The status of your return request has changed.\nDetails: {url}',
+  'mail.dispute_updated.subject': 'Reply to your report, order {number}',
+  'mail.dispute_updated.body': 'Our team has replied to your report.\nDetails: {url}',
   'mail.payment_succeeded.subject': 'Payment received for order {number}',
   'mail.payment_succeeded.body':
     'We received your payment of {amount} for order {number}.\n\nView the order: {url}\n\nFanours',

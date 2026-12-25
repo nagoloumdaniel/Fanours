@@ -1,0 +1,333 @@
+// Retours et litiges d'une commande. Le périmètre de l'acheteur est dans la requête.
+import { Inject, Injectable } from '@nestjs/common';
+import { and, asc, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
+import {
+  appendOutboxEvent,
+  dispute,
+  disputeMessage,
+  emailUser,
+  orderLine,
+  orders,
+  payment,
+  refund,
+  returnItem,
+  returnRequest,
+  type Database,
+  type Transaction,
+} from '@fanours/db';
+import {
+  RETURN_TRANSITIONS,
+  type DisputeCategory,
+  type ReturnStatus,
+  type SupportTeam,
+} from '@fanours/domain';
+import type { z } from 'zod';
+import { writeAudit } from '../../common/audit.js';
+import { DEPS, type AppDeps } from '../../common/deps.js';
+import { ApiError } from '../../common/errors.js';
+import type { SessionContext } from '../auth/sessions.js';
+import { RbacService } from '../rbac/rbac.service.js';
+import type * as contract from './contracts.js';
+
+const RETURNABLE = ['delivered', 'completed', 'disputed'];
+
+@Injectable()
+export class ReturnsService {
+  constructor(
+    @Inject(DEPS) private readonly deps: AppDeps,
+    @Inject(RbacService) private readonly rbac: RbacService,
+  ) {}
+
+  async request(
+    userId: string,
+    orderId: string,
+    input: z.infer<typeof contract.returnBody>,
+    correlationId: string,
+  ): Promise<{ id: string }> {
+    return this.deps.db.transaction(async (tx) => {
+      // Verrou : deux demandes simultanées ne dépassent pas la quantité commandée.
+      const order = await this.owned(tx, orderId, userId, true);
+      if (!RETURNABLE.includes(order.status)) throw new ApiError('conflict');
+      const lines = await tx.select().from(orderLine).where(eq(orderLine.orderId, orderId));
+      const taken = await tx
+        .select({
+          line: returnItem.orderLineId,
+          quantity: sql<number>`sum(${returnItem.quantity})::int`,
+        })
+        .from(returnItem)
+        .innerJoin(returnRequest, eq(returnRequest.id, returnItem.returnId))
+        .where(and(eq(returnRequest.orderId, orderId), ne(returnRequest.status, 'rejected')))
+        .groupBy(returnItem.orderLineId);
+      for (const item of input.items) {
+        const line = lines.find((candidate) => candidate.id === item.orderLineId);
+        if (!line) throw new ApiError('not_found');
+        const already = taken.find((row) => row.line === line.id)?.quantity ?? 0;
+        if (already + item.quantity > line.qty) throw new ApiError('conflict');
+      }
+      const [created] = await tx
+        .insert(returnRequest)
+        .values({ orderId, reason: input.reason })
+        .returning({ id: returnRequest.id });
+      const id = created!.id;
+      await tx.insert(returnItem).values(input.items.map((item) => ({ returnId: id, ...item })));
+      await this.publish(tx, 'return.requested', 'return_request', id, orderId, correlationId);
+      return { id };
+    });
+  }
+
+  /** Décision de l'équipe. « Remboursé » ne s'écrit que si l'argent est reparti. */
+  async move(
+    actor: SessionContext,
+    id: string,
+    input: z.infer<typeof contract.returnMove>,
+    correlationId: string,
+  ): Promise<void> {
+    const granted = await this.rbac.permissionsOf(actor);
+    const needed = input.status === 'refunded' ? 'refund:approve' : 'order:update';
+    if (!granted.has(needed)) throw new ApiError('forbidden');
+    if (input.status === 'rejected' && !input.note) throw new ApiError('validation_failed');
+    await this.deps.db.transaction(async (tx) => {
+      const [found] = await tx
+        .select()
+        .from(returnRequest)
+        .where(eq(returnRequest.id, id))
+        .for('update');
+      if (!found) throw new ApiError('not_found');
+      if (!RETURN_TRANSITIONS[found.status as ReturnStatus].includes(input.status)) {
+        throw new ApiError('conflict');
+      }
+      if (input.status === 'refunded') {
+        const [done] = await tx
+          .select({ id: refund.id })
+          .from(refund)
+          .innerJoin(payment, eq(payment.id, refund.paymentId))
+          .where(
+            and(
+              eq(payment.orderId, found.orderId),
+              eq(refund.status, 'succeeded'),
+              gte(refund.createdAt, found.createdAt),
+            ),
+          )
+          .limit(1);
+        if (!done) throw new ApiError('conflict');
+      }
+      await tx
+        .update(returnRequest)
+        .set({
+          status: input.status,
+          note: input.note ?? found.note,
+          decidedBy: actor.userId,
+          updatedAt: new Date(),
+        })
+        .where(eq(returnRequest.id, id));
+      await this.tell(tx, found.orderId, 'return_updated', `${id}:${input.status}`);
+      await writeAudit(tx, {
+        action: 'return.moved',
+        objectType: 'return_request',
+        objectId: id,
+        actorId: actor.userId,
+        correlationId,
+        metadata: { from: found.status, to: input.status },
+      });
+    });
+  }
+
+  async open(
+    userId: string,
+    orderId: string,
+    input: z.infer<typeof contract.disputeBody>,
+    correlationId: string,
+  ): Promise<{ id: string }> {
+    return this.deps.db.transaction(async (tx) => {
+      await this.owned(tx, orderId, userId);
+      const [created] = await tx
+        .insert(dispute)
+        .values({ orderId, category: input.category })
+        .onConflictDoNothing()
+        .returning({ id: dispute.id });
+      if (!created) throw new ApiError('conflict');
+      await tx
+        .insert(disputeMessage)
+        .values({ disputeId: created.id, authorId: userId, body: input.body });
+      await this.publish(tx, 'dispute.opened', 'dispute', created.id, orderId, correlationId);
+      return created;
+    });
+  }
+
+  /** `buyer` : la personne propriétaire de la commande ; sinon l'équipe. */
+  async message(
+    authorId: string,
+    id: string,
+    input: { body: string; internal?: boolean },
+    side: 'buyer' | 'team',
+  ): Promise<{ id: string }> {
+    return this.deps.db.transaction(async (tx) => {
+      const found = await this.find(tx, id);
+      if (side === 'buyer') await this.owned(tx, found.orderId, authorId);
+      const internal = side === 'team' && input.internal === true;
+      if (found.status === 'closed' && !internal) throw new ApiError('conflict');
+      const [written] = await tx
+        .insert(disputeMessage)
+        .values({ disputeId: id, authorId, body: input.body, internal })
+        .returning({ id: disputeMessage.id });
+      if (side === 'team' && !internal) {
+        await this.tell(tx, found.orderId, 'dispute_updated', written!.id);
+      }
+      return written!;
+    });
+  }
+
+  /** Escalade vers une équipe, ou clôture motivée. */
+  async settle(
+    actorId: string,
+    id: string,
+    change: { team: string } | { reason: string },
+    correlationId: string,
+  ): Promise<void> {
+    await this.deps.db.transaction(async (tx) => {
+      const found = await this.find(tx, id);
+      if (found.status === 'closed') throw new ApiError('conflict');
+      await tx
+        .update(dispute)
+        .set({
+          ...('team' in change
+            ? { status: 'escalated', team: change.team }
+            : { status: 'closed', closingReason: change.reason }),
+          updatedAt: new Date(),
+        })
+        .where(eq(dispute.id, id));
+      if ('reason' in change) await this.tell(tx, found.orderId, 'dispute_updated', `${id}:closed`);
+      await writeAudit(tx, {
+        action: 'team' in change ? 'dispute.escalated' : 'dispute.closed',
+        objectType: 'dispute',
+        objectId: id,
+        actorId,
+        correlationId,
+        metadata: change,
+      });
+    });
+  }
+
+  async ofOrder(userId: string, orderId: string) {
+    await this.owned(this.deps.db, orderId, userId);
+    return {
+      returns: await this.returns(eq(returnRequest.orderId, orderId)),
+      disputes: await this.disputes(userId, eq(dispute.orderId, orderId)),
+    };
+  }
+
+  async returns(where?: ReturnType<typeof eq>) {
+    const rows = await this.deps.db
+      .select()
+      .from(returnRequest)
+      .where(where)
+      .orderBy(desc(returnRequest.createdAt))
+      .limit(200);
+    if (rows.length === 0) return [];
+    const items = await this.deps.db
+      .select()
+      .from(returnItem)
+      .where(
+        inArray(
+          returnItem.returnId,
+          rows.map((row) => row.id),
+        ),
+      );
+    return rows.map((row) => ({
+      id: row.id,
+      orderId: row.orderId,
+      status: row.status as ReturnStatus,
+      reason: row.reason,
+      note: row.note,
+      createdAt: row.createdAt.toISOString(),
+      items: items
+        .filter((item) => item.returnId === row.id)
+        .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+    }));
+  }
+
+  /** `buyerId` présent : les notes internes sont écartées dans la requête. */
+  async disputes(buyerId?: string, where?: ReturnType<typeof eq>) {
+    const rows = await this.deps.db
+      .select({ dispute, buyer: orders.userId })
+      .from(dispute)
+      .innerJoin(orders, eq(orders.id, dispute.orderId))
+      .where(where)
+      .orderBy(desc(dispute.createdAt))
+      .limit(200);
+    if (rows.length === 0) return [];
+    const messages = await this.deps.db
+      .select()
+      .from(disputeMessage)
+      .where(
+        and(
+          inArray(
+            disputeMessage.disputeId,
+            rows.map((row) => row.dispute.id),
+          ),
+          buyerId === undefined ? undefined : eq(disputeMessage.internal, false),
+        ),
+      )
+      .orderBy(asc(disputeMessage.createdAt));
+    return rows.map(({ dispute: row, buyer }) => ({
+      ...row,
+      category: row.category as DisputeCategory,
+      status: row.status as 'open' | 'escalated' | 'closed',
+      team: row.team as SupportTeam | null,
+      createdAt: row.createdAt.toISOString(),
+      messages: messages
+        .filter((message) => message.disputeId === row.id)
+        .map((message) => ({
+          fromBuyer: message.authorId === buyer,
+          internal: message.internal,
+          body: message.body,
+          at: message.createdAt.toISOString(),
+        })),
+    }));
+  }
+
+  private async owned(db: Database | Transaction, orderId: string, userId: string, lock = false) {
+    const query = db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.userId, userId)));
+    const [order] = await (lock ? query.for('update') : query);
+    if (!order) throw new ApiError('not_found');
+    return order;
+  }
+
+  private async find(tx: Transaction, id: string) {
+    const [found] = await tx.select().from(dispute).where(eq(dispute.id, id)).for('update');
+    if (!found) throw new ApiError('not_found');
+    return found;
+  }
+
+  private async tell(tx: Transaction, orderId: string, template: string, key: string) {
+    const [order] = await tx
+      .select({ userId: orders.userId, number: orders.number })
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    await emailUser(tx, order!.userId, template, `${template}:${key}`, {
+      path: `commandes/${orderId}`,
+      reference: order!.number,
+    });
+  }
+
+  private publish(
+    tx: Transaction,
+    eventType: string,
+    aggregateType: string,
+    id: string,
+    orderId: string,
+    correlationId: string,
+  ) {
+    return appendOutboxEvent(tx, {
+      eventType,
+      aggregateType,
+      aggregateId: id,
+      payload: { orderId },
+      correlationId,
+      idempotencyKey: `${eventType}:${id}`,
+    });
+  }
+}
