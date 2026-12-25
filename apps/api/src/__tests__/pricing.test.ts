@@ -174,4 +174,12 @@ describe('changements de prix à double contrôle', () => {
     const rules = await h.owner.query('SELECT 1 FROM customer_price_rule WHERE unit_price < 1');
     expect(rules.rowCount).toBe(0);
   });
+
+  it('refuse d’exécuter une demande établie sur une grille remplacée depuis', async () => {
+    const stale = idOf(await requester.post('/v1/admin/price-changes', grid(1100)));
+    await approver.post(`/v1/admin/price-changes/${stale}/approve`);
+    await change(grid(1900));
+    expect((await requester.post(`/v1/admin/price-changes/${stale}/execute`)).status).toBe(409);
+    expect(await price(6)).toMatchObject({ unitAmountMinor: 1900 });
+  });
 });

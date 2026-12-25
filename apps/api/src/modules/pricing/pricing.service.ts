@@ -7,6 +7,7 @@ import {
   priceTier,
   product,
   productVariant,
+  type Database,
   type Transaction,
 } from '@fanours/db';
 import { resolvePurchaseRules, type SalesMode } from '@fanours/domain';
@@ -37,6 +38,20 @@ export interface QuoteInput {
 /** `now()` est la date de la transaction : la même pour la fermeture et l'ouverture. */
 const current = (table: typeof priceTier | typeof customerPriceRule) =>
   and(lte(table.validFrom, sql`now()`), or(isNull(table.validTo), gt(table.validTo, sql`now()`)));
+
+type GridScope = Pick<
+  Extract<PriceChange, { action: 'replace_tiers' }>,
+  'productId' | 'variantId' | 'channel' | 'currency'
+>;
+
+const openGrid = ({ productId, variantId, channel, currency }: GridScope) =>
+  and(
+    eq(priceTier.productId, productId),
+    variantId === null ? isNull(priceTier.variantId) : eq(priceTier.variantId, variantId),
+    eq(priceTier.channel, channel),
+    eq(priceTier.currency, currency),
+    current(priceTier),
+  );
 
 @Injectable()
 export class PricingService {
@@ -142,6 +157,12 @@ export class PricingService {
     }));
   }
 
+  /** La « version » de la grille : les identifiants de ses paliers ouverts. */
+  async openTierIds(scope: GridScope, db: Database | Transaction = this.deps.db) {
+    const rows = await db.select({ id: priceTier.id }).from(priceTier).where(openGrid(scope));
+    return rows.map((row) => row.id).sort();
+  }
+
   /** Ni le demandeur ni l'approbateur ne fixent leur propre prix. */
   private async assertNotBeneficiary(tx: Transaction, approvalId: string, customerId: string) {
     const [approval] = await tx
@@ -200,22 +221,16 @@ export class PricingService {
       const closed = await tx
         .update(priceTier)
         .set(close(priceTier))
-        .where(
-          and(
-            eq(priceTier.productId, productId),
-            change.variantId === null
-              ? isNull(priceTier.variantId)
-              : eq(priceTier.variantId, change.variantId),
-            eq(priceTier.channel, change.channel),
-            eq(priceTier.currency, change.currency),
-            current(priceTier),
-          ),
-        )
+        .where(openGrid(change))
         .returning({
+          id: priceTier.id,
           minQty: priceTier.minQty,
           maxQty: priceTier.maxQty,
           unitPrice: priceTier.unitPrice,
         });
+      // Une grille remplacée depuis la demande ne doit pas être écrasée.
+      const closedIds = closed.map((row) => row.id).sort();
+      if (closedIds.join() !== change.expectedTierIds?.join()) throw new ApiError('conflict');
       before = closed;
       await tx.insert(priceTier).values(
         change.tiers.map((t) => ({

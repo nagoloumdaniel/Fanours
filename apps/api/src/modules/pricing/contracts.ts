@@ -41,6 +41,8 @@ export const priceChange = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('replace_tiers'),
     ...scope,
+    /** Grille en vigueur à la demande : posée par le serveur, jamais reprise du navigateur. */
+    expectedTierIds: z.array(z.uuid()).max(100).optional(),
     channel: z.enum(SALES_MODES),
     currency,
     tiers: z

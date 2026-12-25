@@ -79,7 +79,10 @@ export class PriceChangeController {
   @RequirePermission('price_tier', 'create')
   @Post()
   async request(@Body() body: unknown, @Req() request: Request) {
-    const change = contract.priceChange.parse(body);
+    let change = contract.priceChange.parse(body);
+    if (change.action === 'replace_tiers') {
+      change = { ...change, expectedTierIds: await this.pricing.openTierIds(change) };
+    }
     const created = await this.approvals.request(
       authOf(request),
       { kind: 'price_tier_change', payload: change },
