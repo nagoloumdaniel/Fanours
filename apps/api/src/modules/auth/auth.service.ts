@@ -42,6 +42,9 @@ export class AuthService {
         return { kind: 'account_exists' as const, locale: existing.locale, secrets: {} };
       }
       let userId = existing?.id;
+      // Compte non vérifié : nouveau jeton, mais le mot de passe ne change pas.
+      // Sinon un tiers choisirait celui que la victime va activer.
+      const locale = existing?.locale ?? input.locale;
       if (userId === undefined) {
         const [created] = await tx
           .insert(user)
@@ -60,16 +63,10 @@ export class AuthService {
         await tx
           .insert(authIdentity)
           .values({ userId, provider: 'password', providerSubject: userId });
-      } else {
-        // Compte jamais vérifié : la dernière inscription l'emporte.
-        await tx
-          .update(user)
-          .set({ passwordHash, locale: input.locale, updatedAt: new Date() })
-          .where(eq(user.id, userId));
       }
       const secrets = await this.issueToken(tx, userId, 'email_verification');
       await writeAudit(tx, this.event('user.registered', userId, client));
-      return { kind: 'email_verification' as const, locale: input.locale, secrets };
+      return { kind: 'email_verification' as const, locale, secrets };
     });
 
     if (mail) this.send(mail.kind, input.email, mail.locale, mail.secrets);
@@ -89,9 +86,8 @@ export class AuthService {
     await rateLimit(this.deps.redis, `verify-ip:${client.ipHash}`, RATE_LIMITS.verify);
     const userId =
       'token' in input
-        ? await this.consumeToken(this.deps.db, input.token, 'email_verification')
-        : await this.consumeCode(input.email, input.code);
-    if (userId === null) throw new ApiError('invalid_token');
+        ? await this.verifyByToken(input.token, input.password)
+        : await this.verifyByCode(input.email, input.code, input.password);
     await this.deps.db
       .update(user)
       .set({ emailVerifiedAt: new Date(), updatedAt: new Date() })
@@ -186,6 +182,11 @@ export class AuthService {
         .returning({ email: user.email, locale: user.locale });
       if (!updated) return null;
       await revokeSessions(tx, userId, 'password_reset');
+      // Les liens de vérification encore en circulation ne servent plus.
+      await tx
+        .update(authToken)
+        .set({ consumedAt: new Date() })
+        .where(and(eq(authToken.userId, userId), isNull(authToken.consumedAt)));
       await writeAudit(tx, this.event('password.reset', userId, client));
       return updated;
     });
@@ -281,21 +282,31 @@ export class AuthService {
     const [row] = await db
       .update(authToken)
       .set({ consumedAt: new Date() })
-      .where(
-        and(
-          eq(authToken.tokenHash, hashToken(token)),
-          eq(authToken.purpose, purpose),
-          isNull(authToken.consumedAt),
-          sql`${authToken.expiresAt} > now()`,
-        ),
-      )
+      .where(this.usable(token, purpose))
       .returning({ userId: authToken.userId });
     return row?.userId ?? null;
   }
 
-  private async consumeCode(email: string, code: string): Promise<string | null> {
+  private async verifyByToken(token: string, password: string): Promise<string> {
+    const [row] = await this.deps.db
+      .select({ userId: user.id, passwordHash: user.passwordHash })
+      .from(authToken)
+      .innerJoin(user, eq(user.id, authToken.userId))
+      .where(this.usable(token, 'email_verification'));
+    if (!row) throw new ApiError('invalid_token');
+    await rateLimit(this.deps.redis, `verify-password:${row.userId}`, RATE_LIMITS.login);
+    // Le jeton n'est consommé qu'avec le bon mot de passe.
+    if (!(await verifyPassword(row.passwordHash, password))) {
+      throw new ApiError('invalid_credentials');
+    }
+    const userId = await this.consumeToken(this.deps.db, token, 'email_verification');
+    if (userId === null) throw new ApiError('invalid_token');
+    return userId;
+  }
+
+  private async verifyByCode(email: string, code: string, password: string): Promise<string> {
     const account = await this.findByEmail(this.deps.db, email);
-    if (!account) return null;
+    if (!account) throw new ApiError('invalid_token');
     // L'essai est compté avant la comparaison : pas de course au sixième essai.
     const [row] = await this.deps.db
       .update(authToken)
@@ -310,13 +321,28 @@ export class AuthService {
         ),
       )
       .returning({ id: authToken.id, codeHash: authToken.codeHash });
-    if (!row?.codeHash || !safeEqual(row.codeHash, this.codeHash(code))) return null;
-    const [consumed] = await this.deps.db
+    if (!row?.codeHash || !safeEqual(row.codeHash, this.codeHash(code))) {
+      throw new ApiError('invalid_token');
+    }
+    if (!(await verifyPassword(account.passwordHash, password))) {
+      throw new ApiError('invalid_credentials');
+    }
+    const consumed = await this.deps.db
       .update(authToken)
       .set({ consumedAt: new Date() })
       .where(and(eq(authToken.id, row.id), isNull(authToken.consumedAt)))
-      .returning({ userId: authToken.userId });
-    return consumed?.userId ?? null;
+      .returning({ id: authToken.id });
+    if (consumed.length === 0) throw new ApiError('invalid_token');
+    return account.id;
+  }
+
+  private usable(token: string, purpose: Purpose) {
+    return and(
+      eq(authToken.tokenHash, hashToken(token)),
+      eq(authToken.purpose, purpose),
+      isNull(authToken.consumedAt),
+      sql`${authToken.expiresAt} > now()`,
+    );
   }
 
   private event(action: string, userId: string | undefined, client: Client) {

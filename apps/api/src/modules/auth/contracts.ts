@@ -16,8 +16,9 @@ export const signUpInput = z.strictObject({
 export const signInInput = z.strictObject({ email, password });
 export const emailInput = z.strictObject({ email });
 export const verifyEmailInput = z.union([
-  z.strictObject({ token }),
-  z.strictObject({ email, code: z.string().regex(/^\d{6}$/) }),
+  // Le mot de passe prouve que qui vérifie est qui s'est inscrit.
+  z.strictObject({ token, password }),
+  z.strictObject({ email, code: z.string().regex(/^\d{6}$/), password }),
 ]);
 export const resetPasswordInput = z.strictObject({ token, password: newPassword });
 export const changePasswordInput = z.strictObject({ currentPassword: password, newPassword });

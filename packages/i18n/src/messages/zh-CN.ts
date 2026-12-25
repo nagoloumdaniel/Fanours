@@ -59,7 +59,8 @@ export const zhCN: Messages = {
   'auth.signup.displayName': '显示名称',
   'auth.signup.submit': '创建我的账户',
   'auth.verify.email.subject': '确认您的邮箱地址',
-  'auth.verify.email.body': '打开此链接以激活账户：{url}\n或输入验证码：{code}\n有效期为 24 小时。',
+  'auth.verify.email.body':
+    '打开此链接以激活账户：{url}\n或输入验证码：{code}\n验证时需要输入密码。如果密码不是您设置的，请使用“忘记密码”。\n有效期为 24 小时。',
   'auth.reset.email.subject': '重置您的密码',
   'auth.reset.email.body':
     '打开此链接以设置新密码：{url}\n链接 30 分钟内有效。如非本人操作，请忽略此邮件。',

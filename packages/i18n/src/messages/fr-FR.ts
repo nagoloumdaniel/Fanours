@@ -61,7 +61,7 @@ export const frFR = {
   'auth.signup.submit': 'Créer mon compte',
   'auth.verify.email.subject': 'Confirmez votre adresse e-mail',
   'auth.verify.email.body':
-    'Ouvrez ce lien pour activer votre compte : {url}\nOu saisissez ce code : {code}\nIls expirent dans 24 heures.',
+    'Ouvrez ce lien pour activer votre compte : {url}\nOu saisissez ce code : {code}\nVotre mot de passe sera demandé. Si vous ne l’avez pas choisi, utilisez « Mot de passe oublié ».\nIls expirent dans 24 heures.',
   'auth.reset.email.subject': 'Réinitialisez votre mot de passe',
   'auth.reset.email.body':
     'Ouvrez ce lien pour choisir un nouveau mot de passe : {url}\nIl expire dans 30 minutes. Sans demande de votre part, ignorez cet e-mail.',

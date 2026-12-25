@@ -184,7 +184,7 @@ export async function registerVerified(harness: Harness, email: string): Promise
   const client = new Client(harness);
   await client.post('/v1/auth/signup', { email, password: PASSWORD });
   const { token } = lastMail(harness, 'email_verification', email);
-  await client.post('/v1/auth/verify-email', { token });
+  await client.post('/v1/auth/verify-email', { token, password: PASSWORD });
   return client;
 }
 

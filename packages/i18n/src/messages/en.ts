@@ -61,7 +61,7 @@ export const en: Messages = {
   'auth.signup.submit': 'Create my account',
   'auth.verify.email.subject': 'Confirm your email address',
   'auth.verify.email.body':
-    'Open this link to activate your account: {url}\nOr enter this code: {code}\nThey expire in 24 hours.',
+    'Open this link to activate your account: {url}\nOr enter this code: {code}\nYou will be asked for your password. If you did not choose it, use “Forgot your password?”.\nThey expire in 24 hours.',
   'auth.reset.email.subject': 'Reset your password',
   'auth.reset.email.body':
     'Open this link to choose a new password: {url}\nIt expires in 30 minutes. If you did not ask for it, ignore this email.',

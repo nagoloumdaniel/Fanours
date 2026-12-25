@@ -54,9 +54,15 @@ describe('inscription et vérification', () => {
 
   it('vérifie par le lien, une seule fois', async () => {
     const { token } = lastMail(harness, 'email_verification', 'ada@example.test');
-    const first = await new Client(harness).post('/v1/auth/verify-email', { token });
+    const first = await new Client(harness).post('/v1/auth/verify-email', {
+      token,
+      password: PASSWORD,
+    });
     expect(first.status).toBe(200);
-    const again = await new Client(harness).post('/v1/auth/verify-email', { token });
+    const again = await new Client(harness).post('/v1/auth/verify-email', {
+      token,
+      password: PASSWORD,
+    });
     expect(again.body.error.code).toBe('invalid_token');
     expect((await signIn(harness, 'ada@example.test')).reply.status).toBe(200);
   });
@@ -67,15 +73,27 @@ describe('inscription et vérification', () => {
     const { code } = lastMail(harness, 'email_verification', email);
     const wrong = code === '000000' ? '111111' : '000000';
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const reply = await new Client(harness).post('/v1/auth/verify-email', { email, code: wrong });
+      const reply = await new Client(harness).post('/v1/auth/verify-email', {
+        email,
+        code: wrong,
+        password: PASSWORD,
+      });
       expect(reply.status).toBe(400);
     }
-    const late = await new Client(harness).post('/v1/auth/verify-email', { email, code });
+    const late = await new Client(harness).post('/v1/auth/verify-email', {
+      email,
+      code,
+      password: PASSWORD,
+    });
     expect(late.status).toBe(400);
 
     await new Client(harness).post('/v1/auth/verify-email/resend', { email });
     const fresh = lastMail(harness, 'email_verification', email).code;
-    const ok = await new Client(harness).post('/v1/auth/verify-email', { email, code: fresh });
+    const ok = await new Client(harness).post('/v1/auth/verify-email', {
+      email,
+      code: fresh,
+      password: PASSWORD,
+    });
     expect(ok.status).toBe(200);
   });
 
@@ -89,7 +107,10 @@ describe('inscription et vérification', () => {
       [email],
     );
     const { token } = lastMail(harness, 'email_verification', email);
-    const reply = await new Client(harness).post('/v1/auth/verify-email', { token });
+    const reply = await new Client(harness).post('/v1/auth/verify-email', {
+      token,
+      password: PASSWORD,
+    });
     expect(reply.status).toBe(400);
   });
 
@@ -118,6 +139,50 @@ describe('inscription et vérification', () => {
     expect(reply.body.error.code).toBe('validation_failed');
     expect(reply.body.error.correlationId).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.stringify(reply.body)).not.toContain('court');
+  });
+});
+
+describe('pré-détournement de compte', () => {
+  const email = 'victime@example.test';
+  const attacker = 'mot de passe de l’attaquant';
+  const verify = (body: object) => new Client(harness).post('/v1/auth/verify-email', body);
+
+  it('ne remplace jamais le mot de passe d’un compte non vérifié', async () => {
+    await new Client(harness).post('/v1/auth/signup', { email, password: attacker });
+    const hashOf = async () =>
+      (
+        await rows<{ h: string }>(
+          `SELECT password_hash AS h FROM "user" WHERE email_normalized = $1`,
+          [email],
+        )
+      )[0]!.h;
+    const before = await hashOf();
+    await new Client(harness).post('/v1/auth/signup', { email, password: PASSWORD });
+    expect(await hashOf()).toBe(before);
+  });
+
+  it('exige le mot de passe du compte, par le lien comme par le code', async () => {
+    const { token, code } = lastMail(harness, 'email_verification', email);
+    expect((await verify({ token })).status).toBe(400);
+    for (const body of [{ token }, { email, code }]) {
+      const reply = await verify({ ...body, password: PASSWORD });
+      expect(reply.body.error.code).toBe('invalid_credentials');
+    }
+    const state = await rows(
+      `SELECT 1 FROM "user" WHERE email_normalized = $1 AND email_verified_at IS NULL`,
+      [email],
+    );
+    expect(state).toHaveLength(1);
+  });
+
+  it('rend le compte à la victime par la réinitialisation, qui vérifie l’adresse', async () => {
+    const stale = lastMail(harness, 'email_verification', email).token;
+    await new Client(harness).post('/v1/auth/password/forgot', { email });
+    const { token } = lastMail(harness, 'password_reset', email);
+    await new Client(harness).post('/v1/auth/password/reset', { token, password: PASSWORD });
+    expect((await signIn(harness, email)).reply.status).toBe(200);
+    expect((await verify({ token: stale, password: attacker })).status).toBe(400);
+    expect((await signIn(harness, email, attacker)).reply.status).toBe(401);
   });
 });
 
@@ -169,7 +234,10 @@ describe('connexion et session', () => {
       const asBearer = await client.get('/v1/auth/session', { authorization: `Bearer ${token}` });
       expect(asBearer.status).toBe(401);
     }
-    const crossed = await new Client(harness).post('/v1/auth/verify-email', { token: reset });
+    const crossed = await new Client(harness).post('/v1/auth/verify-email', {
+      token: reset,
+      password: PASSWORD,
+    });
     expect(crossed.status).toBe(400);
     const crossedBack = await new Client(harness).post('/v1/auth/password/reset', {
       token: verification,
