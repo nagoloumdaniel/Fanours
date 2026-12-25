@@ -207,14 +207,21 @@ export class WebhookService {
       .from(stockReservation)
       .where(and(eq(stockReservation.cartId, cartId), eq(stockReservation.state, 'held')))
       .orderBy(asc(stockReservation.variantId), asc(stockReservation.id));
+    // Quantité sortie par variante, moins ce que la commande attend.
+    const left = new Map<string, number>();
+    const add = (variantId: string, quantity: number) =>
+      left.set(variantId, (left.get(variantId) ?? 0) + quantity);
     for (const reservation of held) {
-      await this.stock.convertIn(tx, reservation.id, cartId, correlationId);
+      if (await this.stock.convertIn(tx, reservation.id, cartId, correlationId)) {
+        add(reservation.variantId, reservation.qty);
+      }
     }
     const lines = await tx
-      .select({ variantId: orderLine.variantId })
+      .select({ variantId: orderLine.variantId, qty: orderLine.qty })
       .from(orderLine)
       .where(eq(orderLine.orderId, order.id));
-    return lines.some((line) => !held.some((row) => row.variantId === line.variantId));
+    for (const line of lines) add(line.variantId, -line.qty);
+    return [...left.values()].some((quantity) => quantity < 0);
   }
 
   private async onRefund(context: Context): Promise<string> {

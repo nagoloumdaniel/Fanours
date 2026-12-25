@@ -329,6 +329,23 @@ describe('paiement', () => {
     expect(await anomalies()).toEqual(['duplicate_payment']);
     expect(h.logs.join()).toMatch(/"level":"error"[^\n]*payment\.anomaly/);
   });
+
+  it('détecte un manque de stock sur la quantité, pas seulement sur la variante', async () => {
+    const client = await buyer('manque');
+    const placed = await placeOrder(client);
+    const paymentId = await open(client, placed.id);
+    // Aucune route n'ampute une réservation : la base est modifiée directement.
+    await h.owner.query(
+      `UPDATE stock_reservation SET qty = 1 WHERE state = 'held'
+          AND cart_id = (SELECT (snapshot->>'cartId')::uuid FROM orders WHERE id = $1)`,
+      [placed.id],
+    );
+    await webhook(await event(paymentId, 'payment.succeeded', 'evt_manque'));
+    const found = await h.owner.query<{ processing_result: string }>(
+      `SELECT processing_result FROM payment_event WHERE provider_event_id = 'evt_manque'`,
+    );
+    expect(found.rows[0]!.processing_result).toBe('stock_shortfall');
+  });
 });
 
 describe('remboursement', () => {
