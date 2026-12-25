@@ -35,9 +35,13 @@ const children = [
   run(process.execPath, ['apps/api/scripts/dev-server.mjs'], {
     ...env,
     MAIL_DIR: join(root, '.local', 'mail'),
+    DOCUMENTS_DIR: join(root, '.local', 'documents'),
     PORT: '4000',
   }),
-  run(process.execPath, ['apps/worker/dist/main.js'], env),
+  run(process.execPath, ['apps/worker/dist/main.js'], {
+    ...env,
+    MAIL_DIR: join(root, '.local', 'mail'),
+  }),
   run(
     process.execPath,
     [

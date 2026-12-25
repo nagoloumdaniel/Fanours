@@ -1,6 +1,7 @@
 // Tâches périodiques : publier l'outbox, libérer le stock échu, alerter la conformité.
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
+  deliverEmails,
   expireOrders,
   expireReservations,
   relayOutbox,
@@ -10,6 +11,7 @@ import {
 } from '@fanours/db';
 import { newCorrelationId, type Logger } from '@fanours/observability';
 import type { Redis } from 'ioredis';
+import { composeOrderMail, type Send } from './mail.js';
 
 /** Flux Redis lu par les futurs consommateurs, qui passent par `consumeOnce`. */
 export const EVENT_STREAM = 'fanours:events';
@@ -51,7 +53,7 @@ export interface Job {
 export const HEARTBEAT_KEY = 'fanours:worker:heartbeat';
 export const HEARTBEAT_TTL_SECONDS = 90;
 
-export function createJobs(db: Database, redis: Redis): Job[] {
+export function createJobs(db: Database, redis: Redis, send: Send, appBaseUrl: string): Job[] {
   return [
     {
       name: 'heartbeat',
@@ -73,6 +75,11 @@ export function createJobs(db: Database, redis: Redis): Job[] {
           if (failed > 0 || published < BATCH) return total;
         }
       },
+    },
+    {
+      name: 'emails',
+      everyMs: 5_000,
+      run: () => deliverEmails(db, (job) => send(composeOrderMail(job, appBaseUrl))),
     },
     { name: 'reservations', everyMs: 30_000, run: (id) => expireReservations(db, id) },
     { name: 'orders', everyMs: 60_000, run: (id) => expireOrders(db, id) },

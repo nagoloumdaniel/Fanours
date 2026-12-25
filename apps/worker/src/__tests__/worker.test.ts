@@ -99,7 +99,10 @@ describe('worker', () => {
       [rule],
     );
 
-    const stop = startJobs(createJobs(db, redis), createLogger('worker', 'test', 'k'.repeat(32)));
+    const stop = startJobs(
+      createJobs(db, redis, () => Promise.resolve(), 'http://localhost'),
+      createLogger('worker', 'test', 'k'.repeat(32)),
+    );
     await expect
       .poll(async () => (await redis.xrange(EVENT_STREAM, '-', '+')).length, { timeout: 20_000 })
       // L'ajustement, la libération et l'alerte.

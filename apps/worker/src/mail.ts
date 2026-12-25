@@ -1,0 +1,61 @@
+// E-mails de commande : rendus ici, envoyés par le seul canal disponible.
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { EmailJob } from '@fanours/db';
+import {
+  createTranslator,
+  DEFAULT_LOCALE,
+  formatMoney,
+  isLocale,
+  localeToRoute,
+  type MessageKey,
+} from '@fanours/i18n';
+
+export interface Mail {
+  readonly kind: string;
+  readonly to: string;
+  readonly locale: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+export type Send = (mail: Mail) => Promise<void>;
+
+export function composeOrderMail(job: EmailJob, appBaseUrl: string): Mail {
+  const locale = isLocale(job.locale) ? job.locale : DEFAULT_LOCALE;
+  const t = createTranslator(locale);
+  const { orderId, orderNumber, amountMinor, currency } = job.payload as {
+    orderId: string;
+    orderNumber: string;
+    amountMinor: number;
+    currency: string;
+  };
+  const values = {
+    number: orderNumber,
+    amount: formatMoney(amountMinor, currency, locale),
+    // Page authentifiée : le lien seul ne donne accès à rien.
+    url: new URL(`/${localeToRoute(locale)}/commandes/${orderId}`, appBaseUrl).href,
+  };
+  return {
+    kind: job.templateKey,
+    to: job.toEmail,
+    locale,
+    subject: t(`mail.${job.templateKey}.subject` as MessageKey, values),
+    text: t(`mail.${job.templateKey}.body` as MessageKey, values),
+  };
+}
+
+/**
+ * shortcut: aucun fournisseur d'e-mail branché. En local et en test, un fichier par
+ * message ; ailleurs l'envoi échoue, le message finit en `dead` et se réémet.
+ */
+export function mailerFor(appEnv: string, directory: string | undefined): Send {
+  if ((appEnv !== 'local' && appEnv !== 'test') || !directory) {
+    return () => Promise.reject(new Error('mailer_unconfigured'));
+  }
+  return async (mail) => {
+    await mkdir(directory, { recursive: true });
+    const name = `${Date.now()}-${process.hrtime.bigint()}-${mail.kind}.json`;
+    await writeFile(join(directory, name), JSON.stringify(mail, null, 2));
+  };
+}

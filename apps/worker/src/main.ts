@@ -2,6 +2,7 @@ import { parseEnv } from '@fanours/config';
 import { createDb, createPool } from '@fanours/db';
 import { createLogger } from '@fanours/observability';
 import { Redis } from 'ioredis';
+import { mailerFor } from './mail.js';
 import { createJobs, startJobs } from './worker.js';
 
 const env = parseEnv(process.env);
@@ -12,7 +13,15 @@ const redis = new Redis(env.REDIS_URL, { enableOfflineQueue: false, maxRetriesPe
 redis.on('error', () => logger.error({}, 'redis.unavailable'));
 await new Promise<void>((resolve) => redis.once('ready', () => resolve()));
 
-const stop = startJobs(createJobs(createDb(pool), redis), logger);
+const stop = startJobs(
+  createJobs(
+    createDb(pool),
+    redis,
+    mailerFor(env.APP_ENV, process.env['MAIL_DIR']),
+    env.APP_BASE_URL,
+  ),
+  logger,
+);
 logger.info({}, 'worker.started');
 
 let closing = false;

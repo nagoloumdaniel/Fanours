@@ -14,6 +14,7 @@
   "dependencies": {
     "@fanours/config": "workspace:*",
     "@fanours/db": "workspace:*",
+    "@fanours/i18n": "workspace:*",
     "@fanours/observability": "workspace:*",
     "ioredis": "^5.11.1"
   },

@@ -16,7 +16,7 @@ const DEPENDENCIES = {
   ui: ['i18n'],
   'app-web': ['ui', 'i18n', 'domain', 'contracts', 'config', 'compliance'],
   'app-api': ['db', 'domain', 'contracts', 'config', 'observability', 'compliance', 'i18n', 'pricing'],
-  'app-worker': ['db', 'contracts', 'config', 'observability'],
+  'app-worker': ['db', 'contracts', 'config', 'observability', 'i18n'],
 };
 
 const elements = Object.keys(DEPENDENCIES).map((type) => ({
