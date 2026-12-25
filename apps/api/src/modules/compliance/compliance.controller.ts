@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { productCompliance } from '@fanours/db';
+import { productCompliance, type Transaction } from '@fanours/db';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { adminWrite } from '../../common/admin-write.js';
@@ -12,6 +12,7 @@ import { Access } from '../auth/auth.guard.js';
 import { throttle } from '../catalog/catalog.controller.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
+import { assertFreeSheetChange } from '../catalog/sensitive-changes.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
@@ -250,17 +251,87 @@ export class ComplianceAdminController {
         metadata: { input },
       },
       async (tx) => {
-        const values = { ...input, reviewedBy: actorId, reviewedAt: new Date() };
-        await tx
-          .insert(productCompliance)
-          .values({ productId, ...values })
-          .onConflictDoUpdate({
-            target: [productCompliance.productId, productCompliance.variantId],
-            set: values,
-          });
-        return { id: productId };
+        await assertFreeSheetChange(tx, productId, input);
+        return writeSheet(tx, productId, input, actorId);
       },
     );
     return reply(request, idOutput, result);
   }
+}
+
+/** Toute écriture d'un champ douanier d'un produit en vente, à deux personnes. */
+@Controller('v1/admin/product-changes')
+export class ProductChangeController {
+  constructor(
+    @Inject(ApprovalService) private readonly approvals: ApprovalService,
+    @Inject(CatalogService) private readonly catalog: CatalogService,
+  ) {}
+
+  @RequirePermission('customs_document', 'read')
+  @Get()
+  async pending(@Req() request: Request) {
+    return reply(request, z.unknown(), await this.approvals.pending('product_compliance_change'));
+  }
+
+  @RequirePermission('customs_document', 'update')
+  @Post()
+  async ask(@Body() body: unknown, @Req() request: Request) {
+    const change = contract.productChange.parse(body);
+    const created = await this.approvals.request(
+      authOf(request),
+      { kind: 'product_compliance_change', payload: change },
+      request.correlationId,
+    );
+    return reply(request, idOutput, created);
+  }
+
+  @RequirePermission('customs_document', 'approve')
+  @Post(':id/approve')
+  async approve(@Param('id') key: string, @Req() request: Request) {
+    const { id } = await this.approvals.get('product_compliance_change', idParam.parse(key));
+    await this.approvals.approve(authOf(request), id, request.correlationId);
+    return reply(request, idOutput, { id });
+  }
+
+  @RequirePermission('customs_document', 'update')
+  @Post(':id/execute')
+  async execute(@Param('id') key: string, @Req() request: Request) {
+    const found = await this.approvals.get('product_compliance_change', idParam.parse(key));
+    const change = contract.productChange.parse(found.payload);
+    await this.approvals.execute(
+      authOf(request),
+      found.id,
+      { kind: 'product_compliance_change', payload: found.payload as Record<string, unknown> },
+      `product:${found.id}`,
+      request.correlationId,
+      async (tx) => {
+        const { productId } = change;
+        if (change.target === 'sheet') {
+          await writeSheet(tx, productId, change.input, found.approvedBy!);
+        } else if (change.target === 'product') {
+          await this.catalog.updateProduct(tx, productId, change.input);
+        } else {
+          await this.catalog.updateVariant(tx, productId, change.variantId, change.input);
+        }
+      },
+    );
+    return reply(request, idOutput, { id: found.id });
+  }
+}
+
+async function writeSheet(
+  tx: Transaction,
+  productId: string,
+  input: z.infer<typeof contract.productComplianceInput>,
+  reviewerId: string,
+) {
+  const values = { ...input, reviewedBy: reviewerId, reviewedAt: new Date() };
+  await tx
+    .insert(productCompliance)
+    .values({ productId, ...values })
+    .onConflictDoUpdate({
+      target: [productCompliance.productId, productCompliance.variantId],
+      set: values,
+    });
+  return { id: productId };
 }

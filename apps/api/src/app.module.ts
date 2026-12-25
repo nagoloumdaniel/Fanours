@@ -14,6 +14,7 @@ import { CatalogController } from './modules/catalog/catalog.controller.js';
 import { CatalogService } from './modules/catalog/catalog.service.js';
 import {
   ComplianceAdminController,
+  ProductChangeController,
   ImportEstimateController,
 } from './modules/compliance/compliance.controller.js';
 import { ComplianceService } from './modules/compliance/compliance.service.js';
@@ -59,6 +60,7 @@ export class AppModule {
         SearchController,
         ImportEstimateController,
         ComplianceAdminController,
+        ProductChangeController,
         CouponsController,
         CouponsAdminController,
         FxController,

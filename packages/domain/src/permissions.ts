@@ -70,7 +70,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     country: ['read', 'update', 'approve'],
     business_document: ['read', 'create', 'update', 'delete'],
     business_account: ['read', 'create', 'update', 'delete'],
-    customs_document: ['read', 'create', 'update', 'delete'],
+    customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     stock: ['read', 'update'],
   },
   catalog_manager: {
@@ -102,7 +102,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   },
   compliance_manager: {
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
-    customs_document: ['read', 'create', 'update', 'delete'],
+    customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     country: ['read', 'approve'],
     product: ['read', 'update'],
     business_document: ['read', 'update'],
@@ -147,6 +147,8 @@ export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>
   'super_admin:customs_rule:update': COMPLIANCE_APPROVERS,
   'compliance_manager:customs_rule:create': COMPLIANCE_APPROVERS,
   'compliance_manager:customs_rule:update': COMPLIANCE_APPROVERS,
+  'super_admin:customs_document:update': COMPLIANCE_APPROVERS,
+  'compliance_manager:customs_document:update': COMPLIANCE_APPROVERS,
 });
 
 /** Types de demandes à double contrôle et permissions qu'ils couvrent. */
@@ -157,6 +159,7 @@ export const APPROVAL_PERMISSIONS = deepFreeze({
   role_change: ['admin_role:update', 'admin_role:manage_roles'],
   country_suspension: ['country:update'],
   trade_rule_change: ['customs_rule:create', 'customs_rule:update'],
+  product_compliance_change: ['customs_document:update'],
 } as const satisfies Record<string, readonly `${Resource}:${Action}`[]>);
 
 export type ApprovalKind = keyof typeof APPROVAL_PERMISSIONS;

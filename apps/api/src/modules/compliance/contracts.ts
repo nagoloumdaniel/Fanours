@@ -8,6 +8,7 @@ import {
 import { SALES_MODES } from '@fanours/domain';
 import { REFERENCE_CURRENCY } from '@fanours/pricing';
 import { z } from 'zod';
+import { productUpdate, variantUpdate } from '../catalog/contracts.js';
 import { text } from '../../common/input.js';
 import { locale } from '../catalog/contracts.js';
 import { currency } from '../pricing/contracts.js';
@@ -101,6 +102,21 @@ export const productComplianceInput = z.strictObject({
   requiredDocuments: z.array(line(120)).max(20).default([]),
   notes: line(2000).nullable().default(null),
 });
+
+export const productChange = z.discriminatedUnion('target', [
+  z.strictObject({
+    target: z.literal('sheet'),
+    productId: z.uuid(),
+    input: productComplianceInput,
+  }),
+  z.strictObject({ target: z.literal('product'), productId: z.uuid(), input: productUpdate }),
+  z.strictObject({
+    target: z.literal('variant'),
+    productId: z.uuid(),
+    variantId: z.uuid(),
+    input: variantUpdate,
+  }),
+]);
 
 export const estimateQuery = z.strictObject({
   locale: locale.default('fr-FR'),

@@ -22,6 +22,7 @@ import { RequirePermission } from '../rbac/rbac.guard.js';
 import { RbacService } from '../rbac/rbac.service.js';
 import { CatalogService } from './catalog.service.js';
 import * as contract from './contracts.js';
+import { assertFreeProductChange, assertFreeVariantChange } from './sensitive-changes.js';
 
 const id = (value: string) => contract.idParam.parse(value);
 
@@ -127,9 +128,10 @@ export class CatalogAdminController {
     const productId = id(key);
     const input = contract.productUpdate.parse(body);
     await this.assertSensitiveFields(request, input);
-    return this.write(request, 'product.updated', 'product', input, (tx) =>
-      this.catalog.updateProduct(tx, productId, input),
-    );
+    return this.write(request, 'product.updated', 'product', input, async (tx) => {
+      await assertFreeProductChange(tx, productId, input);
+      return this.catalog.updateProduct(tx, productId, input);
+    });
   }
 
   @RequirePermission('product', 'update')
@@ -180,9 +182,10 @@ export class CatalogAdminController {
     const variantId = id(variantKey);
     const input = contract.variantUpdate.parse(body);
     await this.assertSensitiveFields(request, input);
-    return this.write(request, 'variant.updated', 'product_variant', input, (tx) =>
-      this.catalog.updateVariant(tx, productId, variantId, input),
-    );
+    return this.write(request, 'variant.updated', 'product_variant', input, async (tx) => {
+      await assertFreeVariantChange(tx, productId, variantId, input);
+      return this.catalog.updateVariant(tx, productId, variantId, input);
+    });
   }
 
   @RequirePermission('product', 'update')
