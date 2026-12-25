@@ -85,28 +85,30 @@ export class SearchService {
       : sql`true`;
     const inMode = query.salesMode ? sql`${query.salesMode} = ANY(sales_modes)` : sql`true`;
 
-    const page = await this.deps.db.execute<Row & Record<string, unknown>>(sql`
-      WITH ${matched}, keyed AS (
-        SELECT *, ${SORT_KEYS[sort]} AS sort_key FROM matched WHERE ${inCategory} AND ${inMode}
-      )
-      SELECT id, sku, slug, name, short_desc AS "shortDesc", category_id AS "categoryId",
-             sales_modes AS "salesModes", moq, is_featured AS "isFeatured",
-             in_stock AS "inStock", image_key AS "imageKey", channel,
-             unit_price::text AS "unitPrice", sort_key::text AS "sortKey"
-        FROM keyed
-       WHERE ${after ? sql`(sort_key, id) > (${after.key}::numeric, ${after.id}::uuid)` : sql`true`}
-       ORDER BY sort_key, id
-       LIMIT ${limit + 1}`);
-
-    // Chaque facette ignore son propre filtre : les autres choix restent visibles.
-    const counts = await this.deps.db.execute<{
+    // Une seule requête : `matched`, lu plusieurs fois, n'est calculé qu'une fois.
+    const result = await this.deps.db.execute<{
+      rows: Row[];
       total: number;
       categories: { slug: string; name: string; count: number }[];
       salesModes: { value: 'wholesale' | 'retail'; count: number }[];
     }>(sql`
-      WITH ${matched}
+      WITH ${matched}, keyed AS (
+        SELECT *, ${SORT_KEYS[sort]} AS sort_key FROM matched WHERE ${inCategory} AND ${inMode}
+      ), page AS (
+        SELECT * FROM keyed
+         WHERE ${after ? sql`(sort_key, id) > (${after.key}::numeric, ${after.id}::uuid)` : sql`true`}
+         ORDER BY sort_key, id
+         LIMIT ${limit + 1}
+      )
       SELECT
-        (SELECT count(*)::int FROM matched WHERE ${inCategory} AND ${inMode}) AS total,
+        coalesce((SELECT json_agg(json_build_object(
+            'id', id, 'sku', sku, 'slug', slug, 'name', name, 'shortDesc', short_desc,
+            'categoryId', category_id, 'salesModes', sales_modes, 'moq', moq,
+            'isFeatured', is_featured, 'inStock', in_stock, 'imageKey', image_key,
+            'channel', channel, 'unitPrice', unit_price::text, 'sortKey', sort_key::text
+          ) ORDER BY sort_key, id) FROM page), '[]') AS rows,
+        (SELECT count(*)::int FROM keyed) AS total,
+        -- Chaque facette ignore son propre filtre : les autres choix restent visibles.
         coalesce((SELECT json_agg(f ORDER BY f.name) FROM (
           SELECT ct.slug, ct.name, count(*)::int AS count
             FROM matched m
@@ -119,9 +121,10 @@ export class SearchService {
            WHERE ${inCategory}
            GROUP BY mode) f), '[]') AS "salesModes"`);
 
-    const rows = page.rows.slice(0, limit);
+    const found = result.rows[0]!;
+    const { total, categories, salesModes } = found;
+    const rows = found.rows.slice(0, limit);
     const last = rows.at(-1);
-    const { total, categories, salesModes } = counts.rows[0]!;
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -140,7 +143,7 @@ export class SearchService {
         currency: code,
       })),
       nextCursor:
-        page.rows.length > limit && last
+        found.rows.length > limit && last
           ? Buffer.from(JSON.stringify([sort, last.sortKey, last.id])).toString('base64url')
           : null,
       total,

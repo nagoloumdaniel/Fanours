@@ -16,6 +16,8 @@ export function createPool(connectionString: string): Pool {
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
+    // Une requête qui s'emballe rend sa connexion. Les migrations fixent leur propre borne.
+    statement_timeout: 10_000,
     application_name: 'fanours',
   });
   // Sans écouteur, une connexion inactive coupée (redémarrage de la base) arrête le processus.

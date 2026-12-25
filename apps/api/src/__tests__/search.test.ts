@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb } from '@fanours/db';
+import { searchQuery } from '../modules/search/contracts.js';
+import { SearchService } from '../modules/search/search.service.js';
 import { dataOf, product, idOf, staff } from './catalog-support.js';
 import { Client, startHarness, type Harness } from './support.js';
 
@@ -69,6 +72,27 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await h.stop();
+});
+
+describe('coût d’une recherche', () => {
+  it('calcule le catalogue une seule fois par requête', async () => {
+    const db = createDb(h.appPool);
+    let statements = 0;
+    const counted = new Proxy(db, {
+      get(target, key) {
+        if (key === 'execute') {
+          return (query: Parameters<typeof target.execute>[0]) => {
+            statements += 1;
+            return target.execute(query);
+          };
+        }
+        return Reflect.get(target, key) as unknown;
+      },
+    });
+    const service = new SearchService({ db: counted } as never);
+    await service.search(searchQuery.parse({}));
+    expect(statements).toBe(1);
+  });
 });
 
 describe('recherche', () => {
