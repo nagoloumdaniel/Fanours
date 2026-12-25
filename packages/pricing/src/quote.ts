@@ -1,5 +1,5 @@
 import { createTranslator, type Locale } from '@fanours/i18n';
-import { CURRENCY_EXPONENTS, type CurrencyCode } from './currency.js';
+import { currencyExponent, type CurrencyCode } from './currency.js';
 import { formatMoney, safeAmount, type Money } from './money.js';
 
 export interface ExchangeRate {
@@ -23,8 +23,8 @@ export function convertMoney(money: Money, target: CurrencyCode, rate: string): 
   const scaled = BigInt(`${integer}${fraction}` || '0');
   if (scaled <= 0n) throw new RangeError('Taux de conversion invalide.');
 
-  const numerator = BigInt(money.amountMinor) * scaled * 10n ** BigInt(CURRENCY_EXPONENTS[target]);
-  const denominator = 10n ** BigInt(fraction.length + CURRENCY_EXPONENTS[money.currency]);
+  const numerator = BigInt(money.amountMinor) * scaled * 10n ** BigInt(currencyExponent(target));
+  const denominator = 10n ** BigInt(fraction.length + currencyExponent(money.currency));
   return { amountMinor: safeAmount(Number(numerator / denominator)), currency: target };
 }
 

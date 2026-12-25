@@ -31,10 +31,10 @@ afterEach(async () => {
 describe('migrations', () => {
   it('applique tout sur une base vide, puis ignore tout au rejeu', async () => {
     const first = await run();
-    expect(first.map((m) => m.status)).toEqual(Array(14).fill('applied'));
+    expect(first.map((m) => m.status)).toEqual(Array(15).fill('applied'));
     const second = await run();
-    expect(second.map((m) => m.status)).toEqual(Array(14).fill('skipped'));
-    expect(await appliedCount()).toBe(14);
+    expect(second.map((m) => m.status)).toEqual(Array(15).fill('skipped'));
+    expect(await appliedCount()).toBe(15);
   });
 
   it('cree les tables attendues', async () => {
@@ -53,6 +53,7 @@ describe('migrations', () => {
       'category',
       'category_translation',
       'consumed_event',
+      'currency',
       'customer_price_rule',
       'email_delivery',
       'email_template',
@@ -101,7 +102,7 @@ describe('migrations', () => {
     await run();
     const file = join(directory, '0002_identity.sql');
     await writeFile(file, (await readFile(file, 'utf8')).replace(/\r?\n/g, '\r\n'));
-    await expect(run()).resolves.toHaveLength(14);
+    await expect(run()).resolves.toHaveLength(15);
   });
 
   it('refuse une migration appliquee puis supprimee', async () => {
@@ -122,7 +123,7 @@ describe('migrations', () => {
     const broken = join(directory, '0099_broken.sql');
     await writeFile(broken, 'CREATE TABLE partial (id int); SELECT boom;');
     await expect(run()).rejects.toThrow(/boom/);
-    expect(await appliedCount()).toBe(14);
+    expect(await appliedCount()).toBe(15);
     const table = await database.pool.query("SELECT to_regclass('public.partial') AS t");
     expect(table.rows[0]).toEqual({ t: null });
     await writeFile(broken, 'CREATE TABLE partial (id int);');
@@ -132,7 +133,7 @@ describe('migrations', () => {
   it('serialise deux executions concurrentes', async () => {
     const results = await Promise.all([run(), run()]);
     const applied = results.flat().filter((m) => m.status === 'applied');
-    expect(applied).toHaveLength(14);
-    expect(await appliedCount()).toBe(14);
+    expect(applied).toHaveLength(15);
+    expect(await appliedCount()).toBe(15);
   });
 });

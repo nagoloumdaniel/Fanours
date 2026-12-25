@@ -1,12 +1,19 @@
-/** Nombre de décimales par devise supportée (ISO 4217). */
-export const CURRENCY_EXPONENTS = { EUR: 2, USD: 2, CNY: 2, GBP: 2 } as const;
-
-export type CurrencyCode = keyof typeof CURRENCY_EXPONENTS;
-
-export const CURRENCIES = Object.keys(CURRENCY_EXPONENTS) as CurrencyCode[];
+/**
+ * Code ISO 4217. Les devises acceptées à la vente sont dans la table `currency` ;
+ * les décimales sont celles d'ISO 4217 (0 pour XAF, XOF et JPY), lues dans Intl.
+ */
+export type CurrencyCode = string;
 
 export const REFERENCE_CURRENCY: CurrencyCode = 'EUR';
 
-export function isCurrencyCode(value: string): value is CurrencyCode {
-  return Object.hasOwn(CURRENCY_EXPONENTS, value);
+const ISO_CODES: ReadonlySet<string> = new Set(Intl.supportedValuesOf('currency'));
+
+export function isCurrencyCode(value: string): boolean {
+  return ISO_CODES.has(value);
+}
+
+export function currencyExponent(currency: CurrencyCode): number {
+  if (!isCurrencyCode(currency)) throw new RangeError('Devise inconnue.');
+  const format = new Intl.NumberFormat('en', { style: 'currency', currency });
+  return format.resolvedOptions().maximumFractionDigits ?? 2;
 }

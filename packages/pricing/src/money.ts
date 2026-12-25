@@ -1,5 +1,5 @@
 import { formatMoney as formatMinorUnits, type Locale } from '@fanours/i18n';
-import { CURRENCY_EXPONENTS, type CurrencyCode } from './currency.js';
+import { currencyExponent, type CurrencyCode } from './currency.js';
 
 /** Montant entier d'unités mineures : jamais de flottant. */
 export interface Money {
@@ -16,7 +16,7 @@ export function toMinorUnits(amountDecimal: string, currency: CurrencyCode): num
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amountDecimal.trim());
   if (match === null) throw new TypeError('Montant décimal invalide.');
   const [, sign, integer = '', fraction = ''] = match;
-  const exponent = CURRENCY_EXPONENTS[currency];
+  const exponent = currencyExponent(currency);
   if (fraction.length > exponent) {
     throw new RangeError(`Précision maximale de ${exponent} décimales pour ${currency}.`);
   }
@@ -24,9 +24,11 @@ export function toMinorUnits(amountDecimal: string, currency: CurrencyCode): num
 }
 
 export function fromMinorUnits(amountMinor: number, currency: CurrencyCode): string {
-  const exponent = CURRENCY_EXPONENTS[currency];
+  const exponent = currencyExponent(currency);
   const digits = String(Math.abs(safeAmount(amountMinor))).padStart(exponent + 1, '0');
   const sign = amountMinor < 0 ? '-' : '';
+  // Sans unité mineure (XAF, XOF, JPY) : l'entier est le montant.
+  if (exponent === 0) return `${sign}${digits}`;
   return `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;
 }
 

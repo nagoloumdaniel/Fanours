@@ -17,6 +17,7 @@ import {
   type CurrencyCode,
 } from '@fanours/pricing';
 import { writeAudit } from '../../common/audit.js';
+import { assertCurrency } from '../../common/currency.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -44,6 +45,7 @@ export class PricingService {
   ) {}
 
   async tiers(productId: string, currency: CurrencyCode) {
+    await assertCurrency(this.deps.db, currency);
     const rows = await this.deps.db
       .select()
       .from(priceTier)
@@ -163,7 +165,8 @@ export class PricingService {
       productId = ended.productId;
     } else if (change.action === 'customer_rule') {
       productId = change.productId;
-      const code = change.currency as CurrencyCode;
+      const code = change.currency;
+      await assertCurrency(tx, code);
       const { unitAmountMinor, validTo } = change;
       await tx.insert(customerPriceRule).values({
         customerId: change.customerId,
@@ -179,7 +182,8 @@ export class PricingService {
       });
     } else {
       productId = change.productId;
-      const code = change.currency as CurrencyCode;
+      const code = change.currency;
+      await assertCurrency(tx, code);
       const closed = await tx
         .update(priceTier)
         .set(close(priceTier))

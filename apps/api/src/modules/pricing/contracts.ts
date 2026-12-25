@@ -1,9 +1,10 @@
 import { SALES_MODES } from '@fanours/domain';
-import { CURRENCIES, REFERENCE_CURRENCY } from '@fanours/pricing';
+import { isCurrencyCode, REFERENCE_CURRENCY } from '@fanours/pricing';
 import { z } from 'zod';
 import { locale } from '../catalog/contracts.js';
 
-export const currency = z.enum(CURRENCIES as [string, ...string[]]);
+/** La forme ici ; l'ouverture à la vente se vérifie en base (`assertCurrency`). */
+export const currency = z.string().refine(isCurrencyCode);
 const quantity = z.number().int().min(1).max(1_000_000);
 const amount = z.number().int().min(1).max(1_000_000_000);
 

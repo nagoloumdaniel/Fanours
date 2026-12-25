@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql, type SQL } from 'drizzle-orm';
 import { fromMinorUnits, numericToMinor, type CurrencyCode } from '@fanours/pricing';
 import { z } from 'zod';
+import { assertCurrency } from '../../common/currency.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import type { SearchQuery } from './contracts.js';
@@ -64,7 +65,8 @@ export class SearchService {
 
   async search(query: SearchQuery) {
     const { locale, q, currency, limit } = query;
-    const code = currency as CurrencyCode;
+    const code: CurrencyCode = currency;
+    await assertCurrency(this.deps.db, code);
     const sort = query.sort ?? (q ? 'relevance' : 'newest');
     const matched = this.matched(query, code);
     const after = query.cursor === undefined ? undefined : readCursor(query.cursor, sort);

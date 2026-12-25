@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { adminActionApproval } from '@fanours/db';
-import type { CurrencyCode } from '@fanours/pricing';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -39,7 +38,7 @@ export class PricingController {
     const { item } = await this.catalog.publishedProduct(locale, slugParam.parse(slug));
     return reply(request, contract.publicTiersOutput, {
       currency,
-      tiers: await this.pricing.tiers(item.id, currency as CurrencyCode),
+      tiers: await this.pricing.tiers(item.id, currency),
     });
   }
 
@@ -56,7 +55,7 @@ export class PricingController {
         productId: item.id,
         variantId: input.variantId,
         channel: input.channel,
-        currency: input.currency as CurrencyCode,
+        currency: input.currency,
         quantity: input.quantity,
       }),
     );

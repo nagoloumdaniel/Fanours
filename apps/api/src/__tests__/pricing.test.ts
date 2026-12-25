@@ -99,6 +99,37 @@ describe('changements de prix à double contrôle', () => {
     expect(await price(6)).toMatchObject({ unitAmountMinor: 1500 });
   });
 
+  it.each([
+    ['XAF', '1500.0000'],
+    ['XOF', '1500.0000'],
+    ['JPY', '1500.0000'],
+    ['CNY', '15.0000'],
+  ])('sert un prix en %s avec ses décimales', async (currency, price) => {
+    await change(
+      grid(0, { currency, tiers: [{ minQty: 6, maxQty: null, unitAmountMinor: 1500 }] }),
+    );
+    const stored = await h.owner.query(
+      'SELECT unit_price::text AS price FROM price_tier WHERE currency = $1',
+      [currency],
+    );
+    expect(stored.rows).toEqual([{ price }]);
+    const quoted = await new Client(h).get(
+      `/v1/products/${item.slug}/price?variantId=${item.variantId}&quantity=6&currency=${currency}`,
+    );
+    expect(dataOf(quoted)).toMatchObject({ unitAmountMinor: 1500, totalAmountMinor: 9000 });
+    const found = await new Client(h).get(`/v1/search?currency=${currency}`);
+    expect(dataOf<{ items: unknown[] }>(found).items).toMatchObject([
+      { unitAmountMinor: 1500, currency },
+    ]);
+  });
+
+  it('refuse une devise fermée, et l’ouvre par une donnée', async () => {
+    const url = `/v1/products/${item.slug}/tiers?currency=GBP`;
+    expect((await new Client(h).get(url)).status).toBe(400);
+    await h.owner.query(`UPDATE currency SET is_enabled = true WHERE code = 'GBP'`);
+    expect((await new Client(h).get(url)).status).toBe(200);
+  });
+
   it('applique un prix négocié au seul client concerné, puis le retire', async () => {
     await registerVerified(h, 'acheteur@example.test');
     const customerId = await userIdOf(h, 'acheteur@example.test');

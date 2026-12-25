@@ -401,7 +401,13 @@ export const webhookEvent = pgTable('webhook_event', {
   receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const currency = pgTable('currency', {
+  code: char('code', { length: 3 }).primaryKey(),
+  isEnabled: boolean('is_enabled').notNull().default(false),
+});
+
 export const commerceTables = {
+  currency,
   category,
   categoryTranslation,
   product,
