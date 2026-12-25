@@ -116,7 +116,13 @@ describe('double contrôle', () => {
     const request = refund();
     const { id } = await approvals.request(asker.context, request, randomUUID(), money);
 
-    const early = approvals.execute(asker.context, id, request.payload, 'ref-0', randomUUID());
+    const early = approvals.execute(
+      asker.context,
+      id,
+      { ...request, money },
+      'ref-0',
+      randomUUID(),
+    );
     await expect(early).rejects.toMatchObject({ code: 'conflict' });
 
     const votes = await Promise.allSettled([
@@ -127,12 +133,18 @@ describe('double contrôle', () => {
     expect(await audit('approval.approved')).toHaveLength(1);
 
     await expect(
-      approvals.execute(asker.context, id, { order: 'autre' }, 'ref-1', randomUUID()),
+      approvals.execute(
+        asker.context,
+        id,
+        { ...request, money, payload: { order: 'autre' } },
+        'ref-1',
+        randomUUID(),
+      ),
     ).rejects.toMatchObject({ code: 'conflict' });
 
     let effects = 0;
     const run = (ref: string) =>
-      approvals.execute(asker.context, id, request.payload, ref, randomUUID(), () => {
+      approvals.execute(asker.context, id, { ...request, money }, ref, randomUUID(), () => {
         effects += 1;
         return Promise.resolve();
       });
@@ -148,7 +160,7 @@ describe('double contrôle', () => {
     const { id } = await approvals.request(asker.context, request, randomUUID(), money);
     await approvals.approve(approver.context, id, randomUUID());
     await expect(
-      approvals.execute(asker.context, id, request.payload, 'ref-x', randomUUID(), () =>
+      approvals.execute(asker.context, id, { ...request, money }, 'ref-x', randomUUID(), () =>
         Promise.reject(new Error('prestataire indisponible')),
       ),
     ).rejects.toThrow('prestataire');
@@ -172,5 +184,44 @@ describe('double contrôle', () => {
     await expect(approvals.approve(approver.context, stale.id, randomUUID())).rejects.toMatchObject(
       { code: 'conflict' },
     );
+  });
+});
+
+describe('exécution : la demande et les personnes sont revérifiées', () => {
+  async function approved(prefix: string) {
+    const asker = await staff(`${prefix}-a@example.test`, 'finance_manager');
+    const approver = await staff(`${prefix}-b@example.test`, 'finance_manager');
+    const request = { ...refund(), money };
+    const { id } = await approvals.request(asker.context, request, randomUUID(), money);
+    await approvals.approve(approver.context, id, randomUUID());
+    const run = (input: Parameters<ApprovalService['execute']>[2]) =>
+      approvals.execute(asker.context, id, input, randomUUID(), randomUUID());
+    return { asker, approver, request, run };
+  }
+
+  it('refuse un autre montant, une autre devise ou un autre type', async () => {
+    const { request, run } = await approved('montant');
+    for (const changed of [
+      { ...request, money: { amount: '9999', currency: 'EUR' } },
+      { ...request, money: { amount: '12.5', currency: 'USD' } },
+      { kind: 'financial_export' as const, payload: request.payload, money },
+    ]) {
+      await expect(run(changed)).rejects.toMatchObject({ code: 'conflict' });
+    }
+    // Même montant écrit autrement : accepté.
+    await expect(run({ ...request, money: { amount: '12.50', currency: 'EUR' } })).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it.each([
+    ['approbateur suspendu', 'approver', `UPDATE "user" SET status = 'suspended' WHERE id = $1`],
+    ['approbateur sans rôle', 'approver', 'DELETE FROM user_role WHERE user_id = $1'],
+    ['demandeur suspendu', 'asker', `UPDATE "user" SET status = 'suspended' WHERE id = $1`],
+    ['demandeur sans rôle', 'asker', 'DELETE FROM user_role WHERE user_id = $1'],
+  ] as const)('refuse : %s', async (_label, who, statement) => {
+    const world = await approved(`${who}-${randomUUID().slice(0, 8)}`);
+    await harness.owner.query(statement, [world[who].context.userId]);
+    await expect(world.run(world.request)).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
