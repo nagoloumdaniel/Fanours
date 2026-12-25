@@ -26,6 +26,9 @@ export interface SessionState {
 }
 
 export function isSessionExpired(state: SessionState, policy: SessionPolicy, now: number): boolean {
+  // Toute comparaison avec NaN est fausse : une date illisible doit expirer la session.
+  const dates = [now, state.createdAt, state.lastSeenAt, state.absoluteExpiresAt];
+  if (!dates.every(Number.isFinite)) return true;
   if (now >= state.absoluteExpiresAt) return true;
   return now - state.lastSeenAt >= policy.inactiveMs;
 }
