@@ -1,15 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
-import { createDb, createPool, issueMfaEnrollmentToken, migrate, seed } from '@fanours/db';
+import { createDb, createPool, issueMfaEnrollmentToken } from '@fanours/db';
 import { createLogger } from '@fanours/observability';
 import { Redis } from 'ioredis';
 import type { Pool } from 'pg';
-import { GenericContainer } from 'testcontainers';
+import { inject } from 'vitest';
 import { computeTotp } from '../common/totp.js';
 import { createApp } from '../create-app.js';
 import type { MailMessage } from '../common/mailer.js';
+import { TEMPLATE_DATABASE } from './global-setup.js';
 
 export const ORIGIN = 'https://shop.fanours.test';
 export const PASSWORD = 'un mot de passe solide';
@@ -26,32 +25,24 @@ export interface Harness {
   stop(): Promise<void>;
 }
 
+/** Base neuve copiée du modèle et base Redis propre au processus de test. */
 export async function startHarness(): Promise<Harness> {
-  const [postgres, redisContainer] = await Promise.all([
-    new PostgreSqlContainer('postgres:16-alpine').withName(`fanours-test-${randomUUID()}`).start(),
-    new GenericContainer('redis:7-alpine')
-      .withName(`fanours-test-${randomUUID()}`)
-      .withExposedPorts(6379)
-      .start(),
-  ]);
-  const ownerUrl = postgres.getConnectionUri();
-  const owner = createPool(ownerUrl);
-  await migrate({
-    directory: fileURLToPath(new URL('../../../../packages/db/migrations', import.meta.url)),
-    client: owner,
-  });
-  await seed(ownerUrl);
+  const stack = inject('stack');
+  const database = `test_${randomUUID().replaceAll('-', '')}`;
+  const admin = createPool(stack.ownerUrl);
+  await admin.query(`CREATE DATABASE ${database} TEMPLATE ${TEMPLATE_DATABASE}`);
+  await admin.end();
 
-  // L'application se connecte avec le rôle restreint, comme en production.
-  const password = randomUUID();
-  await owner.query(`CREATE ROLE app_test LOGIN PASSWORD '${password}' IN ROLE fanours_app`);
+  const ownerUrl = new URL(stack.ownerUrl);
+  ownerUrl.pathname = `/${database}`;
+  const owner = createPool(ownerUrl.href);
   const appUrl = new URL(ownerUrl);
   appUrl.username = 'app_test';
-  appUrl.password = password;
+  appUrl.password = stack.appPassword;
   const appPool = createPool(appUrl.href);
-  const redis = new Redis(
-    `redis://${redisContainer.getHost()}:${redisContainer.getMappedPort(6379)}`,
-  );
+  // Un processus n'exécute qu'un fichier à la fois : sa base Redis lui appartient.
+  const redis = new Redis(`${stack.redisUrl}/${process.env['VITEST_POOL_ID'] ?? 0}`);
+  await redis.flushdb();
 
   const mails: MailMessage[] = [];
   const logs: string[] = [];
@@ -92,7 +83,6 @@ export async function startHarness(): Promise<Harness> {
       redis.disconnect();
       await appPool.end();
       await owner.end();
-      await Promise.all([postgres.stop(), redisContainer.stop()]);
     },
   };
 }
