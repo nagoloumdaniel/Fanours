@@ -92,6 +92,8 @@ export const frFR = {
     'La vente de cette commande est suspendue pour ce pays ou pour un de ses articles. Aucun paiement n’a été ouvert. Vous pouvez annuler la commande.',
   'error.coupon_used':
     'Ce code promo sert déjà sur une autre de vos commandes. Annulez celle-ci, puis commandez de nouveau sans ce code.',
+  'error.payment_received':
+    'Votre paiement a été reçu pour cette commande. Ne payez pas à nouveau. Contactez-nous avec le numéro de commande.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',

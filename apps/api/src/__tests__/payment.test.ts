@@ -299,20 +299,6 @@ describe('paiement', () => {
     expect(retried.body.error.code).toBe('coupon_used');
   });
 
-  it('n’encaisse pas une commande expirée, et le signale à la finance', async () => {
-    const client = await buyer('tard');
-    const placed = await placeOrder(client);
-    const paymentId = await open(client, placed.id);
-    await expireOrders(createDb(h.appPool), 'test', -1);
-    expect((await status(client, placed.id)).orderStatus).toBe('payment_failed');
-    await webhook(await event(paymentId, 'payment.succeeded', 'evt_tard'));
-    expect((await status(client, placed.id)).orderStatus).toBe('payment_failed');
-    const found = await h.owner.query<{ processing_result: string }>(
-      `SELECT processing_result FROM payment_event WHERE provider_event_id = 'evt_tard'`,
-    );
-    expect(found.rows[0]!.processing_result).toBe('late_payment');
-  });
-
   it('inscrit un paiement tardif ou en double pour la finance, avec une alerte', async () => {
     const client = await buyer('finance');
     const anomalies = async () =>
@@ -326,6 +312,7 @@ describe('paiement', () => {
     const placed = await placeOrder(client);
     const first = await open(client, placed.id);
     await simulate(client, first, 'fail');
+    await client.post(`/v1/orders/${placed.id}/cancel`, {});
     await webhook(await event(first, 'payment.succeeded'));
     expect(await anomalies()).toEqual(['late_payment']);
 
@@ -355,6 +342,96 @@ describe('paiement', () => {
       `SELECT processing_result FROM payment_event WHERE provider_event_id = 'evt_manque'`,
     );
     expect(found.rows[0]!.processing_result).toBe('stock_shortfall');
+  });
+});
+
+describe('paiement confirmé après un refus ou une expiration', () => {
+  const retry = (client: Client, id: string) => client.post(`/v1/orders/${id}/retry`, {});
+  const payments = async (orderId: string) =>
+    (
+      await h.owner.query<{ status: string }>(
+        'SELECT status FROM payment WHERE order_id = $1 ORDER BY created_at',
+        [orderId],
+      )
+    ).rows.map((row) => row.status);
+  const resultOf = async (eventId: string) =>
+    (
+      await h.owner.query<{ processing_result: string }>(
+        'SELECT processing_result FROM payment_event WHERE provider_event_id = $1',
+        [eventId],
+      )
+    ).rows[0]!.processing_result;
+  const failedOrder = async (name: string) => {
+    const client = await buyer(name);
+    const placed = await placeOrder(client);
+    const first = await open(client, placed.id);
+    await simulate(client, first, 'fail');
+    return { client, placed, first };
+  };
+
+  it('règle une commande expirée tant que le stock le permet', async () => {
+    const client = await buyer('tard');
+    const before = await stock();
+    const placed = await placeOrder(client, 'ESSAI10');
+    const paymentId = await open(client, placed.id);
+    await expireOrders(createDb(h.appPool), 'test', -1);
+    await webhook(await event(paymentId, 'payment.succeeded', 'evt_tard'));
+    expect(await resultOf('evt_tard')).toBe('applied');
+    expect((await status(client, placed.id)).orderStatus).toBe('paid');
+    // L’expiration forcée libère aussi les autres commandes : seul le stock physique compte.
+    expect((await stock()).on_hand).toBe(before.on_hand - 24);
+    expect((await retry(client, placed.id)).body.error.code).toBe('payment_received');
+  });
+
+  it('bloque tout nouveau paiement quand la commande ne peut plus être servie', async () => {
+    const { client, placed, first } = await failedOrder('rupture');
+    const before = await stock();
+    const shelve = (quantity: string) =>
+      h.owner.query(`UPDATE inventory_item SET safety_stock = ${quantity} WHERE variant_id = $1`, [
+        variantId,
+      ]);
+    await shelve('on_hand - reserved');
+    await webhook(await event(first, 'payment.succeeded', 'evt_rupture'));
+    await shelve('0');
+    expect(await resultOf('evt_rupture')).toBe('late_payment');
+    expect(await stock()).toEqual(before);
+    expect(await status(client, placed.id)).toMatchObject({
+      orderStatus: 'payment_failed',
+      payable: false,
+      retryable: false,
+    });
+    for (const route of ['retry', 'payment']) {
+      const reply = await client.post(`/v1/orders/${placed.id}/${route}`, {});
+      expect(reply.status).toBe(409);
+      expect(reply.body.error.code).toBe('payment_received');
+    }
+    expect(await payments(placed.id)).toEqual(['succeeded']);
+  });
+
+  it('règle la commande relancée et ferme l’essai devenu inutile', async () => {
+    const { client, placed, first } = await failedOrder('relance');
+    await retry(client, placed.id);
+    const second = await open(client, placed.id);
+    const replay = await event(second, 'payment.succeeded', 'evt_second');
+    await webhook(await event(first, 'payment.succeeded'));
+    expect((await status(client, placed.id)).orderStatus).toBe('paid');
+    expect(await payments(placed.id)).toEqual(['succeeded', 'expired']);
+    expect((await simulate(client, second, 'succeed')).status).toBe(409);
+    // Le prestataire a tout de même encaissé le second essai : la finance rembourse.
+    await webhook(replay);
+    expect(await resultOf('evt_second')).toBe('duplicate_payment');
+  });
+
+  it('n’encaisse qu’une fois quand la relance et la confirmation se croisent', async () => {
+    for (const name of ['course1', 'course2', 'course3']) {
+      const { client, placed, first } = await failedOrder(name);
+      const late = await event(first, 'payment.succeeded');
+      const [confirmed] = await Promise.all([webhook(late), retry(client, placed.id)]);
+      expect(confirmed.status).toBe(200);
+      expect((await status(client, placed.id)).orderStatus).toBe('paid');
+      expect((await client.post(`/v1/orders/${placed.id}/payment`, {})).status).toBe(409);
+      expect(await payments(placed.id)).toEqual(['succeeded']);
+    }
   });
 });
 

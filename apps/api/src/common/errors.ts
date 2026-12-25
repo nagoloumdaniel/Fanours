@@ -19,6 +19,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   order_limit: 409,
   pending_limit: 409,
   coupon_used: 409,
+  payment_received: 409,
   order_paused: 429,
   order_unavailable: 409,
   rate_limited: 429,

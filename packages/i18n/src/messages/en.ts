@@ -91,6 +91,8 @@ export const en: Messages = {
     'This order can no longer be sold to this country, or one of its items is suspended. No payment was opened. You can cancel the order.',
   'error.coupon_used':
     'This promo code is already used on another of your orders. Cancel this one, then order again without the code.',
+  'error.payment_received':
+    'Your payment for this order has been received. Do not pay again. Contact us with the order number.',
   'error.rate_limited': 'Too many attempts. Try again later.',
   'error.payload_too_large': 'The content sent is too large.',
   'error.upstream_unavailable': 'An external service is unavailable. Try again later.',

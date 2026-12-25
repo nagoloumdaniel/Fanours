@@ -9,6 +9,7 @@ import {
   orderStatusEvent,
   payment,
   refund,
+  type Database,
   type Transaction,
 } from '@fanours/db';
 import { ORDER_HOLD_SECONDS, RETRY_WINDOW_SECONDS, type OrderStatus } from '@fanours/domain';
@@ -20,7 +21,8 @@ import { ComplianceService } from '../compliance/compliance.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../stock/stock.service.js';
 import { providerFor, sign, type PaymentProvider, type ProviderEvent } from './provider.js';
-import { WebhookService } from './webhook.service.js';
+import { isStillSold } from './still-sold.js';
+import { hasCollected, WebhookService } from './webhook.service.js';
 
 export type SandboxOutcome = 'succeed' | 'fail' | 'processing';
 
@@ -48,6 +50,8 @@ export class PaymentService {
     await this.assertStillSold(userId, orderId, correlationId);
     return this.deps.db.transaction(async (tx) => {
       const order = await this.lockOwn(tx, userId, orderId);
+      // Sous verrou : une confirmation a pu arriver depuis le premier contrôle.
+      await this.assertNothingCollected(tx, orderId);
       if (order.status !== 'pending_payment' || expired(order)) throw new ApiError('conflict');
       const [open] = await tx
         .select()
@@ -96,20 +100,14 @@ export class PaymentService {
       .from(orders)
       .where(and(eq(orders.id, orderId), eq(orders.userId, userId)));
     if (!order) throw new ApiError('not_found');
-    const lines = await db.select().from(orderLine).where(eq(orderLine.orderId, orderId));
-    const { status } = await this.compliance.assess({
-      countryCode: order.destinationCountry,
-      currency: order.currency,
-      lines: lines.map((line) => ({
-        productId: (line.snapshot as { productId: string }).productId,
-        variantId: line.variantId,
-        goodsMinor: numericToMinor(line.unitPrice, order.currency) * line.qty,
-        quantity: line.qty,
-      })),
-      shippingMinor: (order.snapshot as { shippingMinor: number }).shippingMinor,
-      correlationId,
-    });
-    if (status !== 'confirmed') throw new ApiError('order_unavailable');
+    await this.assertNothingCollected(db, orderId);
+    if (!(await isStillSold(this.compliance, db, order, correlationId))) {
+      throw new ApiError('order_unavailable');
+    }
+  }
+
+  private async assertNothingCollected(db: Database | Transaction, orderId: string) {
+    if (await hasCollected(db, orderId)) throw new ApiError('payment_received');
   }
 
   /** Ce que le serveur sait : seule source de « payé » pour le site. */
@@ -132,6 +130,7 @@ export class PaymentService {
       .innerJoin(payment, eq(payment.id, refund.paymentId))
       .where(eq(payment.orderId, orderId))
       .orderBy(asc(refund.createdAt));
+    const collected = await hasCollected(db, orderId);
     return {
       orderId,
       orderNumber: order.number,
@@ -140,8 +139,8 @@ export class PaymentService {
       totalMinor: numericToMinor(order.totalAmount, order.currency),
       refundedMinor: numericToMinor(order.refundedAmount, order.currency),
       sandbox: providerFor(this.deps.config)?.isSandbox ?? false,
-      payable: order.status === 'pending_payment' && !expired(order),
-      retryable: order.status === 'payment_failed' && retryable(order),
+      payable: !collected && order.status === 'pending_payment' && !expired(order),
+      retryable: !collected && order.status === 'payment_failed' && retryable(order),
       payment: last
         ? {
             id: last.id,
@@ -163,6 +162,7 @@ export class PaymentService {
     await this.assertStillSold(userId, orderId, correlationId);
     await this.deps.db.transaction(async (tx) => {
       const order = await this.lockOwn(tx, userId, orderId);
+      await this.assertNothingCollected(tx, orderId);
       if (order.status !== 'payment_failed' || !retryable(order)) throw new ApiError('conflict');
       const [attempts] = await tx
         .select({ n: count() })

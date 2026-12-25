@@ -13,21 +13,40 @@ import {
   releaseCartStock,
   releaseCoupon,
   stockReservation,
+  type Database,
   type Transaction,
 } from '@fanours/db';
-import { findTransition, PROCESSING_HOLD_SECONDS, type OrderStatus } from '@fanours/domain';
+import {
+  findTransition,
+  ORDER_HOLD_SECONDS,
+  PROCESSING_HOLD_SECONDS,
+  type OrderStatus,
+} from '@fanours/domain';
 import { fromMinorUnits, numericToMinor } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
+import { ComplianceService } from '../compliance/compliance.service.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../stock/stock.service.js';
 import { InvoiceService } from './invoice.service.js';
 import { providerFor, type PaymentProvider, type ProviderEvent } from './provider.js';
+import { isStillSold } from './still-sold.js';
 
 type OrderRow = typeof orders.$inferSelect;
 type PaymentRow = typeof payment.$inferSelect;
 
 /** Paiements qui ont encaissé. */
 const SETTLED = ['succeeded', 'partially_refunded', 'refunded', 'disputed'];
+
+/** Vrai dès qu'un essai de la commande a encaissé : plus aucun débit ne doit s'ouvrir. */
+export async function hasCollected(db: Database | Transaction, orderId: string): Promise<boolean> {
+  const [found] = await db
+    .select({ id: payment.id })
+    .from(payment)
+    .where(and(eq(payment.orderId, orderId), inArray(payment.status, SETTLED)))
+    .limit(1);
+  return found !== undefined;
+}
 
 interface Context {
   readonly tx: Transaction;
@@ -42,6 +61,7 @@ export class WebhookService {
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(StockService) private readonly stock: StockService,
     @Inject(InvoiceService) private readonly invoices: InvoiceService,
+    @Inject(CouponsService) private readonly coupons: CouponsService,
   ) {}
 
   /**
@@ -123,7 +143,8 @@ export class WebhookService {
     return 'applied';
   }
 
-  private async succeeded(context: Context, order: OrderRow, row: PaymentRow): Promise<string> {
+  private async succeeded(context: Context, found: OrderRow, row: PaymentRow): Promise<string> {
+    let order = found;
     const { tx, provider, event, correlationId } = context;
     if (SETTLED.includes(row.status)) return 'ignored';
     const [other] = await tx
@@ -142,9 +163,18 @@ export class WebhookService {
       .where(eq(payment.id, row.id));
     // L'argent est là mais la commande ne l'attend plus : la finance rembourse.
     if (other) return this.flag(context, order, 'duplicate_payment');
+    // Confirmation après un refus ou une expiration : la commande est reprise si possible.
+    if (order.status === 'payment_failed' && (await this.revive(context, order, row.id))) {
+      order = { ...order, status: 'pending_payment' };
+    }
     if (order.status !== 'pending_payment' && order.status !== 'payment_processing') {
       return this.flag(context, order, 'late_payment');
     }
+    // Un autre essai encore ouvert ne doit plus pouvoir débiter.
+    await tx
+      .update(payment)
+      .set({ status: 'expired', updatedAt: new Date() })
+      .where(and(eq(payment.orderId, order.id), eq(payment.status, 'pending')));
     if (order.status === 'pending_payment') await this.move(context, order, 'T02');
     const short = await this.takeStock(context, order);
     await this.move(context, { ...order, status: 'payment_processing' }, 'T03');
@@ -169,6 +199,46 @@ export class WebhookService {
       idempotencyKey: `order.paid:${order.id}`,
     });
     return short ? this.flag(context, order, 'stock_shortfall') : 'applied';
+  }
+
+  /**
+   * Reprend le stock et le coupon rendus, puis rouvre la commande (T05). Faux si
+   * elle ne peut plus être servie : rien n'est alors retenu.
+   */
+  private async revive(context: Context, order: OrderRow, paymentId: string): Promise<boolean> {
+    const { tx, correlationId } = context;
+    const compliance = new ComplianceService({ ...this.deps, db: tx });
+    if (!(await isStillSold(compliance, tx, order, correlationId))) return false;
+    const { couponCode } = order.snapshot as { couponCode: string | null };
+    const lines = await tx
+      .select()
+      .from(orderLine)
+      .where(eq(orderLine.orderId, order.id))
+      .orderBy(asc(orderLine.variantId));
+    try {
+      // Point de reprise : un refus sur une ligne n'en laisse aucune retenue.
+      await tx.transaction(async (savepoint) => {
+        for (const line of lines) {
+          const held = await this.stock.reserveIn(savepoint, {
+            cartId: cartOf(order),
+            userId: order.userId,
+            variantId: line.variantId,
+            quantity: line.qty,
+            idempotencyKey: `${order.id}:${line.variantId}:late:${paymentId}`,
+            correlationId,
+            ttlSeconds: ORDER_HOLD_SECONDS,
+            ordered: true,
+          });
+          if (!held.reserved) throw new ApiError('conflict');
+        }
+        if (couponCode) await this.coupons.reclaim(savepoint, order.id);
+      });
+    } catch (error) {
+      if (error instanceof ApiError) return false;
+      throw error;
+    }
+    await this.move(context, order, 'T05');
+    return true;
   }
 
   /** Argent encaissé sans marchandise à livrer : trace durable pour la finance. */
