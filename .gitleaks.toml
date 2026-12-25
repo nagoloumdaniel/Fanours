@@ -1,0 +1,41 @@
+# Faux positifs connus, un par un : chaque entrée exige le fichier ET la valeur.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vecteur public de la RFC 6238"
+condition = "AND"
+paths = [
+  '''apps/api/src/__tests__/totp\.test\.ts''',
+  '''docs/superpowers/plans/2026-10-21-phase-1-fondations-et-design-system\.md''',
+]
+regexes = ['''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''']
+
+[[allowlists]]
+description = "Secret de webhook fictif des tests d'API"
+condition = "AND"
+paths = ['''apps/api/src/__tests__/support\.ts''']
+regexes = ['''^whsec_secret_de_test_0123456789$''']
+
+[[allowlists]]
+description = "Jeton fictif des tests du site"
+condition = "AND"
+paths = ['''apps/web/src/__tests__/auth\.test\.tsx''']
+regexes = ['''^jeton-de-test-assez-long-0123456789$''']
+
+[[allowlists]]
+description = "Fausse clé qui prouve que la rédaction la masque"
+condition = "AND"
+paths = [
+  '''packages/observability/src/__tests__/redaction\.test\.ts''',
+  '''docs/superpowers/plans/2026-10-21-phase-1-fondations-et-design-system\.md''',
+]
+regexTarget = "line"
+regexes = ['''expect\(redactString\('sk_''']
+
+[[allowlists]]
+description = "Mot de passe fictif recopié dans le plan de la phase 1"
+condition = "AND"
+paths = ['''docs/superpowers/plans/2026-10-21-phase-1-fondations-et-design-system\.md''']
+regexTarget = "line"
+regexes = ['''password: 'un-mot-de-passe-1234' \}''']

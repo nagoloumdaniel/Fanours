@@ -1,9 +1,12 @@
+import { createTranslator } from '@fanours/i18n';
 import { HomePage, type HomeContent } from '@/components/pages/home';
 import { localeOf, type LocaleParams } from '@/lib/locale';
+import { pageMetadata } from '@/lib/metadata';
+import { websiteJsonLd } from '@/lib/seo';
 import { publicApi } from '@/lib/server-api';
 import type { Category, SearchItem, Slide } from '@/lib/shop-types';
 
-export const revalidate = 60;
+export const generateMetadata = pageMetadata('app.name', { path: '' });
 
 export default async function Page({ params }: LocaleParams) {
   const locale = await localeOf(params);
@@ -19,5 +22,13 @@ export default async function Page({ params }: LocaleParams) {
     categories: categories?.categories ?? [],
     featured: featured?.items ?? [],
   };
-  return <HomePage locale={locale} {...content} />;
+  const jsonLd = websiteJsonLd(locale, createTranslator(locale)('home.subtitle'));
+  return (
+    <>
+      <script type="application/ld+json">
+        {JSON.stringify(jsonLd).replaceAll('<', '\\u003c')}
+      </script>
+      <HomePage locale={locale} {...content} />
+    </>
+  );
 }

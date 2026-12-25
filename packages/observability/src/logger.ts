@@ -29,7 +29,7 @@ export function createLogger(
 ) {
   const base = pino(
     {
-      base: { service, env },
+      base: { service, env, version: process.env['APP_VERSION'] || '0.1.0' },
       level: envMatrix({ APP_ENV: env }).logLevel,
       timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
       formatters: {

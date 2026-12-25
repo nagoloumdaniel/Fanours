@@ -78,12 +78,21 @@ docs/superpowers/plans/         Plans d'exécution par phase
 | Phase | Objectif | État |
 |---|---|---|
 | 0 | Cadrage et conformité | Plan rédigé, non exécuté |
-| 1 | Fondations et design system | Non démarrée |
-| 2 | Catalogue et commerce | Non démarrée |
+| 1 | Fondations et design system | Réalisée en local, voir `docs/phase-1/gate-1.md` |
+| 2 | Catalogue et commerce | En cours, paiement en bac à sable |
 | 3 | B2B, logistique et douane | Non démarrée |
 | 4 | Dashboards et opérations | Non démarrée |
 | 5 | Assurance qualité et lancement | Non démarrée |
 | 6 | Améliorations post-lancement | Non démarrée |
+
+## Exploitation
+
+- L'API expose `/healthz` (vivacité) et `/readyz` (PostgreSQL et Redis). `/v1/metrics` n'existe qu'en `local` et `test`.
+- Le site pose une CSP avec un nonce par requête ; les pages sont donc rendues à la demande.
+- PWA : icônes dérivées du logo provisoire par `node scripts/pwa-icons.mjs`.
+- Images : `docker build --target web|api|worker .` (variable de build `API_URL` pour le site).
+- CI (`.github/workflows/ci.yml`) : format, lint, typecheck, tests, build, E2E, audit des dépendances, images et scan de secrets. Aucun déploiement.
+- Contrôle d'une base restaurée : `psql -v ON_ERROR_STOP=1 -f ops/backup/assertions.sql`.
 
 ## Licence
 
