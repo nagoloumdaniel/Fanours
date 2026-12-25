@@ -71,21 +71,21 @@ export function HomePage({
         </section>
       )}
 
-      <dl className="m-0 grid gap-x-12 gap-y-8 md:grid-cols-2">
+      <ul className="m-0 list-none p-0 grid gap-x-12 gap-y-8 md:grid-cols-2">
         {BENEFITS.map(([name, Icon]) => (
-          <div key={name} className="flex gap-4">
+          <li key={name} className="flex gap-4">
             <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-muted" />
             <div className="min-w-0">
-              <dt className="font-heading text-lg font-bold">
+              <p className="m-0 font-heading text-lg font-bold">
                 {t(`home.benefits.${name}.title` satisfies MessageKey)}
-              </dt>
-              <dd className="m-0 mt-1 max-w-[46ch] text-muted">
+              </p>
+              <p className="m-0 mt-1 max-w-[46ch] text-muted">
                 {t(`home.benefits.${name}.body` satisfies MessageKey)}
-              </dd>
+              </p>
             </div>
-          </div>
+          </li>
         ))}
-      </dl>
+      </ul>
     </div>
   );
 }
