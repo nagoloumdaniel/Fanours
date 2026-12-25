@@ -38,6 +38,7 @@ export default tseslint.config(
           allowDefaultProject: [
             'packages/db/*.config.ts',
             'apps/api/*.config.ts',
+            'apps/worker/*.config.ts',
             'playwright.config.ts',
           ],
           defaultProject: 'tsconfig.base.json',

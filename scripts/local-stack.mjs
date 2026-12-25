@@ -9,7 +9,7 @@ const docker = (args, options = {}) =>
 
 /** Le site se construit à part : seuls ses paquets sont préparés ici (`^` est pris par cmd.exe). */
 export const BUILD_DEPENDENCIES =
-  'exec turbo run build --filter=@fanours/api --filter=@fanours/ui --filter=@fanours/i18n --filter=@fanours/contracts';
+  'exec turbo run build --filter=@fanours/api --filter=@fanours/worker --filter=@fanours/ui --filter=@fanours/i18n --filter=@fanours/contracts';
 
 /** `pnpm` est un script .cmd sous Windows : il passe par le shell. */
 export function pnpm(command, env = process.env) {

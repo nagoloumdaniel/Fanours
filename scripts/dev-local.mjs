@@ -1,4 +1,4 @@
-// pnpm dev:local : bases locales, migrations, API sur 4000 et site sur 3000.
+// pnpm dev:local : bases locales, migrations, API sur 4000, worker et site sur 3000.
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { BUILD_DEPENDENCIES, pnpm, root, run, startDatabases } from './local-stack.mjs';
@@ -37,6 +37,7 @@ const children = [
     MAIL_DIR: join(root, '.local', 'mail'),
     PORT: '4000',
   }),
+  run(process.execPath, ['apps/worker/dist/main.js'], env),
   run(
     process.execPath,
     [

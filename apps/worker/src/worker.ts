@@ -1,0 +1,101 @@
+// Tâches périodiques : publier l'outbox, libérer le stock échu, alerter la conformité.
+import { setTimeout as sleep } from 'node:timers/promises';
+import {
+  expireReservations,
+  relayOutbox,
+  sweepTradeRules,
+  type Database,
+  type OutboxRecord,
+} from '@fanours/db';
+import { newCorrelationId, type Logger } from '@fanours/observability';
+import type { Redis } from 'ioredis';
+
+/** Flux Redis lu par les futurs consommateurs, qui passent par `consumeOnce`. */
+export const EVENT_STREAM = 'fanours:events';
+const STREAM_LENGTH = 100_000;
+const BATCH = 50;
+
+export function publisher(redis: Redis) {
+  return async (event: OutboxRecord): Promise<void> => {
+    await redis.xadd(
+      EVENT_STREAM,
+      'MAXLEN',
+      '~',
+      STREAM_LENGTH,
+      '*',
+      'id',
+      event.id,
+      'type',
+      event.eventType,
+      'version',
+      event.eventVersion,
+      'aggregateId',
+      event.aggregateId,
+      'correlationId',
+      event.correlationId,
+      'payload',
+      JSON.stringify(event.payload),
+    );
+  };
+}
+
+export interface Job {
+  readonly name: string;
+  readonly everyMs: number;
+  /** Renvoie le nombre d'éléments traités. */
+  readonly run: (correlationId: string) => Promise<number>;
+}
+
+export function createJobs(db: Database, redis: Redis): Job[] {
+  return [
+    {
+      name: 'outbox',
+      everyMs: 1_000,
+      run: async () => {
+        let total = 0;
+        for (;;) {
+          const { published, failed } = await relayOutbox(db, publisher(redis), BATCH);
+          total += published;
+          // Un échec attend son délai : inutile d'insister tout de suite.
+          if (failed > 0 || published < BATCH) return total;
+        }
+      },
+    },
+    { name: 'reservations', everyMs: 30_000, run: (id) => expireReservations(db, id) },
+    { name: 'trade-rules', everyMs: 60 * 60_000, run: (id) => sweepTradeRules(db, id) },
+  ];
+}
+
+/**
+ * Une boucle par tâche, sans chevauchement. Un échec est journalisé et la tâche
+ * reprend au tour suivant. La fonction renvoyée attend la fin du travail en cours.
+ */
+export function startJobs(jobs: readonly Job[], logger: Logger): () => Promise<void> {
+  const stop = new AbortController();
+  const loops = jobs.map(async (job) => {
+    while (!stop.signal.aborted) {
+      const correlationId = newCorrelationId();
+      try {
+        const handled = await job.run(correlationId);
+        if (handled > 0) {
+          logger.info({ correlation_id: correlationId, job: job.name, handled }, 'job.done');
+        }
+      } catch (error) {
+        // Le nom seul : un message peut recopier des données.
+        logger.error(
+          {
+            correlation_id: correlationId,
+            job: job.name,
+            error: error instanceof Error ? error.name : 'unknown',
+          },
+          'job.failed',
+        );
+      }
+      await sleep(job.everyMs, undefined, { signal: stop.signal }).catch(() => undefined);
+    }
+  });
+  return async () => {
+    stop.abort();
+    await Promise.all(loops);
+  };
+}
