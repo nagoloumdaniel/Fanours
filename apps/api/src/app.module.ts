@@ -1,8 +1,11 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { DEPS, type AppDeps } from './common/deps.js';
+import { AddressController } from './modules/account/address.controller.js';
 import { CartController } from './modules/cart/cart.controller.js';
 import { CartService } from './modules/cart/cart.service.js';
+import { CheckoutController } from './modules/checkout/checkout.controller.js';
+import { CheckoutService } from './modules/checkout/checkout.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -52,6 +55,8 @@ export class AppModule {
         FxController,
         FxAdminController,
         CartController,
+        CheckoutController,
+        AddressController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -71,6 +76,7 @@ export class AppModule {
         CouponsService,
         FxService,
         CartService,
+        CheckoutService,
       ],
     };
   }
