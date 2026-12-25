@@ -41,6 +41,7 @@ export interface AssessRequest {
   readonly insuranceMinor?: number | null;
   /** Incoterm du tarif de transport proposé. */
   readonly incoterm?: string | null;
+  readonly salesMode?: string | null;
   /** Date de la commande : les règles se jugent à cette date. */
   readonly date?: Date;
   readonly correlationId: string;
@@ -95,6 +96,7 @@ export class ComplianceService {
         : null,
       lines: await this.lines(request, country?.restrictedCategories ?? []),
       incoterm: request.incoterm ?? null,
+      salesMode: request.salesMode ?? null,
       shippingMinor: request.shippingMinor ?? null,
       insuranceMinor: request.insuranceMinor ?? null,
       rules: await this.rules(countryCode),

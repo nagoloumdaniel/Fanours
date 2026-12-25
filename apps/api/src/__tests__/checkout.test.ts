@@ -199,6 +199,13 @@ describe('checkout et commande', () => {
     );
     expect(used.rows[0]!.redeemed_count).toBe(1);
 
+    // L'estimation gardée : horodatage, texte présenté, version et source des règles.
+    const { rows } = await h.owner.query<{
+      snapshot: { estimate: { texts: string[] }; charges: { source: { url: string } }[] };
+    }>('SELECT snapshot FROM orders WHERE id = $1', [made.id]);
+    expect(rows[0]!.snapshot.estimate.texts).toHaveLength(2);
+    expect(rows[0]!.snapshot.charges[0]!.source.url).toMatch(/^https:/);
+
     const other = await buyer('intrus');
     expect((await other.get(`/v1/orders/${made.id}`)).status).toBe(404);
     expect(dataOf<{ orders: unknown[] }>(await other.get('/v1/orders')).orders).toEqual([]);

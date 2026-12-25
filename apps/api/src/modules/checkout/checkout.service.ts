@@ -23,6 +23,7 @@ import {
   type OrderRole,
   type OrderStatus,
 } from '@fanours/domain';
+import { createTranslator, formatMoney } from '@fanours/i18n';
 import { fromMinorUnits, numericToMinor } from '@fanours/pricing';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -33,6 +34,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { CartService, type CartLine, type CartRow } from '../cart/cart.service.js';
 import type { CatalogLocale } from '../catalog/contracts.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
+import type { Assessment } from '@fanours/compliance';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { FxService } from '../fx/fx.js';
 import { StockService } from '../stock/stock.service.js';
@@ -69,6 +71,7 @@ interface Priced {
     readonly versionId: string;
     readonly certainty: string;
     readonly amountMinor: number | null;
+    readonly source: Assessment['components'][number]['source'];
   }[];
 }
 
@@ -84,6 +87,20 @@ export function prorate(amount: number, weights: readonly number[]): number[] {
     left -= part;
     return part;
   });
+}
+
+/** Les mêmes messages et le même format que l'écran de commande. */
+function chargeTexts(quote: CheckoutQuote, locale: CatalogLocale): string[] {
+  const t = createTranslator(locale);
+  const money = (amount: number) => formatMoney(amount, quote.currency, locale);
+  if (quote.dueOnDeliveryMinor > 0) {
+    const amount = money(quote.dueOnDeliveryMinor);
+    return [t('checkout.dueOnDelivery', { amount }), t('checkout.ackCharges')];
+  }
+  if (quote.chargesCollectedMinor > 0) {
+    return [`${t('checkout.charges')} : ${money(quote.chargesCollectedMinor)}`];
+  }
+  return [];
 }
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -168,6 +185,7 @@ export class CheckoutService {
       })),
       shippingMinor,
       incoterm: rate?.incoterm ?? null,
+      salesMode: row.salesMode,
       correlationId: buyer.correlationId,
     });
 
@@ -198,6 +216,7 @@ export class CheckoutService {
         versionId: c.versionId,
         certainty: c.certainty,
         amountMinor: c.amountMinor,
+        source: c.source,
       })),
       quote: {
         status,
@@ -337,6 +356,8 @@ export class CheckoutService {
       delivery: { minDays: quote.shipping!.minDays, maxDays: quote.shipping!.maxDays },
       // Versions de règles : de quoi justifier chaque montant plus tard.
       charges,
+      // Ce que l'acheteur a lu sur les frais, et quand (cahier §11.4).
+      estimate: { computedAt: now, texts: chargeTexts(quote, buyer.locale) },
       documents: quote.documents,
       warnings: quote.warnings,
       holdExpiresAt: new Date(new Date(now).getTime() + ORDER_HOLD_SECONDS * 1000).toISOString(),

@@ -53,6 +53,7 @@ export interface AssessInput {
   } | null;
   /** Absent : aucun Incoterm n'est encore proposé (simple estimation). */
   readonly incoterm?: string | null;
+  readonly salesMode?: string | null;
   readonly lines: readonly AssessLine[];
   readonly shippingMinor: number | null;
   readonly insuranceMinor: number | null;
@@ -69,6 +70,7 @@ export interface AssessComponent {
   readonly amountMinor: number | null;
   readonly lowMinor: number | null;
   readonly highMinor: number | null;
+  readonly source: { url: string; authority: string; consultedAt: string } | null;
 }
 
 export interface Assessment {
@@ -136,7 +138,8 @@ export function assessImport(input: AssessInput): Assessment {
   input.lines.forEach((line, index) => {
     if (line.restricted) reasons.add('product_restricted');
     for (const type of new Set<RuleType>([...required, ...OPTIONAL_TYPES])) {
-      const found = resolveRule(input.rules, type, line, input.date);
+      const target = { ...line, salesMode: input.salesMode, incoterm: input.incoterm };
+      const found = resolveRule(input.rules, type, target, input.date);
       for (const alert of found.alerts) alerts.set(`${alert.ruleId}:${alert.kind}`, alert);
       if (found.hsCodeMissing) reasons.add('hs_code_missing');
       if (found.expired) {
@@ -206,6 +209,13 @@ export function assessImport(input: AssessInput): Assessment {
       amountMinor: amounts?.amount ?? null,
       lowMinor: amounts?.low ?? null,
       highMinor: amounts?.high ?? null,
+      source: version.sourceUrl
+        ? {
+            url: version.sourceUrl,
+            authority: version.sourceAuthority!,
+            consultedAt: version.sourceConsultedAt!,
+          }
+        : null,
     });
   }
 

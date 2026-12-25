@@ -50,6 +50,7 @@ export class ImportEstimateController {
     const result = await this.compliance.assess({
       countryCode: input.country,
       currency: input.currency,
+      salesMode: input.channel,
       lines: [
         {
           productId: item.id,
