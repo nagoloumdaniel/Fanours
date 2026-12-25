@@ -1,6 +1,6 @@
 // Pile jetable des tests E2E : bases neuves, secrets aléatoires, API sur 4010.
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BUILD_DEPENDENCIES,
@@ -59,6 +59,8 @@ env.DATABASE_URL = withPort(env.DATABASE_URL, ports.postgresPort);
 env.DATABASE_MIGRATION_URL = withPort(env.DATABASE_MIGRATION_URL, ports.postgresPort);
 env.REDIS_URL = withPort(env.REDIS_URL, ports.redisPort);
 
+// Le cache de données de Next survit aux builds : il citerait les identifiants d'une base détruite.
+rmSync(join(root, 'apps/web/.next/cache/fetch-cache'), { recursive: true, force: true });
 pnpm(BUILD_DEPENDENCIES);
 // Catalogue fictif : la base jetable est locale et porte le repère exigé par le seed.
 pnpm('--filter @fanours/db exec tsx scripts/local-setup.ts', { ...env, APP_ENV: 'local' });
