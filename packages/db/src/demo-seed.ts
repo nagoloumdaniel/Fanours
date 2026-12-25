@@ -1,7 +1,7 @@
 // Catalogue de démonstration, fictif : aucune marque, aucun avis, aucune rareté affichée.
 // Poste local seulement. N'ajoute que ce qui manque : ne modifie ni ne supprime rien.
 import { and, eq } from 'drizzle-orm';
-import { createDb, createPool, withTransaction } from './client.js';
+import { createDb, createPool, withTransaction, type Transaction } from './client.js';
 import {
   category,
   categoryTranslation,
@@ -14,6 +14,7 @@ import {
   productVariant,
   warehouse,
 } from './schema-commerce.js';
+import { fxRate, tradeCountry, tradeRule, tradeRuleVersion } from './schema-compliance.js';
 
 const LOCALES = ['fr-FR', 'en', 'zh-CN'] as const;
 type Names = readonly [string, string, string];
@@ -95,10 +96,87 @@ const PRODUCTS: readonly [string, string, Names, number, number, number | null, 
     ],
   ];
 
+// Taux et règles INVENTÉS pour l'écran local : aucune valeur ne décrit un pays ni un marché.
+const DEMO_SOURCE = {
+  sourceUrl: 'https://example.invalid/donnee-fictive',
+  sourceAuthority: 'DONNÉE FICTIVE',
+  sourceTitle: 'Démonstration locale, sans valeur juridique',
+  sourceConsultedAt: '2000-01-01',
+};
+const DEMO_RULES = [
+  { key: 'demo-fr-vat', countryCode: 'FR', ruleType: 'vat', rateBps: 1111, certainty: 'estimated' },
+  {
+    key: 'demo-fr-duty',
+    countryCode: 'FR',
+    ruleType: 'duty',
+    rateBps: 222,
+    certainty: 'estimated',
+  },
+  {
+    key: 'demo-cm-vat',
+    countryCode: 'CM',
+    ruleType: 'vat',
+    rateBps: null,
+    certainty: 'incomplete',
+  },
+];
+const DEMO_FX: readonly [string, string][] = [
+  ['XAF', '650'],
+  ['XOF', '650'],
+  ['USD', '1.1'],
+  ['JPY', '160'],
+  ['CNY', '8'],
+];
+
+async function seedDemoTrade(tx: Transaction): Promise<void> {
+  await tx
+    .insert(tradeCountry)
+    .values([
+      { code: 'FR', salesStatus: 'open' },
+      { code: 'CM', salesStatus: 'quote_only' },
+    ])
+    .onConflictDoNothing();
+  for (const demo of DEMO_RULES) {
+    const [created] = await tx
+      .insert(tradeRule)
+      .values({
+        key: demo.key,
+        countryCode: demo.countryCode,
+        ruleType: demo.ruleType,
+        scope: 'global',
+      })
+      .onConflictDoNothing()
+      .returning({ id: tradeRule.id });
+    if (!created) continue;
+    await tx.insert(tradeRuleVersion).values({
+      ...DEMO_SOURCE,
+      tradeRuleId: created.id,
+      versionNo: 1,
+      validFrom: new Date('2000-01-01'),
+      calculationMode: demo.rateBps === null ? 'deferred_to_carrier' : 'percentage',
+      rateBps: demo.rateBps,
+      certainty: demo.certainty,
+    });
+  }
+  const [rate] = await tx.select({ quote: fxRate.quote }).from(fxRate).limit(1);
+  if (rate) return;
+  const asOf = new Date();
+  await tx.insert(fxRate).values(
+    DEMO_FX.map(([quote, value]) => ({
+      base: 'EUR',
+      quote,
+      rate: value,
+      asOf,
+      source: 'DONNÉE FICTIVE',
+    })),
+  );
+}
+
 export async function seedDemoCatalog(connectionString: string): Promise<void> {
   const pool = createPool(connectionString);
   try {
     await withTransaction(createDb(pool), async (tx) => {
+      await seedDemoTrade(tx);
       const categories = new Map<string, string>();
       for (const [position, demo] of CATEGORIES.entries()) {
         const [existing] = await tx

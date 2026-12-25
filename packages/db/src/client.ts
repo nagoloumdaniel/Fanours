@@ -3,8 +3,9 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as core from './schema.js';
 import * as commerce from './schema-commerce.js';
+import * as compliance from './schema-compliance.js';
 
-const schema = { ...core, ...commerce };
+const schema = { ...core, ...commerce, ...compliance };
 
 export type Database = NodePgDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];

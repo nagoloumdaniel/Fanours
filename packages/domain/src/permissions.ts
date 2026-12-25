@@ -126,6 +126,7 @@ export type PermissionCode = `${Role}:${Resource}:${Action}`;
 const PRICE_APPROVERS: readonly Role[] = ['super_admin', 'catalog_manager'];
 const FINANCE_APPROVERS: readonly Role[] = ['super_admin', 'finance_manager'];
 const ROLE_APPROVERS: readonly Role[] = ['super_admin'];
+const COMPLIANCE_APPROVERS: readonly Role[] = ['super_admin', 'compliance_manager'];
 
 export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>>> = deepFreeze<
   Partial<Record<PermissionCode, readonly Role[]>>
@@ -141,7 +142,11 @@ export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>
   'finance_manager:refund:refund': FINANCE_APPROVERS,
   'super_admin:admin_role:update': ROLE_APPROVERS,
   'super_admin:admin_role:manage_roles': ROLE_APPROVERS,
-  'super_admin:country:update': ['super_admin', 'compliance_manager'],
+  'super_admin:country:update': COMPLIANCE_APPROVERS,
+  'super_admin:customs_rule:create': COMPLIANCE_APPROVERS,
+  'super_admin:customs_rule:update': COMPLIANCE_APPROVERS,
+  'compliance_manager:customs_rule:create': COMPLIANCE_APPROVERS,
+  'compliance_manager:customs_rule:update': COMPLIANCE_APPROVERS,
 });
 
 /** Types de demandes à double contrôle et permissions qu'ils couvrent. */
@@ -151,6 +156,7 @@ export const APPROVAL_PERMISSIONS = deepFreeze({
   price_tier_change: ['price_tier:create', 'price_tier:update', 'price_tier:delete'],
   role_change: ['admin_role:update', 'admin_role:manage_roles'],
   country_suspension: ['country:update'],
+  trade_rule_change: ['customs_rule:create', 'customs_rule:update'],
 } as const satisfies Record<string, readonly `${Resource}:${Action}`[]>);
 
 export type ApprovalKind = keyof typeof APPROVAL_PERMISSIONS;

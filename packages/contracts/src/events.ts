@@ -15,6 +15,9 @@ export const EVENT_TYPES = [
   'stock.reserved',
   'stock.released',
   'stock.converted',
+  'pricing.coupon_changed',
+  'compliance.rule_changed',
+  'compliance.alert_raised',
 ] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
