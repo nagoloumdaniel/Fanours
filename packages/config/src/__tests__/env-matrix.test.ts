@@ -10,6 +10,7 @@ const validEnv = {
   DATABASE_URL: 'postgres://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
   SESSION_SECRET: 's'.repeat(32),
+  MFA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
   LOG_HASH_KEY: 'l'.repeat(32),
   CONSENT_SECRET: 'c'.repeat(32),
   KMS_KEY_ARN: 'k',

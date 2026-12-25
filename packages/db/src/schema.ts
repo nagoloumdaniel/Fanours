@@ -86,6 +86,20 @@ export const recoveryCode = pgTable('recovery_code', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const authToken = pgTable('auth_token', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  purpose: text('purpose').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  codeHash: text('code_hash'),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const role = pgTable('role', {
   code: text('code').primaryKey(),
   label: text('label').notNull(),
@@ -188,6 +202,7 @@ export const tables = {
   session,
   mfaMethod,
   recoveryCode,
+  authToken,
   role,
   permission,
   userRole,

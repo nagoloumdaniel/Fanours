@@ -1,0 +1,33 @@
+import { envMatrix, parseEnv, type EnvName } from '@fanours/config';
+
+export interface AppConfig {
+  readonly appEnv: EnvName;
+  readonly appBaseUrl: string;
+  readonly corsOrigins: readonly string[];
+  readonly sessionSecret: string;
+  readonly logHashKey: string;
+  readonly mfaEncryptionKey: Buffer;
+  readonly trustProxyHops: number;
+}
+
+export function isSecureCookie(config: AppConfig): boolean {
+  return envMatrix({ APP_ENV: config.appEnv }).sessionCookieSecure;
+}
+
+/** Refuse de démarrer si la configuration est absente ou invalide. */
+export function loadConfig(source: NodeJS.ProcessEnv) {
+  const env = parseEnv(source);
+  return {
+    databaseUrl: env.DATABASE_URL,
+    redisUrl: env.REDIS_URL,
+    app: {
+      appEnv: env.APP_ENV,
+      appBaseUrl: env.APP_BASE_URL,
+      corsOrigins: env.CORS_ORIGINS,
+      sessionSecret: env.SESSION_SECRET,
+      logHashKey: env.LOG_HASH_KEY,
+      mfaEncryptionKey: Buffer.from(env.MFA_ENCRYPTION_KEY, 'base64'),
+      trustProxyHops: env.TRUST_PROXY_HOPS,
+    } satisfies AppConfig,
+  };
+}

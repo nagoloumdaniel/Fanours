@@ -7,6 +7,7 @@ autoInstallPeers: true
 strictPeerDependencies: false
 nodeLinker: isolated
 allowBuilds:
+  argon2: false
   cpu-features: false
   esbuild: true
   protobufjs: false

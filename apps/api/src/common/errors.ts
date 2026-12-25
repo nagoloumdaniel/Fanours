@@ -1,0 +1,91 @@
+import { Catch, HttpException, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
+import type { ApiErrorBody, ApiErrorCode } from '@fanours/contracts';
+import type { Logger } from '@fanours/observability';
+import type { Request, Response } from 'express';
+import { ZodError } from 'zod';
+
+const STATUS: Record<ApiErrorCode, number> = {
+  validation_failed: 400,
+  unauthenticated: 401,
+  invalid_credentials: 401,
+  email_not_verified: 403,
+  invalid_token: 400,
+  session_expired: 401,
+  forbidden: 403,
+  mfa_required: 403,
+  approval_required: 409,
+  self_approval_forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  rate_limited: 429,
+  payload_too_large: 413,
+  upstream_unavailable: 502,
+  internal_error: 500,
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(
+    readonly code: ApiErrorCode,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(code);
+    this.status = STATUS[code];
+  }
+}
+
+function toApiError(error: unknown): ApiError {
+  if (error instanceof ApiError) return error;
+  if (error instanceof ZodError) return new ApiError('validation_failed');
+  const status =
+    error instanceof HttpException
+      ? error.getStatus()
+      : (error as { status?: unknown } | null)?.status;
+  if (status === 404) return new ApiError('not_found');
+  if (status === 413) return new ApiError('payload_too_large');
+  if (typeof status === 'number' && status < 500) return new ApiError('validation_failed');
+  return new ApiError('internal_error');
+}
+
+/** Le client reçoit un code stable et une référence, jamais un détail technique. */
+@Catch()
+export class ApiErrorFilter implements ExceptionFilter {
+  constructor(private readonly logger: Logger) {}
+
+  catch(error: unknown, host: ArgumentsHost): void {
+    const context = host.switchToHttp();
+    const request = context.getRequest<Request>();
+    const response = context.getResponse<Response>();
+    const apiError = toApiError(error);
+    const correlationId = request.correlationId;
+
+    if (apiError.code === 'internal_error') {
+      this.logger.error(
+        {
+          correlation_id: correlationId,
+          error: error instanceof Error ? { name: error.name, message: error.message } : 'unknown',
+        },
+        'request.failed',
+      );
+    }
+    if (apiError.retryAfterSeconds !== undefined) {
+      response.setHeader('Retry-After', String(apiError.retryAfterSeconds));
+    }
+    const details =
+      error instanceof ZodError
+        ? Object.fromEntries(
+            error.issues.map((issue) => [issue.path.join('.') || 'body', issue.code]),
+          )
+        : undefined;
+    const body: ApiErrorBody = {
+      error: {
+        code: apiError.code,
+        messageKey: `error.${apiError.code}`,
+        correlationId,
+        ...(details === undefined ? {} : { details }),
+      },
+    };
+    response.status(apiError.status).json(body);
+  }
+}

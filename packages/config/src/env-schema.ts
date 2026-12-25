@@ -42,6 +42,15 @@ export const envSchema = z
     ),
     REDIS_URL: urlWith(/^rediss?$/),
     SESSION_SECRET: z.string().min(32),
+    // 32 octets en base64 : chiffre les secrets TOTP.
+    MFA_ENCRYPTION_KEY: z
+      .string()
+      .refine(
+        (value) => Buffer.from(value, 'base64').length === 32,
+        '32 octets en base64 attendus',
+      ),
+    // Nombre de proxys de confiance devant l'API (X-Forwarded-For).
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
     LOG_HASH_KEY: z.string().min(32),
     CONSENT_SECRET: z.string().min(32),
     KMS_KEY_ARN: z.string().min(1),

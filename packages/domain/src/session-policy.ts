@@ -1,3 +1,5 @@
+import type { Role } from './permissions.js';
+
 export type SessionProfile = 'client' | 'admin' | 'b2b_pending' | 'sensitive_elevation';
 
 export interface SessionPolicy {
@@ -14,6 +16,17 @@ const POLICIES: Record<SessionProfile, SessionPolicy> = {
   b2b_pending: { inactiveMs: 60 * MINUTE, absoluteMs: 12 * HOUR },
   sensitive_elevation: { inactiveMs: 15 * MINUTE, absoluteMs: 30 * MINUTE },
 };
+
+/** Rôles pour lesquels le second facteur est obligatoire (cahier §13.3). */
+export const MFA_REQUIRED_ROLES: readonly Role[] = [
+  'super_admin',
+  'finance_manager',
+  'compliance_manager',
+];
+
+export function requiresMfa(roles: readonly Role[]): boolean {
+  return roles.some((role) => MFA_REQUIRED_ROLES.includes(role));
+}
 
 export function sessionPolicy(profile: SessionProfile): SessionPolicy {
   return POLICIES[profile];

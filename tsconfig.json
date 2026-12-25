@@ -24,6 +24,9 @@
     },
     {
       "path": "./packages/pricing"
+    },
+    {
+      "path": "./apps/api"
     }
   ]
 }

@@ -1,0 +1,64 @@
+import { createTranslator, isLocale, localeToRoute, DEFAULT_LOCALE } from '@fanours/i18n';
+import type { Logger } from '@fanours/observability';
+
+export type MailKind =
+  | 'email_verification'
+  | 'password_reset'
+  | 'account_exists'
+  | 'password_changed';
+
+export interface MailMessage {
+  readonly kind: MailKind;
+  readonly to: string;
+  readonly locale: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+export interface Mailer {
+  send(message: MailMessage): Promise<void>;
+}
+
+const KEYS = {
+  email_verification: { name: 'verify', path: 'verify-email' },
+  password_reset: { name: 'reset', path: 'reset-password' },
+  account_exists: { name: 'exists', path: null },
+  password_changed: { name: 'changed', path: null },
+} as const;
+
+export function composeMail(
+  kind: MailKind,
+  to: string,
+  language: string,
+  appBaseUrl: string,
+  secrets: { token?: string; code?: string } = {},
+): MailMessage {
+  const locale = isLocale(language) ? language : DEFAULT_LOCALE;
+  const t = createTranslator(locale);
+  const { name, path } = KEYS[kind];
+  // Fragment : le jeton n'apparaît ni dans les journaux serveur ni dans le referrer.
+  const url =
+    path === null
+      ? ''
+      : new URL(`/${localeToRoute(locale)}/${path}#token=${secrets.token ?? ''}`, appBaseUrl).href;
+  return {
+    kind,
+    to,
+    locale,
+    subject: t(`auth.${name}.email.subject`),
+    text: t(`auth.${name}.email.body`, { url, code: secrets.code ?? '' }),
+  };
+}
+
+/**
+ * shortcut: aucun fournisseur d'e-mail branché, rien ne part. À remplacer avant
+ * toute mise en ligne. Le contenu n'est jamais journalisé : il porte les jetons.
+ */
+export function unconfiguredMailer(logger: Logger): Mailer {
+  return {
+    send: ({ kind }) => {
+      logger.warn({ event: 'mail.not_sent', kind }, 'aucun fournisseur d’e-mail configuré');
+      return Promise.resolve();
+    },
+  };
+}
