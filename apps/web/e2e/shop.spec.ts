@@ -51,6 +51,8 @@ test('parcourir, chercher, ajouter au panier puis commander', async ({ page }) =
   await expectNoOverflow(page, 'produit');
 
   await page.getByRole('link', { name: 'Voir le panier' }).click();
+  // La fiche produit a aussi un champ « Quantité » : attendre le panier avant de saisir.
+  await expect(page).toHaveURL(/\/fr\/panier$/);
   const saved = page.waitForResponse((response) => response.request().method() === 'PATCH');
   await field(page, 'Quantité').fill('30');
   await saved;
