@@ -29,7 +29,7 @@ const variants: Readonly<Record<ButtonVariant, string>> = {
   ghost:
     'border-transparent bg-transparent text-ink enabled:hover:border-primary enabled:hover:bg-accent',
   danger: 'border-error bg-error text-on-error enabled:hover:brightness-110',
-  link: 'border-transparent bg-transparent text-link underline underline-offset-4',
+  link: 'border-transparent bg-transparent text-ink underline underline-offset-4',
 };
 
 const sizes: Readonly<Record<ButtonSize, string>> = {
