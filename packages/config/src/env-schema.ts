@@ -50,7 +50,11 @@ export const envSchema = z
         '32 octets en base64 attendus',
       ),
     // Nombre de proxys de confiance devant l'API (X-Forwarded-For).
-    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+    // Vide vaut absent : Number('') donnerait un 0 silencieux.
+    TRUST_PROXY_HOPS: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(0).max(5).optional(),
+    ),
     LOG_HASH_KEY: z.string().min(32),
     CONSENT_SECRET: z.string().min(32),
     KMS_KEY_ARN: z.string().min(1),
@@ -82,6 +86,14 @@ export const envSchema = z
       });
     }
     if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'production') return;
+    // Oublié derrière un proxy, tous les clients partageraient une seule IP.
+    if (env.TRUST_PROXY_HOPS === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY_HOPS'],
+        message: `obligatoire en ${env.APP_ENV}`,
+      });
+    }
     for (const name of ['APP_BASE_URL', 'CDN_BASE_URL'] as const) {
       if (!/^https:/i.test(env[name])) {
         context.addIssue({
@@ -91,7 +103,8 @@ export const envSchema = z
         });
       }
     }
-  });
+  })
+  .transform((env) => ({ ...env, TRUST_PROXY_HOPS: env.TRUST_PROXY_HOPS ?? 0 }));
 
 export type Env = z.infer<typeof envSchema>;
 

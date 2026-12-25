@@ -167,10 +167,34 @@ describe('protocoles des URL', () => {
       APP_ENV,
       APP_BASE_URL: 'https://a.example',
       CDN_BASE_URL: 'https://cdn.example',
+      TRUST_PROXY_HOPS: '1',
     };
     expect(() => parseEnv(secure)).not.toThrow();
     for (const name of ['APP_BASE_URL', 'CDN_BASE_URL']) {
       expect(() => parseEnv({ ...secure, [name]: 'http://a.example' })).toThrow(new RegExp(name));
     }
+  });
+});
+
+describe('TRUST_PROXY_HOPS', () => {
+  const deployed = {
+    ...validEnv,
+    APP_BASE_URL: 'https://a.test',
+    CDN_BASE_URL: 'https://a.test/c',
+  };
+
+  it('vaut 0 par défaut en local et en test', () => {
+    expect(parseEnv(validEnv).TRUST_PROXY_HOPS).toBe(0);
+    expect(parseEnv({ ...validEnv, TRUST_PROXY_HOPS: '' }).TRUST_PROXY_HOPS).toBe(0);
+  });
+
+  it.each(['staging', 'production'])('est obligatoire en %s', (APP_ENV) => {
+    for (const TRUST_PROXY_HOPS of [undefined, '']) {
+      expect(() => parseEnv({ ...deployed, APP_ENV, TRUST_PROXY_HOPS })).toThrow(
+        /TRUST_PROXY_HOPS/,
+      );
+    }
+    expect(parseEnv({ ...deployed, APP_ENV, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
+    expect(parseEnv({ ...deployed, APP_ENV, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0);
   });
 });
