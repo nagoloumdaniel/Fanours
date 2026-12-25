@@ -4,6 +4,9 @@ import { DEPS, type AppDeps } from './common/deps.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import { CatalogAdminController } from './modules/catalog/catalog-admin.controller.js';
+import { CatalogController } from './modules/catalog/catalog.controller.js';
+import { CatalogService } from './modules/catalog/catalog.service.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
@@ -16,7 +19,13 @@ export class AppModule {
   static register(deps: AppDeps): DynamicModule {
     return {
       module: AppModule,
-      controllers: [AuthController, MfaController, AdminController],
+      controllers: [
+        AuthController,
+        MfaController,
+        AdminController,
+        CatalogController,
+        CatalogAdminController,
+      ],
       providers: [
         { provide: DEPS, useValue: deps },
         // Global : toute route exige une session complète, sauf annotation.
@@ -27,6 +36,7 @@ export class AppModule {
         RbacService,
         ApprovalService,
         MfaService,
+        CatalogService,
       ],
     };
   }

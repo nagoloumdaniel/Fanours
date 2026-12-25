@@ -44,6 +44,12 @@ function toApiError(error: unknown): ApiError {
   if (status === 404) return new ApiError('not_found');
   if (status === 413) return new ApiError('payload_too_large');
   if (typeof status === 'number' && status < 500) return new ApiError('validation_failed');
+  // Contraintes SQL : un refus métier, pas une panne. Le détail ne sort pas.
+  const sqlState = describe(error).code;
+  if (sqlState === '23505' || sqlState === '23503' || sqlState === '23P01') {
+    return new ApiError('conflict');
+  }
+  if (sqlState === '23514') return new ApiError('validation_failed');
   return new ApiError('internal_error');
 }
 
