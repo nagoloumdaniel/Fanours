@@ -943,3 +943,23 @@ Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : released
 | `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
 | `released_at` | timestamp with time zone | non | aucun |  |
 | `created_at` | timestamp with time zone | oui | `now()` |  |
+
+# Phase 3, parcours professionnel (migrations 0026 à 0029)
+
+Les migrations restent la source de vérité pour les types et les contraintes. Cette partie dit ce que chaque donnée signifie.
+
+| Table | Contenu | Règles principales | Suppression |
+|---|---|---|---|
+| `business_account` | Dossier professionnel, un par compte : raison sociale, nom commercial, pays, adresse, identifiant fiscal, téléphone, rôle, statut, groupe tarifaire, motif de revue | `UNIQUE (user_id)` ; « approuvé » et groupe tarifaire exigent une demande exécutée à deux | `CASCADE` avec le compte |
+| `business_document` | Description d'un justificatif : type, nom, type MIME réel, taille, empreinte, clé de stockage, état d'analyse (`not_scanned` ou `clean`) | 10 Mo au maximum ; le fichier est chiffré hors de la base | `CASCADE` avec le dossier |
+| `business_review_event` | Historique de la revue : auteur, action, note | Ajout seul | `CASCADE` avec le dossier |
+| `quote_revision` | Offre d'un devis : numéro, contenu figé (lignes, frais, total), motif, validité, rédacteur, expéditeur | Contenu jamais réécrit ; `sent_by <> created_by` ; `(quote_id, revision_no)` unique | `RESTRICT` |
+| `quote_message` | Échange sur un devis : auteur, texte, note interne | 1 à 2000 caractères ; ajout seul | `RESTRICT` |
+
+Colonnes ajoutées :
+
+1. `quote_request` : `updated_at` ; statuts `submitted`, `sent`, `negotiating`, `rejected`, `converted`, `closed`. « Expiré » se calcule à la lecture.
+2. `orders` : `quote_id` (unique), `quote_revision_id`, `payment_terms`.
+3. `customer_price_rule` : `price_group` ; chaque règle vise un client ou un groupe, jamais les deux.
+
+Conservation : aucune durée n'est décidée pour les justificatifs ni pour les échanges.

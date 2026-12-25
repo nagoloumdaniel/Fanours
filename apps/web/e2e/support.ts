@@ -2,7 +2,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const PASSWORD = 'un mot de passe solide';
 export const newEmail = (name: string) => `${name}-${randomUUID().slice(0, 8)}@exemple.fr`;
@@ -168,4 +168,48 @@ export async function expectStillOnHover(page: Page, label: string) {
   }
   await page.mouse.move(0, 0);
   expect.soft(moved).toEqual([]);
+}
+
+export interface Staff {
+  readonly api: APIRequestContext;
+  post(path: string, body?: unknown): Promise<{ status: number; data: Record<string, unknown> }>;
+  get(path: string): Promise<Record<string, unknown>>;
+}
+
+/** Compte d'équipe avec second facteur, comme le fait l'exploitant. */
+export async function staff(
+  create: () => Promise<APIRequestContext>,
+  role = 'finance_manager',
+): Promise<Staff> {
+  const api = await create();
+  const email = newEmail('equipe');
+  let csrf = '';
+  const post = async (path: string, body: unknown = {}) => {
+    const response = await api.post(`/api/v1/${path}`, {
+      data: body as object,
+      headers: csrf ? { 'x-csrf-token': csrf } : {},
+    });
+    const payload = (await response.json()) as { data?: Record<string, unknown> };
+    const data = payload.data ?? {};
+    if (typeof data['csrfToken'] === 'string') csrf = data['csrfToken'];
+    return { status: response.status(), data };
+  };
+  await post('auth/signup', { email, password: PASSWORD, locale: 'fr-FR' });
+  const { link } = await lastMail(email, 'email_verification');
+  const token = link.split('#token=')[1];
+  expect((await post('auth/verify-email', { token, password: PASSWORD })).status).toBe(200);
+  grantRole(email, role);
+  await post('auth/signin', { email, password: PASSWORD });
+  // Un compte qui a un rôle n'enrôle son second facteur qu'avec le jeton de l'exploitant.
+  const enrolled = await post('mfa/enroll', {
+    password: PASSWORD,
+    enrollmentToken: operatorToken(email),
+  });
+  const confirmed = await post('mfa/enroll/confirm', {
+    code: totp(enrolled.data['secret'] as string),
+  });
+  expect(confirmed.status).toBe(200);
+  const get = async (path: string) =>
+    ((await (await api.get(`/api/v1/${path}`)).json()) as { data: Record<string, unknown> }).data;
+  return { api, post, get };
 }
