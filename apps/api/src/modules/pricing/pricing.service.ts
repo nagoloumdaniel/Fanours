@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   adminActionApproval,
   appendOutboxEvent,
@@ -62,6 +62,10 @@ export class PricingService {
 
   async tiers(productId: string, currency: CurrencyCode) {
     await assertCurrency(this.deps.db, currency);
+    const activeVariants = this.deps.db
+      .select({ id: productVariant.id })
+      .from(productVariant)
+      .where(and(eq(productVariant.productId, productId), eq(productVariant.isActive, true)));
     const rows = await this.deps.db
       .select()
       .from(priceTier)
@@ -69,6 +73,7 @@ export class PricingService {
         and(
           eq(priceTier.productId, productId),
           eq(priceTier.currency, currency),
+          or(isNull(priceTier.variantId), inArray(priceTier.variantId, activeVariants)),
           current(priceTier),
         ),
       )

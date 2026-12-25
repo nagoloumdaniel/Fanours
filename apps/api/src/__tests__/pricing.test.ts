@@ -123,6 +123,23 @@ describe('changements de prix à double contrôle', () => {
     ]);
   });
 
+  it('ne publie pas la grille d’une variante désactivée', async () => {
+    const created = await requester.post(`/v1/admin/products/${item.id}/variants`, {
+      sku: 'CUP-1-OFF',
+    });
+    const variantId = idOf(created);
+    await change(grid(800, { variantId }));
+    const listed = async () =>
+      dataOf<{ tiers: { variantId: string | null }[] }>(
+        await new Client(h).get(`/v1/products/${item.slug}/tiers`),
+      ).tiers.filter((tier) => tier.variantId === variantId);
+    expect(await listed()).toHaveLength(2);
+    await requester.call('PATCH', `/v1/admin/products/${item.id}/variants/${variantId}`, {
+      isActive: false,
+    });
+    expect(await listed()).toHaveLength(0);
+  });
+
   it('refuse une devise fermée, et l’ouvre par une donnée', async () => {
     const url = `/v1/products/${item.slug}/tiers?currency=GBP`;
     expect((await new Client(h).get(url)).status).toBe(400);
