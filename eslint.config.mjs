@@ -35,7 +35,11 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['packages/db/*.config.ts', 'apps/api/*.config.ts'],
+          allowDefaultProject: [
+            'packages/db/*.config.ts',
+            'apps/api/*.config.ts',
+            'playwright.config.ts',
+          ],
           defaultProject: 'tsconfig.base.json',
         },
         tsconfigRootDir: import.meta.dirname,
