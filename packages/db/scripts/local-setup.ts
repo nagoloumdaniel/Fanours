@@ -1,6 +1,7 @@
 // Base locale : migrations, compte de connexion de l'application, données de référence.
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
+import { seedDemoCatalog } from '../src/demo-seed.js';
 import { migrate } from '../src/migrate-core.js';
 import { seed } from '../src/seed.js';
 
@@ -37,6 +38,8 @@ async function main(): Promise<void> {
     await pool.end();
   }
   await seed(ownerUrl);
+  // Données fictives : jamais hors du poste local (les tests E2E partent d'un catalogue vide).
+  if (process.env['APP_ENV'] === 'local') await seedDemoCatalog(ownerUrl);
 }
 
 main().catch((error: unknown) => {
