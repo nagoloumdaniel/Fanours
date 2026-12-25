@@ -24,7 +24,11 @@ export interface Session {
 /** Appel à l'API, sur la même origine. Aucune réponse n'est mise en cache. */
 export async function api<T>(
   path: string,
-  { body, csrf, method }: { body?: unknown; csrf?: string; method?: 'PATCH' | 'DELETE' } = {},
+  {
+    body,
+    csrf,
+    method,
+  }: { body?: unknown; csrf?: string; method?: 'PATCH' | 'PUT' | 'DELETE' } = {},
 ): Promise<T> {
   let response: Response;
   let payload: unknown;

@@ -209,3 +209,54 @@ export interface QuoteRequest {
   readonly createdAt: string;
   readonly items: number;
 }
+
+export interface PaymentState {
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly orderStatus: string;
+  readonly currency: string;
+  readonly totalMinor: number;
+  readonly refundedMinor: number;
+  readonly sandbox: boolean;
+  readonly payable: boolean;
+  readonly retryable: boolean;
+  readonly payment: { readonly id: string; readonly status: string } | null;
+}
+
+export interface SandboxPayment {
+  readonly id: string;
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly status: string;
+  readonly currency: string;
+  readonly amountMinor: number;
+}
+
+export interface Invoice {
+  readonly id: string;
+  readonly number: string;
+  readonly type: 'receipt' | 'credit_note';
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly currency: string;
+  readonly totalMinor: number;
+  readonly issuedAt: string;
+}
+
+export interface Notice {
+  readonly id: string;
+  readonly type: 'payment_succeeded' | 'payment_failed' | 'refund_succeeded' | 'order_expired';
+  readonly orderId: string;
+  readonly orderNumber: string;
+  readonly amountMinor: number;
+  readonly currency: string;
+  readonly read: boolean;
+  readonly createdAt: string;
+}
+
+export interface Preference {
+  readonly type: Notice['type'];
+  readonly channel: 'in_app' | 'email';
+  readonly enabled: boolean;
+  readonly locked: boolean;
+}

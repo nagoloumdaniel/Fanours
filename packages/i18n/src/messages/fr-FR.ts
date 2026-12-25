@@ -476,8 +476,7 @@ export const frFR = {
   'order.status.refund_pending': 'Remboursement en cours',
   'order.status.partially_refunded': 'Partiellement remboursée',
   'order.status.refunded': 'Remboursée',
-  'order.hold':
-    'Le stock est réservé jusqu’au {date}. Le paiement en ligne n’est pas encore ouvert.',
+  'order.hold': 'Le stock est réservé jusqu’au {date}. Payez avant cette échéance.',
   'order.missing.title': 'Commande introuvable',
   'orders.quotes.title': 'Demandes de devis',
   'quote.status.submitted': 'Envoyée',

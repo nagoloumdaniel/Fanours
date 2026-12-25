@@ -64,7 +64,7 @@ async function expectNoOverflow(page: Page, path: string) {
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
-test('parcourir, chercher, ajouter au panier puis commander sans payer', async ({ page }) => {
+test('parcourir, chercher, ajouter au panier puis commander', async ({ page }) => {
   await page.goto('/fr');
   await expect(page.getByRole('heading', { name: 'Catégories' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Produits mis en avant' })).toBeVisible();
@@ -127,7 +127,7 @@ test('parcourir, chercher, ajouter au panier puis commander sans payer', async (
   await page.getByRole('link', { name: 'Voir la commande' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/FO-\d{4}-\d{6}/);
   await expect(page.getByText('En attente de paiement')).toBeVisible();
-  await expect(page.getByRole('button', { name: /payer/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /payer/i })).toHaveCount(1);
   await expectNoOverflow(page, 'commande');
 
   await page.goto('/fr/commandes');
@@ -170,4 +170,43 @@ test('pages de la boutique dans les trois langues, sans débordement', async ({ 
     }
   }
   expect((await page.goto('/fr/produits/inconnu'))?.status()).toBe(404);
+});
+
+test('payer au bac à sable : refus, relance, reçu et notification', async ({ page }) => {
+  const email = newEmail('paiement');
+  await account(page, email);
+  await page.goto('/fr/login');
+  await signIn(page, email);
+  await expect(page).toHaveURL(/\/fr\/account$/);
+  await addMug(page);
+  await page.goto('/fr/checkout');
+  await fillAddress(page, /Pays fictif/);
+  await expect(page.getByText('DAP ·')).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Je paierai les droits et taxes à l’arrivée.' }).check();
+  await page.getByRole('checkbox', { name: 'J’accepte les conditions de vente.' }).check();
+  await click(page, 'Enregistrer la commande');
+  await page.getByRole('link', { name: 'Voir la commande' }).click();
+
+  await click(page, 'Payer');
+  await expect(page.getByRole('note')).toContainText('Bac à sable');
+  await expectNoOverflow(page, 'paiement');
+  await click(page, 'Simuler un refus');
+  await expect(page.getByRole('heading', { name: 'Paiement non abouti' })).toBeVisible();
+  await click(page, 'Réessayer le paiement');
+  await click(page, 'Payer');
+  await click(page, 'Simuler un paiement accepté');
+  await expect(page.getByRole('heading', { name: 'Paiement confirmé' })).toBeVisible();
+  await expectNoOverflow(page, 'résultat');
+
+  await page.goto('/fr/factures');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /^Télécharger RC-/ }).click();
+  expect((await download).suggestedFilename()).toMatch(/^RC-\d{4}-\d{6}\.pdf$/);
+  await expectNoOverflow(page, 'factures');
+
+  await page.goto('/fr/notifications');
+  await expect(page.getByRole('heading', { name: 'Paiement reçu' })).toBeVisible();
+  await click(page, 'Tout marquer comme lu');
+  await expect(page.getByRole('status').filter({ hasText: /non lue/ })).toContainText('0');
+  await expectNoOverflow(page, 'notifications');
 });

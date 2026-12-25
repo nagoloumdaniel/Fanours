@@ -72,6 +72,12 @@ export function AccountPage() {
         <Link href={pathFor(locale, 'account/adresses')} className={buttonClass('secondary')}>
           {t('address.title')}
         </Link>
+        <Link href={pathFor(locale, 'factures')} className={buttonClass('secondary')}>
+          {t('account.invoices')}
+        </Link>
+        <Link href={pathFor(locale, 'notifications')} className={buttonClass('secondary')}>
+          {t('account.notifications')}
+        </Link>
       </nav>
       <div className="flex flex-wrap gap-3">
         {!mfaEnabled && (

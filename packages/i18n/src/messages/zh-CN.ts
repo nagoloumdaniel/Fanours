@@ -459,7 +459,7 @@ export const zhCN: Messages = {
   'order.status.refund_pending': '退款处理中',
   'order.status.partially_refunded': '部分退款',
   'order.status.refunded': '已退款',
-  'order.hold': '库存保留至 {date}。在线支付尚未开放。',
+  'order.hold': '库存保留至 {date}。请在此之前完成付款。',
   'order.missing.title': '未找到订单',
   'orders.quotes.title': '报价申请',
   'quote.status.submitted': '已提交',

@@ -470,7 +470,7 @@ export const en: Messages = {
   'order.status.refund_pending': 'Refund in progress',
   'order.status.partially_refunded': 'Partly refunded',
   'order.status.refunded': 'Refunded',
-  'order.hold': 'Stock is held until {date}. Online payment is not open yet.',
+  'order.hold': 'Stock is held until {date}. Pay before that date.',
   'order.missing.title': 'Order not found',
   'orders.quotes.title': 'Quote requests',
   'quote.status.submitted': 'Sent',

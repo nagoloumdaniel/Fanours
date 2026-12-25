@@ -7,11 +7,19 @@ import Link from 'next/link';
 import { pathFor } from '@/lib/locale';
 import { useSession } from '@/lib/session';
 import { useFormats, useResource } from '@/lib/shop';
-import type { OrderDetail, OrderSummary, QuoteRequest } from '@/lib/shop-types';
+import type {
+  Invoice,
+  OrderDetail,
+  OrderSummary,
+  PaymentState,
+  QuoteRequest,
+} from '@/lib/shop-types';
 import { useCountries } from '@/lib/countries';
 import { AddressLines } from '../shop/address-form';
 import { Failed, Loading } from '../shop/states';
 import { Totals } from '../shop/totals';
+import { InvoiceList } from '../shop/invoice-list';
+import { PayActions } from '../shop/pay-actions';
 import { LinkState } from './link-state';
 
 const useCustomer = () => useSession((found) => found.state === 'authenticated');
@@ -132,6 +140,9 @@ export function OrderPage({ id }: { readonly id: string }) {
   const { session, failed, retry } = useCustomer();
   const order = useResource<OrderDetail>(session ? `orders/${encodeURIComponent(id)}` : null);
   const data = order.data;
+  const path = session ? encodeURIComponent(id) : null;
+  const payment = useResource<PaymentState>(path && `orders/${path}/payment`);
+  const invoices = useResource<{ invoices: Invoice[] }>(path && `invoices?order=${path}`);
   const back = (
     <Link
       href={pathFor(locale, 'commandes')}
@@ -174,6 +185,17 @@ export function OrderPage({ id }: { readonly id: string }) {
             {t('order.hold', { date: date(data.holdExpiresAt) })}
           </p>
         )}
+        {session && payment.data && (
+          <PayActions
+            state={payment.data}
+            csrf={session.csrfToken}
+            onChange={(next) => {
+              payment.set(next);
+              order.reload();
+            }}
+          />
+        )}
+        {payment.code && <Failed code={payment.code} onRetry={payment.reload} />}
       </header>
 
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
@@ -218,6 +240,15 @@ export function OrderPage({ id }: { readonly id: string }) {
         <p className="m-0 text-sm text-muted">
           {t('import.documents')} : {data.documents.join(', ')}
         </p>
+      )}
+
+      {session && invoices.data && invoices.data.invoices.length > 0 && (
+        <section aria-labelledby="invoices-title" className="flex flex-col gap-3">
+          <h2 id="invoices-title" className="m-0 text-lg">
+            {t('invoices.title')}
+          </h2>
+          <InvoiceList invoices={invoices.data.invoices} csrf={session.csrfToken} />
+        </section>
       )}
 
       <div className="grid gap-6 sm:grid-cols-2">

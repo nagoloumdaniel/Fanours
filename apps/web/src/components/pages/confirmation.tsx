@@ -12,7 +12,7 @@ import type { OrderDetail } from '@/lib/shop-types';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
 
-/** Ce qui vient d'être enregistré. Rien n'est dit « payé » : le paiement n'est pas ouvert. */
+/** Ce qui vient d'être enregistré. Rien n'est dit « payé » ici : le paiement se suit sur sa page. */
 export function ConfirmationPage() {
   const { locale, t } = useI18n();
   const { money, date } = useFormats();
