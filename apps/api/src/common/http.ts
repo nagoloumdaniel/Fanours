@@ -1,3 +1,4 @@
+import { isIPv6 } from 'node:net';
 import { newCorrelationId } from '@fanours/observability';
 import type { NextFunction, Request, Response } from 'express';
 import type { z } from 'zod';
@@ -34,12 +35,27 @@ export interface Client {
   readonly userAgent: string | null;
 }
 
+/** Un abonné IPv6 dispose d'un /64 entier : c'est lui l'unité à limiter. */
+export function networkOf(ip: string): string {
+  const address = ip.split('%')[0] ?? ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  if (mapped !== undefined) return mapped;
+  if (!isIPv6(address)) return address;
+  const [head = '', tail] = address.split('::');
+  const left = head.split(':').filter(Boolean);
+  const right = (tail ?? '').split(':').filter(Boolean);
+  const zeros = tail === undefined ? 0 : 8 - left.length - right.length;
+  const groups = [...left, ...Array<string>(Math.max(zeros, 0)).fill('0'), ...right];
+  const prefix = groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16));
+  return `${prefix.join(':')}/64`;
+}
+
 export function clientOf(request: Request, logHashKey: string): Client {
   const ip = request.ip ?? 'unknown';
   return {
     correlationId: request.correlationId,
     ip,
-    ipHash: hmac(logHashKey, ip),
+    ipHash: hmac(logHashKey, networkOf(ip)),
     userAgent: request.get('user-agent')?.slice(0, 255) ?? null,
   };
 }

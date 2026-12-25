@@ -41,3 +41,48 @@ export async function rateLimit(redis: Redis, key: string, rule: RateRule): Prom
   )) as number;
   if (retryAfter > 0) throw new ApiError('rate_limited', retryAfter);
 }
+
+// Au-delà de 5 essais, un seul essai par créneau ; le délai double jusqu'à 60 s.
+const ACCOUNT_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+local tries = tonumber(redis.call('GET', KEYS[2]) or '0')
+if tries >= 5 then
+  local left = redis.call('PTTL', KEYS[3])
+  if left > 0 then return math.ceil(left / 1000) end
+  redis.call('SET', KEYS[3], 1, 'PX', math.min(2 ^ (tries - 4), 60) * 1000)
+end
+redis.call('INCR', KEYS[2])
+redis.call('EXPIRE', KEYS[2], 3600)
+return -1
+`;
+
+const KNOWN_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Limite par compte, contre une attaque répartie sur beaucoup d'adresses. Pas de
+ * verrou : le délai reste court, et une adresse d'où le titulaire s'est déjà
+ * connecté n'est pas concernée, un tiers ne peut donc pas l'enfermer dehors.
+ * Renvoie vrai si l'essai a été compté.
+ */
+export async function accountDelay(redis: Redis, account: string, ip: string): Promise<boolean> {
+  const retryAfter = (await redis.eval(
+    ACCOUNT_SCRIPT,
+    3,
+    `known:${account}:${ip}`,
+    `tries:${account}`,
+    `slot:${account}`,
+  )) as number;
+  if (retryAfter > 0) throw new ApiError('rate_limited', retryAfter);
+  return retryAfter < 0;
+}
+
+/** Après un succès : l'essai ne compte pas et l'adresse devient connue. */
+export async function rememberSource(
+  redis: Redis,
+  account: string,
+  ip: string,
+  counted = false,
+): Promise<void> {
+  if (counted) await redis.decr(`tries:${account}`);
+  await redis.set(`known:${account}:${ip}`, '1', 'EX', KNOWN_SECONDS);
+}

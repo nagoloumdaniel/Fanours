@@ -16,7 +16,13 @@ import { ApiError } from '../../common/errors.js';
 import type { Client } from '../../common/http.js';
 import { composeMail, type MailKind } from '../../common/mailer.js';
 import { hashPassword, verifyPassword } from '../../common/password.js';
-import { RATE_LIMITS, rateLimit, type RateRule } from '../../common/rate-limit.js';
+import {
+  accountDelay,
+  RATE_LIMITS,
+  rateLimit,
+  rememberSource,
+  type RateRule,
+} from '../../common/rate-limit.js';
 import type { SignUpInput, VerifyEmailInput } from './contracts.js';
 import { createSession, revokeSessions, type NewSession, type SessionContext } from './sessions.js';
 
@@ -100,6 +106,8 @@ export class AuthService {
     await rateLimit(redis, `login-ip:${client.ipHash}`, RATE_LIMITS.loginIp);
     await rateLimit(redis, `login:${client.ipHash}:${this.keyOf(email)}`, RATE_LIMITS.login);
 
+    const counted = await accountDelay(redis, this.keyOf(email), client.ipHash);
+
     const account = await this.findByEmail(db, email);
     const valid = await verifyPassword(account?.passwordHash ?? null, password);
     // Non vérifié ou suspendu : même réponse qu'un mauvais mot de passe, sinon
@@ -112,6 +120,7 @@ export class AuthService {
       });
       throw new ApiError('invalid_credentials');
     }
+    await rememberSource(redis, this.keyOf(email), client.ipHash, counted);
     const created = await createSession(db, account.id, client);
     await writeAudit(db, this.event('auth.signin', account.id, client));
     return created;
@@ -190,6 +199,8 @@ export class AuthService {
       return updated;
     });
     if (!account) throw new ApiError('invalid_token');
+    // Sortie de secours d'un titulaire ralenti depuis une nouvelle adresse.
+    await rememberSource(this.deps.redis, this.keyOf(account.email.toLowerCase()), client.ipHash);
     this.send('password_changed', account.email, account.locale);
   }
 
