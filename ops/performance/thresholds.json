@@ -1,9 +1,9 @@
 {
   "catalogue": {
-    "path": "/v1/search?locale=fr-FR",
+    "path": "/v1/categories?locale=fr-FR",
     "p95_ms": 400,
     "error_rate": 0.01,
-    "requests": 100,
+    "requests": 200,
     "concurrency": 20
   },
   "search": {
