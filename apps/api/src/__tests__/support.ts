@@ -226,6 +226,6 @@ export async function enroll(harness: Harness, email: string) {
   return { client, secret, recoveryCodes: confirmed.body.data.recoveryCodes };
 }
 
-/** Ce que fait l'exploitant avec le script `mfa:token`, connexion propriétaire. */
+/** Ce que fait l'exploitant avec `pnpm auth:mfa-token`, connexion propriétaire. */
 export const enrollmentToken = (harness: Harness, email: string) =>
   issueMfaEnrollmentToken(createDb(harness.owner), email);

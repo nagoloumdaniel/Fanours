@@ -61,3 +61,49 @@ describe('limites de connexion', () => {
     expect(again.status).toBe(200);
   });
 });
+
+describe('limites des e-mails de réinitialisation et de renvoi', () => {
+  let harness: Harness;
+  beforeAll(async () => {
+    harness = await startHarness();
+  });
+  afterAll(async () => {
+    await harness.stop();
+  });
+
+  const mailsTo = (email: string) => harness.mails.filter((mail) => mail.to === email).length;
+  /** Laisse passer les cinq minutes entre deux e-mails. */
+  const endCooldown = async () => {
+    const keys = await harness.redis.keys('mailed:*');
+    if (keys.length > 0) await harness.redis.del(...keys);
+  };
+
+  it.each([
+    ['/v1/auth/password/forgot', 'oubli@example.test', registerVerified],
+    [
+      '/v1/auth/verify-email/resend',
+      'renvoi@example.test',
+      (h: Harness, email: string) =>
+        new Client(h).post('/v1/auth/signup', { email, password: PASSWORD }),
+    ],
+  ])('un tiers ne bloque pas la victime sur %s', async (path, email, create) => {
+    await create(harness, email);
+    const attacker = new Client(harness);
+    for (let i = 0; i < 3; i += 1) await attacker.post(path, { email });
+    expect((await attacker.post(path, { email })).status).toBe(429);
+    await endCooldown();
+    const before = mailsTo(email);
+    expect((await new Client(harness).post(path, { email })).status).toBe(202);
+    expect(mailsTo(email)).toBe(before + 1);
+  });
+
+  it('n’envoie pas deux e-mails coup sur coup à la même adresse', async () => {
+    const email = 'rafale@example.test';
+    await registerVerified(harness, email);
+    const before = mailsTo(email);
+    const first = await new Client(harness).post('/v1/auth/password/forgot', { email });
+    const second = await new Client(harness).post('/v1/auth/password/forgot', { email });
+    expect(second.status).toBe(first.status);
+    expect(mailsTo(email)).toBe(before + 1);
+  });
+});

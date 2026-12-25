@@ -26,6 +26,8 @@ import {
 import type { SignUpInput, VerifyEmailInput } from './contracts.js';
 import { createSession, revokeSessions, type NewSession, type SessionContext } from './sessions.js';
 
+const MAIL_COOLDOWN_SECONDS = 5 * 60;
+
 type Purpose = 'email_verification' | 'password_reset';
 
 const TTL_MS: Record<Purpose, number> = {
@@ -79,9 +81,10 @@ export class AuthService {
   }
 
   async resendVerification(email: string, client: Client): Promise<void> {
-    await this.limitEmail('resend', email, client, RATE_LIMITS.signup);
+    await this.limitRequester('resend', email, client, RATE_LIMITS.signup);
     const account = await this.findByEmail(this.deps.db, email);
     if (!account || account.emailVerifiedAt || account.status !== 'active') return;
+    if (!(await this.mayMail('resend', email))) return;
     const secrets = await this.deps.db.transaction((tx) =>
       this.issueToken(tx, account.id, 'email_verification'),
     );
@@ -160,9 +163,10 @@ export class AuthService {
   }
 
   async forgotPassword(email: string, client: Client): Promise<void> {
-    await this.limitEmail('reset', email, client, RATE_LIMITS.reset);
+    await this.limitRequester('reset', email, client, RATE_LIMITS.reset);
     const account = await this.findByEmail(this.deps.db, email);
     if (!account || account.status !== 'active') return;
+    if (!(await this.mayMail('reset', email))) return;
     const secrets = await this.deps.db.transaction(async (tx) => {
       const issued = await this.issueToken(tx, account.id, 'password_reset');
       await writeAudit(tx, this.event('password.reset_requested', account.id, client));
@@ -245,6 +249,21 @@ export class AuthService {
   private async limitEmail(scope: string, email: string, client: Client, rule: RateRule) {
     await rateLimit(this.deps.redis, `${scope}-ip:${client.ipHash}`, RATE_LIMITS.emailIp);
     await rateLimit(this.deps.redis, `${scope}:${this.keyOf(email)}`, rule);
+  }
+
+  /**
+   * Limite par couple adresse et source : un tiers qui l'épuise ne bloque pas
+   * le titulaire. La boîte visée est protégée par `mayMail`.
+   */
+  private async limitRequester(scope: string, email: string, client: Client, rule: RateRule) {
+    await rateLimit(this.deps.redis, `${scope}-ip:${client.ipHash}`, RATE_LIMITS.emailIp);
+    await rateLimit(this.deps.redis, `${scope}:${this.keyOf(email)}:${client.ipHash}`, rule);
+  }
+
+  /** Au plus un e-mail par adresse et par usage toutes les cinq minutes, sans erreur. */
+  private async mayMail(scope: string, email: string): Promise<boolean> {
+    const key = `mailed:${scope}:${this.keyOf(email)}`;
+    return (await this.deps.redis.set(key, '1', 'EX', MAIL_COOLDOWN_SECONDS, 'NX')) !== null;
   }
 
   private async findByEmail(db: AppDeps['db'] | Transaction, email: string) {
