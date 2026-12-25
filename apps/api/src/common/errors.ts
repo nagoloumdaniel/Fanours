@@ -8,7 +8,6 @@ const STATUS: Record<ApiErrorCode, number> = {
   validation_failed: 400,
   unauthenticated: 401,
   invalid_credentials: 401,
-  email_not_verified: 403,
   invalid_token: 400,
   session_expired: 401,
   forbidden: 403,

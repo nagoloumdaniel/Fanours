@@ -2,7 +2,6 @@ export const API_ERROR_CODES = [
   'validation_failed',
   'unauthenticated',
   'invalid_credentials',
-  'email_not_verified',
   'invalid_token',
   'session_expired',
   'forbidden',

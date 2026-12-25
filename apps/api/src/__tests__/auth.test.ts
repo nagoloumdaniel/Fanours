@@ -44,12 +44,23 @@ describe('inscription et vérification', () => {
     expect(account?.password_hash).toMatch(/^\$argon2id\$v=19\$m=65536,/);
   });
 
-  it('refuse la connexion tant que l’adresse n’est pas vérifiée', async () => {
-    const good = await signIn(harness, 'ada@example.test');
-    expect(good.reply.status).toBe(403);
-    expect(good.reply.body.error.code).toBe('email_not_verified');
-    const bad = await signIn(harness, 'ada@example.test', 'mauvais mot de passe');
-    expect(bad.reply.status).toBe(401);
+  it('refuse la connexion non vérifiée comme un mauvais mot de passe', async () => {
+    const unverified = await signIn(harness, 'ada@example.test');
+    const wrong = await signIn(harness, 'ada@example.test', 'mauvais mot de passe');
+    expect(unverified.reply.status).toBe(401);
+    expect(wrong.reply.status).toBe(401);
+    expect(unverified.reply.body.error.code).toBe(wrong.reply.body.error.code);
+  });
+
+  it('ne révèle pas par inscription puis connexion qu’une adresse était prise', async () => {
+    await registerVerified(harness, 'prise@example.test');
+    const password = 'mot de passe du curieux';
+    const probe = async (email: string) => {
+      const signup = await new Client(harness).post('/v1/auth/signup', { email, password });
+      const login = (await signIn(harness, email, password)).reply;
+      return [signup.status, signup.body.data, login.status, login.body.error.code];
+    };
+    expect(await probe('prise@example.test')).toEqual(await probe('libre@example.test'));
   });
 
   it('vérifie par le lien, une seule fois', async () => {

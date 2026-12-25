@@ -73,8 +73,8 @@ export const frFR = {
     'Le mot de passe de votre compte vient de changer. Sans action de votre part, réinitialisez-le immédiatement.',
   'error.validation_failed': 'Certaines informations sont invalides.',
   'error.unauthenticated': 'Connectez-vous pour continuer.',
-  'error.invalid_credentials': 'Adresse e-mail ou mot de passe incorrect.',
-  'error.email_not_verified': 'Confirmez votre adresse e-mail avant de vous connecter.',
+  'error.invalid_credentials':
+    'Adresse e-mail ou mot de passe incorrect, ou adresse non confirmée.',
   'error.invalid_token': 'Ce lien ou ce code n’est plus valide. Demandez-en un nouveau.',
   'error.session_expired': 'Votre session a expiré. Reconnectez-vous.',
   'error.forbidden': 'Vous n’avez pas accès à cette action.',

@@ -102,7 +102,9 @@ export class AuthService {
 
     const account = await this.findByEmail(db, email);
     const valid = await verifyPassword(account?.passwordHash ?? null, password);
-    if (!account || !valid || account.status !== 'active') {
+    // Non vérifié ou suspendu : même réponse qu'un mauvais mot de passe, sinon
+    // « inscription puis connexion » révèle qu'une adresse était déjà prise.
+    if (!account || !valid || account.status !== 'active' || !account.emailVerifiedAt) {
       await writeAudit(db, {
         ...this.event('auth.signin', account?.id, client),
         objectId: account?.id ?? this.keyOf(email),
@@ -110,9 +112,6 @@ export class AuthService {
       });
       throw new ApiError('invalid_credentials');
     }
-    // Révélé seulement à qui connaît le mot de passe.
-    if (!account.emailVerifiedAt) throw new ApiError('email_not_verified');
-
     const created = await createSession(db, account.id, client);
     await writeAudit(db, this.event('auth.signin', account.id, client));
     return created;
