@@ -9,7 +9,6 @@ import type { Product, Tier } from '@/lib/shop-types';
 
 // Le slug vient de la base : le refus par défaut du segment de langue ne vaut pas ici.
 export const dynamicParams = true;
-export const revalidate = 60;
 
 const SITE_URL = process.env['APP_BASE_URL'] ?? 'https://fanours.nagoloum.dev';
 

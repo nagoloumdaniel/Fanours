@@ -3,8 +3,6 @@ import { localeOf, type LocaleParams } from '@/lib/locale';
 import { publicApi } from '@/lib/server-api';
 import type { Category, SearchItem, Slide } from '@/lib/shop-types';
 
-export const revalidate = 60;
-
 export default async function Page({ params }: LocaleParams) {
   const locale = await localeOf(params);
   // L'accueil reste lisible si le catalogue ne répond pas.

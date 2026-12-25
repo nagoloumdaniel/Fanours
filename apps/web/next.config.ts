@@ -12,7 +12,7 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
 ];
 
-// La CSP exige un nonce par requête : elle arrive avec le middleware de la tâche 13.
+// La CSP, avec son nonce par requête, est posée par le middleware.
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,

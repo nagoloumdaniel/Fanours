@@ -5,6 +5,8 @@ import {
   routeToLocale,
 } from '@fanours/i18n';
 import { NextResponse, type NextRequest } from 'next/server';
+import { contentSecurityPolicy } from './lib/csp';
+import { isPrivatePath } from './lib/private-routes';
 import { pageRetryAfter, visitorOf } from './lib/visitor-limit';
 
 /** Ajoute la langue du navigateur aux adresses qui n'en ont pas. Jamais d'après l'IP. */
@@ -24,11 +26,29 @@ export function middleware(request: NextRequest): NextResponse {
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': String(retryAfter) },
     });
   }
-  if (routed !== null) return NextResponse.next();
+  if (routed !== null) return page(request, pathname);
 
   const url = request.nextUrl.clone();
   url.pathname = `/${localeToRoute(locale)}${pathname === '/' ? '' : pathname}`;
   return NextResponse.redirect(url);
+}
+
+/** Un nonce par requête : Next le lit dans l'en-tête et le pose sur ses propres scripts. */
+function page(request: NextRequest, pathname: string): NextResponse {
+  const nonce = btoa(crypto.randomUUID());
+  const policy = contentSecurityPolicy(nonce, {
+    dev: process.env.NODE_ENV === 'development',
+    https: (request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol).startsWith(
+      'https',
+    ),
+  });
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('content-security-policy', policy);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set('Content-Security-Policy', policy);
+  if (isPrivatePath(pathname)) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
 }
 
 export const config = { matcher: ['/((?!api|_next|.*\\..*).*)'] };
