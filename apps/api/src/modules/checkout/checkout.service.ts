@@ -421,7 +421,6 @@ export class CheckoutService {
       documents: string[];
       shippingAddress: Address;
       billingAddress: Address;
-      holdExpiresAt: string;
     };
     const minor = (value: string) => numericToMinor(value, row.currency);
     return {
@@ -444,7 +443,8 @@ export class CheckoutService {
       documents: kept.documents,
       shippingAddress: kept.shippingAddress,
       billingAddress: kept.billingAddress,
-      holdExpiresAt: kept.holdExpiresAt,
+      // Recalculée : une relance du paiement rouvre le délai.
+      holdExpiresAt: new Date(row.placedAt!.getTime() + ORDER_HOLD_SECONDS * 1000).toISOString(),
       events: events.map((event) => ({
         status: event.toStatus as OrderStatus,
         at: event.occurredAt.toISOString(),

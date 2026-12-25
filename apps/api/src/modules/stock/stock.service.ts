@@ -32,6 +32,8 @@ export interface ReserveInput {
   readonly idempotencyKey: string;
   readonly correlationId: string;
   readonly ttlSeconds?: number;
+  /** Le panier est déjà devenu une commande : sa fermeture n'empêche pas la reprise. */
+  readonly ordered?: boolean;
 }
 
 export type ReserveResult =
@@ -128,10 +130,18 @@ export class StockService {
     return this.end(reservationId, cartId, 'converted', correlationId);
   }
 
+  /** Comme `convert`, dans la transaction appelante. */
+  async convertIn(tx: Transaction, reservationId: string, cartId: string, correlationId: string) {
+    return this.endIn(tx, reservationId, cartId, 'converted', correlationId);
+  }
+
   private async assertReservable(tx: Transaction, input: ReserveInput): Promise<void> {
     // Verrou du panier : la somme des réservations ne se calcule pas en parallèle.
     const [found] = await tx.select().from(cart).where(eq(cart.id, input.cartId)).for('update');
-    if (!found || found.userId !== input.userId || found.closedAt !== null) {
+    if (!found || found.userId !== input.userId) {
+      throw new ApiError('not_found');
+    }
+    if (found.closedAt !== null && !input.ordered) {
       throw new ApiError('not_found');
     }
     const [sold] = await tx
@@ -228,14 +238,24 @@ export class StockService {
     state: ReservationEnd,
     correlationId: string,
   ) {
-    return this.deps.db.transaction(async (tx) => {
-      const [row] = await tx
-        .select()
-        .from(stockReservation)
-        .where(and(eq(stockReservation.id, reservationId), eq(stockReservation.cartId, cartId)));
-      if (!row) return false;
-      await lockInventory(tx, row.variantId);
-      return finishReservation(tx, row, state, correlationId);
-    });
+    return this.deps.db.transaction((tx) =>
+      this.endIn(tx, reservationId, cartId, state, correlationId),
+    );
+  }
+
+  private async endIn(
+    tx: Transaction,
+    reservationId: string,
+    cartId: string,
+    state: ReservationEnd,
+    correlationId: string,
+  ) {
+    const [row] = await tx
+      .select()
+      .from(stockReservation)
+      .where(and(eq(stockReservation.id, reservationId), eq(stockReservation.cartId, cartId)));
+    if (!row) return false;
+    await lockInventory(tx, row.variantId);
+    return finishReservation(tx, row, state, correlationId);
   }
 }

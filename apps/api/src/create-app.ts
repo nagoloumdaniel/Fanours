@@ -12,6 +12,8 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(deps), {
     logger: false,
     bodyParser: false,
+    // Le corps brut sert à vérifier la signature des webhooks.
+    rawBody: true,
     abortOnError: false,
   });
   app.set('trust proxy', deps.config.trustProxyHops);

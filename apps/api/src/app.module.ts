@@ -22,6 +22,15 @@ import { CouponsService } from './modules/coupons/coupons.service.js';
 import { FxAdminController, FxController, FxService } from './modules/fx/fx.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
+import {
+  EmailQueueController,
+  NotificationController,
+} from './modules/notification/notification.controller.js';
+import { InvoiceService } from './modules/payment/invoice.service.js';
+import { PaymentController, RefundController } from './modules/payment/payment.controller.js';
+import { PaymentService } from './modules/payment/payment.service.js';
+import { RefundService } from './modules/payment/refund.service.js';
+import { WebhookService } from './modules/payment/webhook.service.js';
 import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
 import { PricingService } from './modules/pricing/pricing.service.js';
 import { StockController } from './modules/stock/stock.controller.js';
@@ -57,6 +66,10 @@ export class AppModule {
         CartController,
         CheckoutController,
         AddressController,
+        PaymentController,
+        RefundController,
+        NotificationController,
+        EmailQueueController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -77,6 +90,10 @@ export class AppModule {
         FxService,
         CartService,
         CheckoutService,
+        InvoiceService,
+        WebhookService,
+        PaymentService,
+        RefundService,
       ],
     };
   }

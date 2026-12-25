@@ -117,6 +117,27 @@ export class CouponsService {
     return result;
   }
 
+  /** Nouvel essai de paiement : l'usage rendu est repris, aux mêmes conditions. */
+  async reclaim(tx: Transaction, orderId: string): Promise<void> {
+    const [used] = await tx
+      .select()
+      .from(couponRedemption)
+      .where(eq(couponRedemption.orderId, orderId));
+    if (!used?.releasedAt) throw new ApiError('conflict');
+    const [row] = await tx.select().from(coupon).where(eq(coupon.id, used.couponId)).for('update');
+    // La remise est déjà figée dans la commande : seuls l'état et la limite comptent ici.
+    const usable = discountFor(row, Number.MAX_SAFE_INTEGER, used.currency);
+    if (!usable.valid) throw new ApiError('conflict');
+    await tx
+      .update(coupon)
+      .set({ redeemedCount: sql`${coupon.redeemedCount} + 1` })
+      .where(eq(coupon.id, used.couponId));
+    await tx
+      .update(couponRedemption)
+      .set({ releasedAt: null })
+      .where(eq(couponRedemption.orderId, orderId));
+  }
+
   /** Commande annulée ou paiement abandonné : l'usage est rendu, une seule fois. */
   release(tx: Transaction, orderId: string): Promise<boolean> {
     return releaseCoupon(tx, orderId);

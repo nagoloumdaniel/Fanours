@@ -1,4 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createDb, createPool, issueMfaEnrollmentToken } from '@fanours/db';
 import { createLogger } from '@fanours/observability';
@@ -11,6 +13,7 @@ import type { MailMessage } from '../common/mailer.js';
 import { TEMPLATE_DATABASE } from './global-setup.js';
 
 export const ORIGIN = 'https://shop.fanours.test';
+export const WEBHOOK_SECRET = 'whsec_secret_de_test_0123456789';
 export const PASSWORD = 'un mot de passe solide';
 
 export interface Harness {
@@ -55,6 +58,9 @@ export async function startHarness(): Promise<Harness> {
       logHashKey: randomBytes(32).toString('hex'),
       mfaEncryptionKey: randomBytes(32),
       trustProxyHops: 1,
+      paymentProvider: 'sandbox',
+      paymentWebhookSecret: WEBHOOK_SECRET,
+      documentsDir: join(tmpdir(), `fanours-test-${database}`),
     },
     db: createDb(appPool),
     redis,

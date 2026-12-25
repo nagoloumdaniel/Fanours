@@ -86,6 +86,14 @@ export const envSchema = z
       });
     }
     if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'production') return;
+    // Le bac à sable encaisse sans argent : jamais sur une plateforme réelle.
+    if (['sandbox', 'stub', 'e2e'].includes(env.PAYMENT_PROVIDER)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: `bac à sable interdit en ${env.APP_ENV}`,
+      });
+    }
     // Oublié derrière un proxy, tous les clients partageraient une seule IP.
     if (env.TRUST_PROXY_HOPS === undefined) {
       context.addIssue({

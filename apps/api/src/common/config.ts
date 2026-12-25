@@ -1,3 +1,5 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { envMatrix, parseEnv, type EnvName } from '@fanours/config';
 
 export interface AppConfig {
@@ -8,6 +10,10 @@ export interface AppConfig {
   readonly logHashKey: string;
   readonly mfaEncryptionKey: Buffer;
   readonly trustProxyHops: number;
+  readonly paymentProvider: string;
+  readonly paymentWebhookSecret: string;
+  /** Documents PDF sur disque : local et test seulement, faute de stockage objet. */
+  readonly documentsDir: string;
 }
 
 export function isSecureCookie(config: AppConfig): boolean {
@@ -28,6 +34,9 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       logHashKey: env.LOG_HASH_KEY,
       mfaEncryptionKey: Buffer.from(env.MFA_ENCRYPTION_KEY, 'base64'),
       trustProxyHops: env.TRUST_PROXY_HOPS,
+      paymentProvider: env.PAYMENT_PROVIDER,
+      paymentWebhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+      documentsDir: source['DOCUMENTS_DIR'] || join(tmpdir(), 'fanours-documents'),
     } satisfies AppConfig,
   };
 }

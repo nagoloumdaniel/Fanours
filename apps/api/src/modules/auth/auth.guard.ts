@@ -14,12 +14,14 @@ import { sessionCookieName } from './cookie.js';
 import { resolveSession } from './sessions.js';
 
 /**
+ * `signed` : appel serveur à serveur, authentifié par la signature de son corps
+ * (webhook) ou de son adresse (document) : ni session ni Origin.
  * `optional` : session lue si elle existe (panier), invité sinon.
  * `public` : sans session. `pending` : session ouverte, second facteur ou non.
  * `enrollment` : session complète ou en attente d'enrôlement MFA.
  * Sans annotation : session complète.
  */
-export type AccessLevel = 'public' | 'optional' | 'pending' | 'enrollment' | 'full';
+export type AccessLevel = 'signed' | 'public' | 'optional' | 'pending' | 'enrollment' | 'full';
 
 const ACCESS = 'fanours:access';
 export const Access = (level: AccessLevel) => SetMetadata(ACCESS, level);
@@ -40,16 +42,17 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
     const { config, db } = this.deps;
-    const mutation = !SAFE_METHODS.has(request.method);
-    if (mutation && !config.corsOrigins.includes(request.get('origin') ?? '')) {
-      throw new ApiError('forbidden');
-    }
-
     const level =
       this.reflector.getAllAndOverride<AccessLevel | undefined>(ACCESS, [
         context.getHandler(),
         context.getClass(),
       ]) ?? 'full';
+    if (level === 'signed') return true;
+    const mutation = !SAFE_METHODS.has(request.method);
+    if (mutation && !config.corsOrigins.includes(request.get('origin') ?? '')) {
+      throw new ApiError('forbidden');
+    }
+
     if (level === 'public') return true;
 
     const cookies = request.cookies as Partial<Record<string, string>>;

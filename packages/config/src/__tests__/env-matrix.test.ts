@@ -16,7 +16,7 @@ const validEnv = {
   KMS_KEY_ARN: 'k',
   EMAIL_PROVIDER: 'stub',
   EMAIL_API_KEY: 'x',
-  PAYMENT_PROVIDER: 'stub',
+  PAYMENT_PROVIDER: 'stripe',
   PAYMENT_API_KEY: 'x',
   PAYMENT_WEBHOOK_SECRET: 'w'.repeat(16),
   SHIPPING_PROVIDER: 'stub',
@@ -44,6 +44,15 @@ describe('parseEnv', () => {
     const run = () => parseEnv({ ...validEnv, SESSION_SECRET: 'trop-court' });
     expect(run).toThrow(/SESSION_SECRET/);
     expect(run).not.toThrow(/trop-court/);
+  });
+});
+
+describe('paiement', () => {
+  it('refuse le bac à sable en staging et production', () => {
+    for (const APP_ENV of ['staging', 'production']) {
+      const source = { ...validEnv, APP_ENV, PAYMENT_PROVIDER: 'sandbox' };
+      expect(() => parseEnv(source)).toThrow(/PAYMENT_PROVIDER/);
+    }
   });
 });
 
