@@ -1,22 +1,22 @@
 /*
  * Fanours : source unique des couleurs, typographies, rayons, ombres et mouvement.
- * Palette : cahier des charges 3.3 à 3.5. Aucun composant ne contient de couleur.
+ * Neutres gris bleuté. Le rose du cahier (3.3) sert seulement d'accent. Aucun composant ne contient de couleur.
  */
 
 :root {
   color-scheme: light;
 
-  --color-bg: #fff5fa;
+  --color-bg: #f7f8fb;
   --color-surface: #ffffff;
-  --color-surface-secondary: #f7dce9;
+  --color-surface-secondary: #eceef4;
   --color-surface-elevated: #ffffff;
-  --color-text: #321526;
-  --color-text-muted: #667085;
+  --color-text: #171a24;
+  --color-text-muted: #5b6478;
   --color-text-on-primary: #ffffff;
   --color-text-on-error: #ffffff;
   --color-primary: #d81b75;
   --color-cta-end: #c2185b;
-  --color-accent: #ffd6ea;
+  --color-accent: #eef0f6;
   --color-link: #b91662;
   --color-link-hover: #8f124f;
 
@@ -39,32 +39,32 @@
   --color-error-bg: #fcebec;
   --color-info: #2458b8;
   --color-info-bg: #e8f0fd;
-  --color-neutral: #667085;
-  --color-neutral-bg: #f8f9fb;
+  --color-neutral: #5b6478;
+  --color-neutral-bg: #eef0f5;
 
-  --color-border: #f0dce6;
-  --color-border-strong: #a8718a;
-  --color-border-input: #a8718a;
-  --color-overlay: rgb(24 13 21 / 0.55);
+  --color-border: #e2e5ee;
+  --color-border-strong: #848ea3;
+  --color-border-input: #848ea3;
+  --color-overlay: rgb(13 15 20 / 0.55);
 
   --color-chart-1: #d81b75;
   --color-chart-2: #00857a;
   --color-chart-3: #7a4bb5;
   --color-chart-4: #2b5fd9;
   --color-chart-5: #b26a00;
-  --color-chart-grid: #f0dce6;
+  --color-chart-grid: #e2e5ee;
 
-  --gradient-hero: linear-gradient(135deg, #fff5fa 0%, #ffd6ea 55%, #ffffff 100%);
+  --gradient-hero: linear-gradient(135deg, #f7f8fb 0%, #eceef4 55%, #ffffff 100%);
 
-  --shadow-xs: 0 1px 1px rgb(50 21 38 / 0.04), 0 1px 2px rgb(50 21 38 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(50 21 38 / 0.06), 0 1px 2px rgb(50 21 38 / 0.04);
-  --shadow-md: 0 4px 16px rgb(50 21 38 / 0.08), 0 2px 6px rgb(50 21 38 / 0.05);
-  --shadow-lg: 0 12px 32px rgb(50 21 38 / 0.1), 0 4px 12px rgb(50 21 38 / 0.06);
-  --shadow-accent: 0 8px 24px rgb(216 27 117 / 0.22), 0 2px 6px rgb(216 27 117 / 0.16);
+  --shadow-xs: 0 1px 1px rgb(23 26 36 / 0.04), 0 1px 2px rgb(23 26 36 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(23 26 36 / 0.06), 0 1px 2px rgb(23 26 36 / 0.04);
+  --shadow-md: 0 4px 16px rgb(23 26 36 / 0.08), 0 2px 6px rgb(23 26 36 / 0.05);
+  --shadow-lg: 0 12px 32px rgb(23 26 36 / 0.1), 0 4px 12px rgb(23 26 36 / 0.06);
+  --shadow-accent: var(--shadow-md);
   --shadow-focus: 0 0 0 3px rgb(216 27 117 / 0.28);
 
   --glass-surface: rgb(255 255 255 / 0.82);
-  --glass-border: rgb(240 220 230 / 0.9);
+  --glass-border: rgb(226 229 238 / 0.9);
   --focus-ring-color: #d81b75;
 
   --font-heading: 'Plus Jakarta Sans Variable', 'Noto Sans SC Variable', system-ui, sans-serif;
@@ -105,17 +105,17 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --color-bg: #180d15;
-    --color-surface: #261420;
-    --color-surface-secondary: #35182a;
-    --color-surface-elevated: #35202d;
-    --color-text: #fff0f7;
-    --color-text-muted: #b8a8b3;
-    --color-text-on-primary: #180d15;
-    --color-text-on-error: #180d15;
+    --color-bg: #0f1116;
+    --color-surface: #171a21;
+    --color-surface-secondary: #232733;
+    --color-surface-elevated: #1f232d;
+    --color-text: #f1f3f8;
+    --color-text-muted: #a5adbf;
+    --color-text-on-primary: #0f1116;
+    --color-text-on-error: #0f1116;
     --color-primary: #ff70b7;
     --color-cta-end: #ff9ccb;
-    --color-accent: #4b1f39;
+    --color-accent: #272c39;
     --color-link: #ff9ccb;
     --color-link-hover: #ffc2de;
 
@@ -138,32 +138,32 @@
     --color-error-bg: #3a1620;
     --color-info: #7ca7ff;
     --color-info-bg: #16233d;
-    --color-neutral: #b8a8b3;
-    --color-neutral-bg: #2a1a26;
+    --color-neutral: #a5adbf;
+    --color-neutral-bg: #232733;
 
-    --color-border: #49303e;
-    --color-border-strong: #a87c90;
-    --color-border-input: #a87c90;
-    --color-overlay: rgb(10 5 9 / 0.68);
+    --color-border: #2e3340;
+    --color-border-strong: #6f788d;
+    --color-border-input: #6f788d;
+    --color-overlay: rgb(6 7 10 / 0.68);
 
     --color-chart-1: #ff70b7;
     --color-chart-2: #2fd3b0;
     --color-chart-3: #c4a2f7;
     --color-chart-4: #7ca7ff;
     --color-chart-5: #fbbf24;
-    --color-chart-grid: #49303e;
+    --color-chart-grid: #2e3340;
 
-    --gradient-hero: linear-gradient(135deg, #180d15 0%, #35182a 55%, #4b1f39 100%);
+    --gradient-hero: linear-gradient(135deg, #0f1116 0%, #171a21 55%, #232733 100%);
 
     --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.32), 0 1px 2px rgb(0 0 0 / 0.24);
     --shadow-md: 0 4px 16px rgb(0 0 0 / 0.36), 0 2px 6px rgb(0 0 0 / 0.24);
     --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.42), 0 4px 12px rgb(0 0 0 / 0.28);
-    --shadow-accent: 0 8px 24px rgb(255 112 183 / 0.22), 0 2px 6px rgb(0 0 0 / 0.3);
+    --shadow-accent: var(--shadow-md);
     --shadow-focus: 0 0 0 3px rgb(255 156 203 / 0.35);
 
-    --glass-surface: rgb(38 20 32 / 0.8);
-    --glass-border: rgb(255 240 247 / 0.12);
+    --glass-surface: rgb(23 26 33 / 0.8);
+    --glass-border: rgb(241 243 248 / 0.12);
     --focus-ring-color: #ff9ccb;
   }
 }
@@ -171,17 +171,17 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #180d15;
-  --color-surface: #261420;
-  --color-surface-secondary: #35182a;
-  --color-surface-elevated: #35202d;
-  --color-text: #fff0f7;
-  --color-text-muted: #b8a8b3;
-  --color-text-on-primary: #180d15;
-  --color-text-on-error: #180d15;
+  --color-bg: #0f1116;
+  --color-surface: #171a21;
+  --color-surface-secondary: #232733;
+  --color-surface-elevated: #1f232d;
+  --color-text: #f1f3f8;
+  --color-text-muted: #a5adbf;
+  --color-text-on-primary: #0f1116;
+  --color-text-on-error: #0f1116;
   --color-primary: #ff70b7;
   --color-cta-end: #ff9ccb;
-  --color-accent: #4b1f39;
+  --color-accent: #272c39;
   --color-link: #ff9ccb;
   --color-link-hover: #ffc2de;
 
@@ -204,32 +204,32 @@
   --color-error-bg: #3a1620;
   --color-info: #7ca7ff;
   --color-info-bg: #16233d;
-  --color-neutral: #b8a8b3;
-  --color-neutral-bg: #2a1a26;
+  --color-neutral: #a5adbf;
+  --color-neutral-bg: #232733;
 
-  --color-border: #49303e;
-  --color-border-strong: #a87c90;
-  --color-border-input: #a87c90;
-  --color-overlay: rgb(10 5 9 / 0.68);
+  --color-border: #2e3340;
+  --color-border-strong: #6f788d;
+  --color-border-input: #6f788d;
+  --color-overlay: rgb(6 7 10 / 0.68);
 
   --color-chart-1: #ff70b7;
   --color-chart-2: #2fd3b0;
   --color-chart-3: #c4a2f7;
   --color-chart-4: #7ca7ff;
   --color-chart-5: #fbbf24;
-  --color-chart-grid: #49303e;
+  --color-chart-grid: #2e3340;
 
-  --gradient-hero: linear-gradient(135deg, #180d15 0%, #35182a 55%, #4b1f39 100%);
+  --gradient-hero: linear-gradient(135deg, #0f1116 0%, #171a21 55%, #232733 100%);
 
   --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.3), 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.32), 0 1px 2px rgb(0 0 0 / 0.24);
   --shadow-md: 0 4px 16px rgb(0 0 0 / 0.36), 0 2px 6px rgb(0 0 0 / 0.24);
   --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.42), 0 4px 12px rgb(0 0 0 / 0.28);
-  --shadow-accent: 0 8px 24px rgb(255 112 183 / 0.22), 0 2px 6px rgb(0 0 0 / 0.3);
+  --shadow-accent: var(--shadow-md);
   --shadow-focus: 0 0 0 3px rgb(255 156 203 / 0.35);
 
-  --glass-surface: rgb(38 20 32 / 0.8);
-  --glass-border: rgb(255 240 247 / 0.12);
+  --glass-surface: rgb(23 26 33 / 0.8);
+  --glass-border: rgb(241 243 248 / 0.12);
   --focus-ring-color: #ff9ccb;
 }
 

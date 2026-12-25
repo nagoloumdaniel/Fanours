@@ -52,18 +52,18 @@ const TEXT_PAIRS = [
 ] as const;
 
 describe('tokens.css', () => {
-  it('reprend la palette du cahier 3.3', () => {
+  it('garde des fonds neutres et le rose en accent', () => {
     expect(light).toMatchObject({
-      '--color-bg': '#fff5fa',
-      '--color-text': '#321526',
+      '--color-bg': '#f7f8fb',
+      '--color-text': '#171a24',
       '--color-primary': '#d81b75',
-      '--color-accent': '#ffd6ea',
+      '--color-accent': '#eef0f6',
     });
     expect(dark).toMatchObject({
-      '--color-bg': '#180d15',
-      '--color-text': '#fff0f7',
+      '--color-bg': '#0f1116',
+      '--color-text': '#f1f3f8',
       '--color-primary': '#ff70b7',
-      '--color-accent': '#4b1f39',
+      '--color-accent': '#272c39',
     });
   });
 
