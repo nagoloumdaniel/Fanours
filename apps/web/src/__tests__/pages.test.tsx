@@ -29,8 +29,11 @@ describe('accueil', () => {
 describe('coquille', () => {
   it('garde la page en changeant de langue', () => {
     renderIn(<LocaleSwitcher />);
-    expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute('href', '/en/catalogue');
-    expect(screen.getByRole('link', { name: '简体中文' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'EN, English' })).toHaveAttribute(
+      'href',
+      '/en/catalogue',
+    );
+    expect(screen.getByRole('link', { name: '中文, 简体中文' })).toHaveAttribute(
       'href',
       '/zh-cn/catalogue',
     );
