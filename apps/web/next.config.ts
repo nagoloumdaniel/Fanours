@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   headers: () =>
     Promise.resolve([
       { source: '/:path*', headers: securityHeaders },
+      // Le navigateur doit revoir le service worker à chaque visite.
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
       {
         source: '/:locale/(account|mfa|mfa/setup|verify-email|reset-password)',
         headers: [{ key: 'Cache-Control', value: 'no-store' }],

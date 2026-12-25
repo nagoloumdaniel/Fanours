@@ -21,5 +21,5 @@ afterEach(() => {
   cleanup();
   push.mockClear();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
+  if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
 });
