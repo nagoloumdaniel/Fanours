@@ -14,11 +14,12 @@ import { sessionCookieName } from './cookie.js';
 import { resolveSession } from './sessions.js';
 
 /**
+ * `optional` : session lue si elle existe (panier), invité sinon.
  * `public` : sans session. `pending` : session ouverte, second facteur ou non.
  * `enrollment` : session complète ou en attente d'enrôlement MFA.
  * Sans annotation : session complète.
  */
-export type AccessLevel = 'public' | 'pending' | 'enrollment' | 'full';
+export type AccessLevel = 'public' | 'optional' | 'pending' | 'enrollment' | 'full';
 
 const ACCESS = 'fanours:access';
 export const Access = (level: AccessLevel) => SetMetadata(ACCESS, level);
@@ -53,8 +54,20 @@ export class AuthGuard implements CanActivate {
 
     const cookies = request.cookies as Partial<Record<string, string>>;
     const token = cookies[sessionCookieName(config)];
-    if (!token) throw new ApiError('unauthenticated');
-    const auth = await resolveSession(db, token);
+    if (!token) {
+      if (level === 'optional') return true;
+      throw new ApiError('unauthenticated');
+    }
+    let auth;
+    try {
+      auth = await resolveSession(db, token);
+    } catch (error) {
+      // Session périmée : le visiteur garde son panier d'invité.
+      if (level === 'optional' && error instanceof ApiError) return true;
+      throw error;
+    }
+    // Second facteur en attente : pas encore le compte, donc invité.
+    if (level === 'optional' && auth.state !== 'authenticated') return true;
 
     const expected = csrfToken(config.sessionSecret, auth.tokenHash);
     if (mutation && !safeEqual(request.get('x-csrf-token') ?? '', expected)) {

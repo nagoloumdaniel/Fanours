@@ -10,6 +10,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
+import { FxService } from '../fx/fx.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 import * as contract from './contracts.js';
 import { PricingService } from './pricing.service.js';
@@ -27,6 +28,7 @@ export class PricingController {
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(CatalogService) private readonly catalog: CatalogService,
     @Inject(PricingService) private readonly pricing: PricingService,
+    @Inject(FxService) private readonly fx: FxService,
   ) {}
 
   @Get(':slug/tiers')
@@ -46,17 +48,26 @@ export class PricingController {
     await throttle(this.deps, request);
     const input = contract.quoteQuery.parse(query);
     const { item } = await this.catalog.publishedProduct(input.locale, slugParam.parse(slug));
-    return reply(
-      request,
-      contract.quoteOutput,
-      await this.pricing.quote({
-        productId: item.id,
-        variantId: input.variantId,
-        channel: input.channel,
-        currency: input.currency,
-        quantity: input.quantity,
-      }),
-    );
+    const quoted = await this.pricing.quote({
+      productId: item.id,
+      variantId: input.variantId,
+      channel: input.channel,
+      currency: input.currency,
+      quantity: input.quantity,
+    });
+    const converted =
+      input.display && quoted.totalAmountMinor !== null
+        ? await this.fx.display(
+            { amountMinor: quoted.totalAmountMinor, currency: input.currency },
+            input.display,
+          )
+        : null;
+    return reply(request, contract.quoteOutput, {
+      ...quoted,
+      display: converted?.isIndicative
+        ? { currency: converted.display.currency, totalMinor: converted.display.amountMinor }
+        : null,
+    });
   }
 }
 

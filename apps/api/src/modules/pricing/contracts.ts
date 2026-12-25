@@ -16,6 +16,7 @@ export const quoteQuery = z.strictObject({
   channel: z.enum(SALES_MODES).default('wholesale'),
   currency: currency.default(REFERENCE_CURRENCY),
   quantity: z.coerce.number().int().min(1).max(1_000_000),
+  display: currency.optional(),
 });
 
 export const quoteOutput = z.strictObject({
@@ -27,6 +28,8 @@ export const quoteOutput = z.strictObject({
   currency: z.string(),
   unitAmountMinor: z.number().int().nullable(),
   totalAmountMinor: z.number().int().nullable(),
+  /** Conversion indicative ; le débit reste dans `currency`. */
+  display: z.strictObject({ currency: z.string(), totalMinor: z.number().int() }).nullable(),
 });
 
 const tier = z.strictObject({

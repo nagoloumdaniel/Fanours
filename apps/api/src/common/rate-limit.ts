@@ -13,6 +13,8 @@ export const RATE_LIMITS = {
   catalog: { limit: 600, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
   coupon: { limit: 20, windowSeconds: 60 },
+  cart: { limit: 120, windowSeconds: 60 },
+  checkout: { limit: 30, windowSeconds: 60 },
   admin: { limit: 300, windowSeconds: 60 },
 } as const;
 
