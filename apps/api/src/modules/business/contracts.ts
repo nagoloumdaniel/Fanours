@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { text } from '../../common/input.js';
+import { priceGroup } from '../../common/price-group.js';
 import { country } from '../compliance/contracts.js';
 
 export const DOCUMENT_KINDS = [
@@ -18,8 +19,6 @@ const optional = (max: number) =>
     .nullable()
     .default(null)
     .transform((value) => value || null);
-
-export const priceGroup = z.string().regex(/^[a-z0-9-]{1,40}$/);
 
 export const profileInput = z.strictObject({
   legalName: line(200),

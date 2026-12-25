@@ -160,7 +160,8 @@ export const priceTier = pgTable('price_tier', {
 
 export const customerPriceRule = pgTable('customer_price_rule', {
   id: uuid('id').primaryKey().defaultRandom(),
-  customerId: uuid('customer_id').notNull(),
+  customerId: uuid('customer_id'),
+  priceGroup: text('price_group'),
   productId: uuid('product_id').notNull(),
   variantId: uuid('variant_id'),
   minQty: integer('min_qty').notNull().default(1),

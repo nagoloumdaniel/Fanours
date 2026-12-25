@@ -1,6 +1,7 @@
 import { SALES_MODES } from '@fanours/domain';
 import { REFERENCE_CURRENCY } from '@fanours/pricing';
 import { z } from 'zod';
+import { priceGroup } from '../../common/price-group.js';
 import { couponChanges } from '../coupons/contracts.js';
 import { locale } from '../catalog/contracts.js';
 
@@ -66,7 +67,9 @@ export const priceChange = z.discriminatedUnion('action', [
     .strictObject({
       action: z.literal('customer_rule'),
       ...scope,
-      customerId: z.uuid(),
+      /** Exactement une cible : un client, ou un groupe tarifaire. */
+      customerId: z.uuid().nullable().default(null),
+      priceGroup: priceGroup.nullable().default(null),
       currency,
       minQty: quantity,
       unitAmountMinor: amount.nullable(),
@@ -74,7 +77,8 @@ export const priceChange = z.discriminatedUnion('action', [
       priority: z.number().int().min(1).max(9),
       validTo: z.iso.datetime().nullable(),
     })
-    .refine((rule) => (rule.unitAmountMinor === null) !== (rule.discountBps === null)),
+    .refine((rule) => (rule.unitAmountMinor === null) !== (rule.discountBps === null))
+    .refine((rule) => (rule.customerId === null) !== (rule.priceGroup === null)),
   z.strictObject({ action: z.literal('end_customer_rule'), ruleId: z.uuid() }),
   ...couponChanges,
 ]);
