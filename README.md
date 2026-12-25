@@ -2,8 +2,8 @@
 
 Plateforme e-commerce **B2B / B2C** pour une boutique basée en Chine qui vend principalement **en gros à une clientèle internationale**, avec vente au détail activable selon le produit.
 
-> **Statut : en cours — phase de cadrage et de spécification. Aucun code applicatif n'existe encore.**
-> Le dépôt contient pour l'instant le cahier des charges, la roadmap et les plans d'exécution. Il n'y a ni application à lancer, ni démo, ni capture d'écran : aucune n'est publiée tant que l'interface n'existe pas.
+> **Statut : en cours. Phase 1 (fondations) : design system, API d'authentification et premières pages web.**
+> Aucune démo en ligne pour l'instant : le site se lance en local.
 
 ## Objectif
 
@@ -39,7 +39,22 @@ Hors périmètre initial : application native iOS/Android, marketplace multi-ven
 
 ## Lancement
 
-Sans objet pour le moment : il n'y a pas encore de code à installer ni à exécuter.
+Prérequis : Node.js 24, pnpm 11, Docker démarré, un fichier `.env` rempli d'après `.env.example` (`APP_ENV=local`, bases sur `localhost`).
+
+```bash
+pnpm install
+pnpm dev:local
+```
+
+La commande crée les conteneurs PostgreSQL et Redis, applique les migrations, puis lance l'API (port 4000) et le site (http://localhost:3000). Aucun e-mail n'est envoyé : ils sont écrits dans `.local/mail/`.
+
+Jeton d'enrôlement d'un compte à rôle :
+
+```bash
+pnpm --filter @fanours/db exec tsx --env-file=../../.env scripts/mfa-token.ts <adresse>
+```
+
+Tests de bout en bout (bases jetables, port 3000 libre) : `pnpm test:e2e`.
 
 ### Design system
 

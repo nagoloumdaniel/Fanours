@@ -8,6 +8,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "dev:local": "node scripts/dev-local.mjs",
     "prepare": "husky",
     "build": "turbo run build",
     "lint": "turbo run lint",
