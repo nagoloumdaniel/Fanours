@@ -1,10 +1,12 @@
 import { SALES_MODES } from '@fanours/domain';
-import { isCurrencyCode, REFERENCE_CURRENCY } from '@fanours/pricing';
+import { REFERENCE_CURRENCY } from '@fanours/pricing';
 import { z } from 'zod';
+import { couponChanges } from '../coupons/contracts.js';
 import { locale } from '../catalog/contracts.js';
 
-/** La forme ici ; l'ouverture à la vente se vérifie en base (`assertCurrency`). */
-export const currency = z.string().refine(isCurrencyCode);
+import { currency } from '../../common/currency-code.js';
+
+export { currency };
 const quantity = z.number().int().min(1).max(1_000_000);
 const amount = z.number().int().min(1).max(1_000_000_000);
 
@@ -69,6 +71,7 @@ export const priceChange = z.discriminatedUnion('action', [
     })
     .refine((rule) => (rule.unitAmountMinor === null) !== (rule.discountBps === null)),
   z.strictObject({ action: z.literal('end_customer_rule'), ruleId: z.uuid() }),
+  ...couponChanges,
 ]);
 export type PriceChange = z.infer<typeof priceChange>;
 

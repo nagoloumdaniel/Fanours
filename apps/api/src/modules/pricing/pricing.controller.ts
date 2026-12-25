@@ -9,6 +9,7 @@ import { throttle } from '../catalog/catalog.controller.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
 import { ApprovalService } from '../rbac/approval.service.js';
+import { CouponsService } from '../coupons/coupons.service.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 import * as contract from './contracts.js';
 import { PricingService } from './pricing.service.js';
@@ -66,6 +67,7 @@ export class PriceChangeController {
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(ApprovalService) private readonly approvals: ApprovalService,
     @Inject(PricingService) private readonly pricing: PricingService,
+    @Inject(CouponsService) private readonly coupons: CouponsService,
   ) {}
 
   @RequirePermission('price_tier', 'read')
@@ -107,12 +109,16 @@ export class PriceChangeController {
       { kind: 'price_tier_change', payload: payload as Record<string, unknown> },
       `price:${id}`,
       request.correlationId,
-      (tx) =>
-        this.pricing.apply(tx, change, {
+      (tx) => {
+        const context = {
           approvalId: id,
           actorId: actor.userId,
           correlationId: request.correlationId,
-        }),
+        };
+        return change.action === 'create_coupon' || change.action === 'update_coupon'
+          ? this.coupons.apply(tx, change, context)
+          : this.pricing.apply(tx, change, context);
+      },
     );
     return reply(request, idOutput, { id });
   }

@@ -12,6 +12,7 @@ export const RATE_LIMITS = {
   mfa: { limit: 5, windowSeconds: 600 },
   catalog: { limit: 600, windowSeconds: 60 },
   search: { limit: 60, windowSeconds: 60 },
+  coupon: { limit: 20, windowSeconds: 60 },
 } as const;
 
 export type RateRule = (typeof RATE_LIMITS)[keyof typeof RATE_LIMITS];

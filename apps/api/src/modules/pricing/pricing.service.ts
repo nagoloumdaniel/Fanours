@@ -144,7 +144,7 @@ export class PricingService {
   /** Effet d'une demande approuvée, dans la transaction qui consomme l'approbation. */
   async apply(
     tx: Transaction,
-    change: PriceChange,
+    change: Exclude<PriceChange, { action: 'create_coupon' | 'update_coupon' }>,
     context: { approvalId: string; actorId: string; correlationId: string },
   ): Promise<void> {
     const { approvalId, correlationId } = context;

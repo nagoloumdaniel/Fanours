@@ -12,6 +12,9 @@ import {
   ImportEstimateController,
 } from './modules/compliance/compliance.controller.js';
 import { ComplianceService } from './modules/compliance/compliance.service.js';
+import { CouponsAdminController, CouponsController } from './modules/coupons/coupons.controller.js';
+import { CouponsService } from './modules/coupons/coupons.service.js';
+import { FxAdminController, FxController, FxService } from './modules/fx/fx.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
 import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
@@ -42,6 +45,10 @@ export class AppModule {
         SearchController,
         ImportEstimateController,
         ComplianceAdminController,
+        CouponsController,
+        CouponsAdminController,
+        FxController,
+        FxAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -58,6 +65,8 @@ export class AppModule {
         StockService,
         SearchService,
         ComplianceService,
+        CouponsService,
+        FxService,
       ],
     };
   }
