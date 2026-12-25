@@ -72,6 +72,9 @@ export function AccountPage() {
         <Link href={pathFor(locale, 'account/adresses')} className={buttonClass('secondary')}>
           {t('address.title')}
         </Link>
+        <Link href={pathFor(locale, 'account/professionnel')} className={buttonClass('secondary')}>
+          {t('business.title')}
+        </Link>
         <Link href={pathFor(locale, 'factures')} className={buttonClass('secondary')}>
           {t('account.invoices')}
         </Link>

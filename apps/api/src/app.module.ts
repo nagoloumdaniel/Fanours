@@ -9,6 +9,11 @@ import { CheckoutService } from './modules/checkout/checkout.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import {
+  BusinessAdminController,
+  BusinessController,
+} from './modules/business/business.controller.js';
+import { BusinessService } from './modules/business/business.service.js';
 import { CatalogAdminController } from './modules/catalog/catalog-admin.controller.js';
 import { CatalogController } from './modules/catalog/catalog.controller.js';
 import { CatalogService } from './modules/catalog/catalog.service.js';
@@ -72,6 +77,8 @@ export class AppModule {
         RefundController,
         NotificationController,
         EmailQueueController,
+        BusinessController,
+        BusinessAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -96,6 +103,7 @@ export class AppModule {
         WebhookService,
         PaymentService,
         RefundService,
+        BusinessService,
       ],
     };
   }

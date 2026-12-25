@@ -69,7 +69,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
     country: ['read', 'update', 'approve'],
     business_document: ['read', 'create', 'update', 'delete'],
-    business_account: ['read', 'create', 'update', 'delete'],
+    business_account: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     stock: ['read', 'update'],
   },
@@ -106,7 +106,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     country: ['read', 'approve'],
     product: ['read', 'update'],
     business_document: ['read', 'update'],
-    business_account: ['read'],
+    business_account: ['read', 'update', 'approve'],
   },
   marketing_manager: {
     product: ['read', 'update'],
@@ -143,6 +143,8 @@ export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>
   'super_admin:admin_role:update': ROLE_APPROVERS,
   'super_admin:admin_role:manage_roles': ROLE_APPROVERS,
   'super_admin:country:update': COMPLIANCE_APPROVERS,
+  'super_admin:business_account:approve': COMPLIANCE_APPROVERS,
+  'compliance_manager:business_account:approve': COMPLIANCE_APPROVERS,
   'super_admin:customs_rule:create': COMPLIANCE_APPROVERS,
   'super_admin:customs_rule:update': COMPLIANCE_APPROVERS,
   'compliance_manager:customs_rule:create': COMPLIANCE_APPROVERS,
@@ -160,6 +162,7 @@ export const APPROVAL_PERMISSIONS = deepFreeze({
   country_suspension: ['country:update'],
   trade_rule_change: ['customs_rule:create', 'customs_rule:update'],
   product_compliance_change: ['customs_document:update'],
+  business_verification: ['business_account:approve'],
 } as const satisfies Record<string, readonly `${Resource}:${Action}`[]>);
 
 export type ApprovalKind = keyof typeof APPROVAL_PERMISSIONS;

@@ -26,20 +26,29 @@ export async function api<T>(
   path: string,
   {
     body,
+    file,
     csrf,
     method,
-  }: { body?: unknown; csrf?: string; method?: 'PATCH' | 'PUT' | 'DELETE' } = {},
+  }: {
+    body?: unknown;
+    /** Envoyé tel quel, avec son propre type. */
+    file?: File;
+    csrf?: string;
+    method?: 'PATCH' | 'PUT' | 'DELETE';
+  } = {},
 ): Promise<T> {
   let response: Response;
   let payload: unknown;
   try {
     response = await fetch(`/api/v1/${path}`, {
-      method: method ?? (body === undefined ? 'GET' : 'POST'),
+      method: method ?? (body === undefined && file === undefined ? 'GET' : 'POST'),
       headers: {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(file === undefined ? {} : { 'content-type': file.type }),
         ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(file === undefined ? {} : { body: file }),
       cache: 'no-store',
       credentials: 'same-origin',
     });

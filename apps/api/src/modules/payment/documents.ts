@@ -1,6 +1,6 @@
 // Stockage des PDF et liens signés. shortcut: disque local ; un stockage objet privé
 // (S3) doit le remplacer avant toute mise en ligne.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { AppConfig } from '../../common/config.js';
 import { hmac, safeEqual } from '../../common/crypto.js';
@@ -11,6 +11,7 @@ export interface DocumentStore {
   put(key: string, content: Buffer): Promise<void>;
   /** `null` si le fichier a disparu : il se régénère depuis la facture. */
   get(key: string): Promise<Buffer | null>;
+  remove(key: string): Promise<void>;
 }
 
 /** `null` hors local et test : rien ne s'écrit sur le disque d'un serveur réel. */
@@ -27,6 +28,7 @@ export function storeFor(config: AppConfig): DocumentStore | null {
         if (error.code === 'ENOENT') return null;
         throw error;
       }),
+    remove: (key) => rm(path(key), { force: true }),
   };
 }
 

@@ -2,6 +2,7 @@
 export * from './schema.js';
 export * from './schema-commerce.js';
 export * from './schema-compliance.js';
+export * from './schema-business.js';
 export * from './compliance-alerts.js';
 export * from './client.js';
 export * from './migrate-core.js';

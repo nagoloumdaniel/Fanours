@@ -262,3 +262,23 @@ export interface Preference {
   readonly enabled: boolean;
   readonly locked: boolean;
 }
+
+export interface BusinessAccount {
+  readonly id: string;
+  readonly legalName: string;
+  readonly tradeName: string | null;
+  readonly country: string;
+  readonly address: string;
+  readonly taxId: string | null;
+  readonly phone: string;
+  readonly contactRole: string;
+  readonly status: 'pending' | 'approved' | 'rejected' | 'suspended';
+  readonly reviewNote: string | null;
+  readonly infoRequested: boolean;
+  readonly updatedAt: string;
+  readonly documents: readonly {
+    id: string;
+    kind: 'company_registration' | 'tax_certificate' | 'import_license' | 'power_of_attorney';
+    fileName: string;
+  }[];
+}
