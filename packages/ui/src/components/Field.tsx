@@ -1,3 +1,5 @@
+'use client';
+
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cx, fieldBorder, fieldClass } from './primitives.js';
@@ -82,7 +84,7 @@ export function Input({
     <Field id={fieldId} label={label} hint={hint} error={error} required={required}>
       <div className="relative flex items-center">
         {iconStart && (
-          <span aria-hidden="true" className="pointer-events-none absolute left-4 text-muted">
+          <span aria-hidden="true" className="pointer-events-none absolute start-4 text-muted">
             {iconStart}
           </span>
         )}
@@ -98,11 +100,11 @@ export function Input({
             fieldClass,
             fieldBorder(error),
             'h-11 rounded-control',
-            iconStart ? 'pl-11' : 'pl-4',
-            actionEnd ? 'pr-12' : 'pr-4',
+            iconStart ? 'ps-11' : 'ps-4',
+            actionEnd ? 'pe-12' : 'pe-4',
           )}
         />
-        {actionEnd && <span className="absolute right-0">{actionEnd}</span>}
+        {actionEnd && <span className="absolute end-0">{actionEnd}</span>}
       </div>
     </Field>
   );

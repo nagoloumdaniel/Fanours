@@ -84,6 +84,8 @@
   --control-height-lg: 48px;
   --touch-target-min: 44px;
   --content-max: 1380px;
+  --header-height: 56px;
+  --bottom-nav-height: 64px;
 
   --z-raised: 10;
   --z-sticky: 100;

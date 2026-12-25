@@ -7,6 +7,7 @@ export * from './components/Dialog.js';
 export * from './components/ErrorBoundary.js';
 export * from './components/Field.js';
 export * from './components/Notify.js';
+export * from './components/OtpInput.js';
 export * from './components/Pagination.js';
 export * from './components/Select.js';
 export * from './components/Status.js';

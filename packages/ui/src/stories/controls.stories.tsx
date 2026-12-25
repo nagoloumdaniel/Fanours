@@ -7,6 +7,7 @@ import {
   Checkbox,
   IconButton,
   Input,
+  OtpInput,
   PasswordInput,
   Radio,
   Select,
@@ -166,3 +167,19 @@ function ChoicesDemo() {
 }
 
 export const CasesEtInterrupteurs: StoryObj = { render: () => <ChoicesDemo /> };
+
+function CodeDemo() {
+  const [value, setValue] = useState('12');
+  return (
+    <div className="max-w-80">
+      <OtpInput
+        label="Code de vérification"
+        value={value}
+        onChange={setValue}
+        digitLabel={(position, total) => `Chiffre ${position} sur ${total}`}
+      />
+    </div>
+  );
+}
+
+export const CodeASixChiffres: StoryObj = { render: () => <CodeDemo /> };

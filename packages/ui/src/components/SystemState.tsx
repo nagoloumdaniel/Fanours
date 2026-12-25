@@ -29,6 +29,10 @@ interface BaseProps {
   readonly icon: ReactNode;
   readonly actionLabel?: string;
   readonly onAction?: () => void;
+  /** Sortie par un lien, quand l’action n’est pas un bouton. */
+  readonly action?: ReactNode;
+  /** `h1` quand l’état occupe la page entière. */
+  readonly headingLevel?: 'h1' | 'h2';
 }
 
 /** Une référence s'affiche toujours avec son libellé traduit. */
@@ -47,6 +51,8 @@ export function SystemState({
   onAction,
   reference,
   referenceLabel,
+  action,
+  headingLevel: Heading = 'h2',
 }: SystemStateProps) {
   const tone = TONES[variant];
   return (
@@ -62,13 +68,14 @@ export function SystemState({
       >
         {icon}
       </span>
-      <h2 className="m-0 text-lg">{title}</h2>
+      <Heading className="m-0 text-lg">{title}</Heading>
       {description && <p className="m-0 max-w-[52ch] text-sm text-muted">{description}</p>}
       {actionLabel && onAction && (
         <Button variant="secondary" onClick={onAction} className="mt-2">
           {actionLabel}
         </Button>
       )}
+      {action && <div className="mt-2">{action}</div>}
       {reference && (
         <p className="m-0 text-xs text-muted">
           {referenceLabel} : <span className="font-semibold">{reference}</span>

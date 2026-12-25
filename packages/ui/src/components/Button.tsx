@@ -38,6 +38,22 @@ const sizes: Readonly<Record<ButtonSize, string>> = {
   lg: 'min-h-12 px-7 py-2.5 text-lg',
 };
 
+/** Mêmes classes qu’un bouton, pour un lien qui mène ailleurs. */
+export function buttonClass(
+  variant: ButtonVariant = 'primary',
+  size: ButtonSize = 'md',
+  className?: string,
+): string {
+  return cx(
+    base,
+    variants[variant],
+    sizes[size],
+    'no-underline',
+    variant === 'primary' && 'hover:shadow-accent',
+    className,
+  );
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
