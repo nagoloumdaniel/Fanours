@@ -179,6 +179,9 @@ export const cart = pgTable('cart', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: uuid('user_id'),
   currency: char('currency', { length: 3 }).notNull(),
+  tokenHash: text('token_hash'),
+  salesMode: text('sales_mode').notNull().default('wholesale'),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
@@ -406,6 +409,49 @@ export const currency = pgTable('currency', {
   isEnabled: boolean('is_enabled').notNull().default(false),
 });
 
+export const address = pgTable('address', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  kind: text('kind').notNull(),
+  recipient: text('recipient').notNull(),
+  company: text('company'),
+  line1: text('line1').notNull(),
+  line2: text('line2'),
+  postalCode: text('postal_code'),
+  city: text('city').notNull(),
+  region: text('region'),
+  country: char('country', { length: 2 }).notNull(),
+  phone: text('phone').notNull(),
+  isDefault: boolean('is_default').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const shippingRate = pgTable(
+  'shipping_rate',
+  {
+    country: char('country', { length: 2 }).notNull(),
+    currency: char('currency', { length: 3 }).notNull(),
+    incoterm: text('incoterm').notNull().default('DAP'),
+    baseAmount: numeric('base_amount', { precision: 18, scale: 4 }).notNull(),
+    perKgAmount: numeric('per_kg_amount', { precision: 18, scale: 4 }).notNull().default('0'),
+    minDays: integer('min_days').notNull(),
+    maxDays: integer('max_days').notNull(),
+    isActive: boolean('is_active').notNull().default(true),
+  },
+  (t) => [primaryKey({ columns: [t.country, t.currency] })],
+);
+
+export const quoteRequest = pgTable('quote_request', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  number: text('number').notNull(),
+  userId: uuid('user_id').notNull(),
+  status: text('status').notNull().default('submitted'),
+  snapshot: jsonb('snapshot').notNull(),
+  idempotencyKey: text('idempotency_key').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const commerceTables = {
   currency,
   category,
@@ -437,4 +483,7 @@ export const commerceTables = {
   emailTemplate,
   emailDelivery,
   webhookEvent,
+  address,
+  shippingRate,
+  quoteRequest,
 };

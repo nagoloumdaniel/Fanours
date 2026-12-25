@@ -48,3 +48,11 @@ export function resolvePurchaseRules(input: PurchaseRulesInput): PurchaseRules {
 
   return { allowed: reason === null, reason, moq, orderMultiple, nextValidQuantity };
 }
+
+/** Bornes d'un panier : au-delà, c'est un devis. */
+export const MAX_CART_LINES = 50;
+export const MAX_LINE_QUANTITY = 100_000;
+/** Une commande en attente de paiement garde son stock ce temps-là. */
+export const ORDER_HOLD_SECONDS = 60 * 60;
+/** Commandes non payées simultanées : un compte ne bloque pas tout le stock. */
+export const MAX_PENDING_ORDERS = 3;

@@ -12,8 +12,10 @@ import {
   product,
   productTranslation,
   productVariant,
+  shippingRate,
   warehouse,
 } from './schema-commerce.js';
+import { user } from './schema.js';
 import { fxRate, tradeCountry, tradeRule, tradeRuleVersion } from './schema-compliance.js';
 
 const LOCALES = ['fr-FR', 'en', 'zh-CN'] as const;
@@ -120,6 +122,69 @@ const DEMO_RULES = [
     certainty: 'incomplete',
   },
 ];
+// « ZZ » n'est attribué à aucun pays : seul ce pays fictif a des règles « validées », pour
+// parcourir la commande en local sans rien affirmer sur un marché réel.
+const DEMO_COUNTRY = 'ZZ';
+const DEMO_VALIDATOR = 'validateur-fictif@example.invalid';
+
+async function seedDemoOrderCountry(tx: Transaction): Promise<void> {
+  await tx
+    .insert(tradeCountry)
+    .values({ code: DEMO_COUNTRY, salesStatus: 'open' })
+    .onConflictDoNothing();
+  // Compte sans mot de passe : il ne peut pas se connecter, il ne sert que de signataire.
+  await tx
+    .insert(user)
+    .values({ email: DEMO_VALIDATOR, emailNormalized: DEMO_VALIDATOR })
+    .onConflictDoNothing();
+  const [validator] = await tx
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.emailNormalized, DEMO_VALIDATOR));
+  for (const [ruleType, rateBps] of [
+    ['vat', 1000],
+    ['duty', 500],
+  ] as const) {
+    const [created] = await tx
+      .insert(tradeRule)
+      .values({
+        key: `demo-zz-${ruleType}`,
+        countryCode: DEMO_COUNTRY,
+        ruleType,
+        scope: 'global',
+      })
+      .onConflictDoNothing()
+      .returning({ id: tradeRule.id });
+    if (!created) continue;
+    await tx.insert(tradeRuleVersion).values({
+      ...DEMO_SOURCE,
+      tradeRuleId: created.id,
+      versionNo: 1,
+      validFrom: new Date('2000-01-01'),
+      calculationMode: 'percentage',
+      rateBps,
+      certainty: 'validated',
+      validatedBy: validator!.id,
+      validatedAt: new Date(),
+    });
+  }
+  // Tarifs inventés. FR en a un aussi : ses règles estimées mènent au devis.
+  await tx
+    .insert(shippingRate)
+    .values(
+      [DEMO_COUNTRY, 'FR'].map((country) => ({
+        country,
+        currency: 'EUR',
+        incoterm: 'DAP',
+        baseAmount: '40.00',
+        perKgAmount: '1.50',
+        minDays: 20,
+        maxDays: 35,
+      })),
+    )
+    .onConflictDoNothing();
+}
+
 const DEMO_FX: readonly [string, string][] = [
   ['XAF', '650'],
   ['XOF', '650'],
@@ -202,6 +267,7 @@ export async function seedDemoCatalog(
     }
     await withTransaction(createDb(pool), async (tx) => {
       await seedDemoTrade(tx);
+      await seedDemoOrderCountry(tx);
       const categories = new Map<string, string>();
       for (const [position, demo] of CATEGORIES.entries()) {
         const [existing] = await tx
