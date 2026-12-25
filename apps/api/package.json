@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fanours/compliance": "workspace:*",
     "@fanours/config": "workspace:*",
     "@fanours/contracts": "workspace:*",
     "@fanours/db": "workspace:*",

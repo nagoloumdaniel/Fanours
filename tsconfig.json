@@ -26,6 +26,9 @@
       "path": "./packages/pricing"
     },
     {
+      "path": "./packages/compliance"
+    },
+    {
       "path": "./apps/api"
     }
   ]

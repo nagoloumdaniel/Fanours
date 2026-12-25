@@ -10,12 +10,29 @@
   },
   "include": ["src"],
   "references": [
-    { "path": "../../packages/config" },
-    { "path": "../../packages/contracts" },
-    { "path": "../../packages/db" },
-    { "path": "../../packages/domain" },
-    { "path": "../../packages/i18n/tsconfig.build.json" },
-    { "path": "../../packages/observability" },
-    { "path": "../../packages/pricing" }
+    {
+      "path": "../../packages/compliance"
+    },
+    {
+      "path": "../../packages/config"
+    },
+    {
+      "path": "../../packages/contracts"
+    },
+    {
+      "path": "../../packages/db"
+    },
+    {
+      "path": "../../packages/domain"
+    },
+    {
+      "path": "../../packages/i18n/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/observability"
+    },
+    {
+      "path": "../../packages/pricing"
+    }
   ]
 }
