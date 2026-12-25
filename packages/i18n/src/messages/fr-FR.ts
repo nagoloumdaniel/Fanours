@@ -1,0 +1,156 @@
+/** Dictionnaire de référence : ses clés définissent le type des deux autres. */
+export const frFR = {
+  'app.name': 'Fanours',
+  'app.tagline': 'Un peu de rose. Beaucoup de style. Je craque.',
+
+  'nav.home': 'Accueil',
+  'nav.catalog': 'Catalogue',
+  'nav.cart': 'Panier',
+  'nav.orders': 'Commandes',
+  'nav.account': 'Compte',
+  'nav.skipToContent': 'Aller au contenu principal',
+  'nav.language': 'Langue',
+  'nav.theme': 'Thème',
+  'nav.theme.light': 'Clair',
+  'nav.theme.dark': 'Sombre',
+  'nav.theme.auto': 'Automatique',
+  'nav.menu': 'Menu',
+
+  'home.title': 'Sourcing grossiste depuis la Chine',
+  'home.subtitle': 'Commandez en gros, MOQ négociable, dédouanement clair.',
+  'home.cta.catalog': 'Voir le catalogue',
+  'home.cta.quote': 'Demander un devis',
+  'home.benefits.moq.title': 'MOQ explicites',
+  'home.benefits.moq.body': 'Chaque fiche produit affiche la quantité minimale et les paliers.',
+  'home.benefits.customs.title': 'Frais de douane par pays',
+  'home.benefits.customs.body':
+    'Les règles applicables sont indiquées avant validation de la commande.',
+  'home.benefits.quality.title': 'Contrôle qualité',
+  'home.benefits.quality.body': 'Photos, échantillons et délais annoncés à l’avance.',
+  'home.benefits.incoterms.title': 'Incoterms clairs',
+  'home.benefits.incoterms.body': 'DDP ou DAP, précisé sur chaque devis.',
+
+  'catalog.title': 'Catalogue',
+  'catalog.empty.title': 'Catalogue en préparation',
+  'catalog.empty.description':
+    'Les produits sont en cours de publication. Revenez bientôt ou demandez un devis.',
+  'catalog.empty.action': 'Demander un devis',
+  'catalog.search.label': 'Rechercher un produit',
+  'catalog.results.count': '{count, plural, one {# résultat} other {# résultats}}',
+
+  'cart.title': 'Panier',
+  'cart.empty.title': 'Votre panier est vide',
+  'cart.empty.description': 'Ajoutez un produit depuis le catalogue pour commencer.',
+  'cart.empty.action': 'Parcourir le catalogue',
+  'cart.subtotal': 'Sous-total',
+  'cart.quantity.label': 'Quantité',
+  'cart.total': 'Total',
+
+  'order.title': 'Commande',
+  'orders.title': 'Commandes',
+  'orders.empty.title': 'Aucune commande',
+  'orders.empty.description': 'Vos commandes apparaîtront ici après le premier paiement confirmé.',
+
+  'auth.signin.title': 'Connexion',
+  'auth.signin.email': 'Adresse e-mail',
+  'auth.signin.password': 'Mot de passe',
+  'auth.signin.submit': 'Se connecter',
+  'auth.signin.forgot': 'Mot de passe oublié ?',
+  'auth.signup.title': 'Créer un compte',
+  'auth.signup.displayName': 'Nom affiché',
+  'auth.signup.submit': 'Créer mon compte',
+  'auth.signout': 'Se déconnecter',
+  'auth.verify.email.subject': 'Confirmez votre adresse e-mail',
+  'auth.verify.email.body': 'Cliquez sur le lien pour activer votre compte.',
+
+  'mfa.title': 'Vérification en deux étapes',
+  'mfa.instruction': 'Saisissez le code à 6 chiffres de votre application d’authentification.',
+  'mfa.code.label': 'Code de vérification',
+  'mfa.submit': 'Vérifier',
+  'mfa.recovery.title': 'Utiliser un code de récupération',
+  'mfa.recovery.submit': 'Récupérer l’accès',
+  'mfa.trust.choice': 'Ne plus faire confiance à ce navigateur',
+
+  'quote.title': 'Demande de devis',
+  'quote.body':
+    'Indiquez les références et les volumes, nous revenons vers vous avec un prix et un délai.',
+  'quote.submit': 'Envoyer la demande',
+
+  'contact.title': 'Contact',
+  'contact.email.label': 'Votre e-mail',
+  'contact.message.label': 'Message',
+  'contact.submit': 'Envoyer',
+  'contact.success.title': 'Message envoyé',
+
+  'legal.terms.title': 'Conditions de vente',
+  'legal.privacy.title': 'Politique de confidentialité',
+  'legal.shipping.title': 'Livraison et Incoterms',
+
+  'error.404.title': 'Page introuvable',
+  'error.404.description': 'L’adresse demandée n’existe pas ou a été déplacée.',
+  'error.404.action': 'Retour à l’accueil',
+
+  'state.loading.title': 'Chargement en cours',
+  'state.loading.description': 'Merci de patienter quelques instants.',
+  'state.empty.title': 'Aucun résultat',
+  'state.empty.description': 'Aucun élément à afficher pour le moment.',
+  'state.error.title': 'Une erreur est survenue',
+  'state.error.description':
+    'Le service est momentanément indisponible. Réessayez dans un instant.',
+  'state.error.action': 'Réessayer',
+  'state.forbidden.title': 'Accès refusé',
+  'state.forbidden.description':
+    'Votre compte ne dispose pas des droits nécessaires pour cette opération.',
+  'state.sessionExpired.title': 'Session expirée',
+  'state.sessionExpired.description': 'Par sécurité, reconnectez-vous pour continuer.',
+  'state.sessionExpired.action': 'Se reconnecter',
+  'state.offline.title': 'Réseau indisponible',
+  'state.offline.description': 'Vérifiez votre connexion internet puis réessayez.',
+  'state.offline.action': 'Réessayer',
+  'state.unavailable.title': 'Ressource indisponible',
+  'state.unavailable.description': 'Ce service est temporairement indisponible.',
+  'state.unavailable.action': 'Réessayer',
+  'state.stockConflict.title': 'Stock insuffisant',
+  'state.stockConflict.description':
+    'La quantité demandée n’est plus disponible. Ajustez votre commande.',
+  'state.stockConflict.action': 'Voir le stock',
+  'state.invalidQuantity.title': 'Quantité invalide',
+  'state.invalidQuantity.description':
+    'La quantité doit être supérieure à zéro et respecter le MOQ du produit.',
+  'state.invalidQuantity.action': 'Corriger la quantité',
+  'state.paymentPending.title': 'Paiement en attente',
+  'state.paymentPending.description': 'Nous attendons la confirmation du prestataire de paiement.',
+  'state.paymentPending.action': 'Vérifier le statut',
+  'state.providerInterrupted.title': 'Interruption du prestataire',
+  'state.providerInterrupted.description':
+    'Le prestataire de paiement a interrompu l’opération. Aucun montant n’a été débité.',
+  'state.providerInterrupted.action': 'Réessayer',
+  'state.paymentRefused.title': 'Paiement refusé',
+  'state.paymentRefused.description': 'La transaction a été refusée. Aucun montant n’a été débité.',
+  'state.paymentRefused.action': 'Changer de moyen de paiement',
+
+  'state.reference': 'Référence',
+  'common.retry': 'Réessayer',
+  'common.cancel': 'Annuler',
+  'common.close': 'Fermer',
+  'common.confirm': 'Confirmer',
+  'common.previous': 'Précédent',
+  'common.next': 'Suivant',
+  'common.page': 'Page {page} sur {pageCount}',
+  'common.loading': 'Chargement',
+  'common.optional': 'facultatif',
+  'common.required': 'obligatoire',
+  'common.moq': 'MOQ',
+  'common.currencyNote': 'Montant indicatif, hors frais de transport et de douane',
+  'common.taxNote': 'Taxes et frais de douane calculés lors de la confirmation',
+
+  'toast.saved.title': 'Modifications enregistrées',
+  'toast.error.title': 'Action impossible',
+  'toast.info.title': 'Information',
+  'toast.dismiss': 'Fermer la notification',
+};
+
+export type MessageKey = keyof typeof frFR;
+
+/** Une clé manquante ou en trop dans une autre langue fait échouer la compilation. */
+export type Messages = Readonly<Record<MessageKey, string>>;

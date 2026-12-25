@@ -18,6 +18,9 @@
     },
     {
       "path": "./packages/ui/tsconfig.build.json"
+    },
+    {
+      "path": "./packages/i18n/tsconfig.build.json"
     }
   ]
 }
