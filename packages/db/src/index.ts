@@ -3,3 +3,4 @@ export * from './schema.js';
 export * from './client.js';
 export * from './migrate-core.js';
 export * from './seed.js';
+export * from './enrollment.js';

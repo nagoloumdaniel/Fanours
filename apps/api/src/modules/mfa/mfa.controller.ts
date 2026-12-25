@@ -24,8 +24,8 @@ export class MfaController {
   @Post('enroll')
   @HttpCode(200)
   async enroll(@Body() body: unknown, @Req() request: Request) {
-    const { password } = contract.passwordInput.parse(body);
-    const enrollment = await this.mfa.startEnrollment(authOf(request), password);
+    const { password, enrollmentToken } = contract.enrollInput.parse(body);
+    const enrollment = await this.mfa.startEnrollment(authOf(request), password, enrollmentToken);
     return reply(request, contract.enrollmentOutput, enrollment);
   }
 

@@ -4,6 +4,7 @@ import {
   PASSWORD,
   code,
   enroll,
+  enrollmentToken,
   forgetCounter,
   grant,
   lastMail,
@@ -167,7 +168,12 @@ describe('désactivation et élévation', () => {
     expect(reply.body.data.state).toBe('mfa_enrollment_required');
     expect((await client.get('/v1/auth/sessions')).body.error.code).toBe('mfa_required');
 
-    const secret = (await client.post('/v1/mfa/enroll', { password: PASSWORD })).body.data.secret;
+    const token = await enrollmentToken(harness, email);
+    const started = await client.post('/v1/mfa/enroll', {
+      password: PASSWORD,
+      enrollmentToken: token,
+    });
+    const secret = started.body.data.secret;
     const confirmed = await client.post('/v1/mfa/enroll/confirm', { code: code(secret) });
     expect(confirmed.body.data.state).toBe('authenticated');
     await forgetCounter(harness);
@@ -176,5 +182,70 @@ describe('désactivation et élévation', () => {
       code: code(secret),
     });
     expect(refused.status).toBe(403);
+  });
+});
+
+describe('enrôlement d’un compte à rôle', () => {
+  async function holder(email: string) {
+    await registerVerified(harness, email);
+    await grant(harness, email, 'super_admin');
+    return (await signIn(harness, email)).client;
+  }
+  const start = (client: Client, token?: string) =>
+    client.post('/v1/mfa/enroll', {
+      password: PASSWORD,
+      ...(token === undefined ? {} : { enrollmentToken: token }),
+    });
+
+  it('refuse le mot de passe seul, le jeton d’autrui et le jeton expiré', async () => {
+    const client = await holder('admin1@example.test');
+    expect((await start(client)).body.error.code).toBe('invalid_token');
+
+    await holder('admin2@example.test');
+    const foreign = await enrollmentToken(harness, 'admin2@example.test');
+    expect((await start(client, foreign)).status).toBe(400);
+
+    const stale = await enrollmentToken(harness, 'admin1@example.test');
+    await sql(
+      `UPDATE auth_token SET created_at = now() - interval '1 hour',
+              expires_at = now() - interval '1 minute' WHERE purpose = 'mfa_enrollment'`,
+    );
+    expect((await start(client, stale)).status).toBe(400);
+    expect(
+      (
+        await sql('SELECT 1 FROM mfa_method WHERE user_id = $1', [
+          await userIdOf(harness, 'admin1@example.test'),
+        ])
+      ).rowCount,
+    ).toBe(0);
+  });
+
+  it('accepte le jeton une seule fois et ne le stocke pas en clair', async () => {
+    const email = 'admin3@example.test';
+    const client = await holder(email);
+    const token = await enrollmentToken(harness, email);
+    expect((await start(client, token)).status).toBe(200);
+    expect((await start(client, token)).status).toBe(400);
+    const stored = JSON.stringify([
+      (await sql('SELECT * FROM auth_token')).rows,
+      (await sql('SELECT * FROM audit_log')).rows,
+    ]);
+    expect(stored).not.toContain(token);
+  });
+
+  it('refuse de confirmer un secret créé avant l’attribution du rôle', async () => {
+    const email = 'avant@example.test';
+    await registerVerified(harness, email);
+    const { client } = await signIn(harness, email);
+    const secret = (await start(client)).body.data.secret;
+    await grant(harness, email, 'super_admin');
+    const reply = await client.post('/v1/mfa/enroll/confirm', { code: code(secret) });
+    expect(reply.status).toBe(400);
+  });
+
+  it('n’émet de jeton que pour un compte qui a un rôle', async () => {
+    await registerVerified(harness, 'simple@example.test');
+    await expect(enrollmentToken(harness, 'simple@example.test')).rejects.toThrow('rôle');
+    await expect(enrollmentToken(harness, 'absent@example.test')).rejects.toThrow();
   });
 });

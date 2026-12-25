@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNotNull, isNull, lt } from 'drizzle-orm';
-import { mfaMethod, recoveryCode, type Transaction } from '@fanours/db';
+import { and, eq, gt, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import {
+  authToken,
+  hashToken,
+  MFA_ENROLLMENT_TTL_MS,
+  mfaMethod,
+  recoveryCode,
+  type Transaction,
+} from '@fanours/db';
 import { requiresMfa } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -32,17 +39,21 @@ export class MfaService {
   ) {}
 
   /** Seul moment où le secret sort du serveur. */
-  async startEnrollment(context: SessionContext, password: string) {
+  async startEnrollment(context: SessionContext, password: string, token?: string) {
     // Remplacer un second facteur actif passe par sa désactivation.
     if (context.mfaEnabled) throw new ApiError('conflict');
     await this.auth.assertPassword(context.userId, password);
     const secret = generateTotpSecret();
+    // Même instant pour le jeton consommé et la méthode : la confirmation les relie.
+    const now = new Date();
     await this.deps.db.transaction(async (tx) => {
+      if (context.roles.length > 0) await this.consumeEnrollmentToken(tx, context, token, now);
       await this.revokeMethods(tx, context.userId);
       await tx.insert(mfaMethod).values({
         userId: context.userId,
         secretCiphertext: encryptSecret(this.deps.config.mfaEncryptionKey, secret, context.userId),
         secretKeyVersion: KEY_VERSION,
+        createdAt: now,
       });
     });
     return { secret, otpauthUrl: otpauthUrl(secret, context.email) };
@@ -56,6 +67,10 @@ export class MfaService {
     for (const value of codes) hashes.push(await hashPassword(normalizeRecoveryCode(value)));
 
     const session = await this.deps.db.transaction(async (tx) => {
+      // Un secret créé avant le rôle, au mot de passe seul, ne se confirme pas.
+      if (context.roles.length > 0 && !(await this.startedWithToken(tx, context.userId))) {
+        return null;
+      }
       if (!(await this.useTotp(tx, context.userId, code, false))) return null;
       await tx.delete(recoveryCode).where(eq(recoveryCode.userId, context.userId));
       await tx
@@ -156,6 +171,51 @@ export class MfaService {
     });
     if (!session) return this.fail(context, client);
     return session;
+  }
+
+  private async consumeEnrollmentToken(
+    tx: Transaction,
+    context: SessionContext,
+    token: string | undefined,
+    now: Date,
+  ): Promise<void> {
+    if (token === undefined) throw new ApiError('invalid_token');
+    const used = await tx
+      .update(authToken)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(authToken.tokenHash, hashToken(token)),
+          eq(authToken.userId, context.userId),
+          eq(authToken.purpose, 'mfa_enrollment'),
+          isNull(authToken.consumedAt),
+          sql`${authToken.expiresAt} > now()`,
+        ),
+      )
+      .returning({ id: authToken.id });
+    if (used.length === 0) throw new ApiError('invalid_token');
+  }
+
+  private async startedWithToken(tx: Transaction, userId: string): Promise<boolean> {
+    const rows = await tx
+      .select({ id: mfaMethod.id })
+      .from(mfaMethod)
+      .innerJoin(
+        authToken,
+        and(
+          eq(authToken.userId, mfaMethod.userId),
+          eq(authToken.consumedAt, mfaMethod.createdAt),
+          eq(authToken.purpose, 'mfa_enrollment'),
+        ),
+      )
+      .where(
+        and(
+          eq(mfaMethod.userId, userId),
+          isNull(mfaMethod.revokedAt),
+          gt(mfaMethod.createdAt, new Date(Date.now() - MFA_ENROLLMENT_TTL_MS)),
+        ),
+      );
+    return rows.length > 0;
   }
 
   /** Vérifie le code et consomme son compteur dans la même transaction. */

@@ -16,6 +16,7 @@
     "typecheck": "tsc -b --pretty && tsc -p scripts",
     "lint": "eslint src scripts",
     "migrate": "tsx scripts/migrate.ts",
+    "mfa-token": "tsx scripts/mfa-token.ts",
     "generate": "drizzle-kit generate",
     "seed": "tsx scripts/seed.ts",
     "test:integration": "vitest run --project integration",

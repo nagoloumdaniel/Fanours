@@ -22,6 +22,7 @@
     "test:e2e:visual": "playwright test --project=visual",
     "test:e2e:shard": "playwright test --shard",
     "db:migrate": "pnpm --filter @fanours/db migrate",
+    "auth:mfa-token": "pnpm --filter @fanours/db mfa-token",
     "db:generate": "pnpm --filter @fanours/db generate",
     "db:seed:synthetic": "pnpm --filter @fanours/db seed"
   },
