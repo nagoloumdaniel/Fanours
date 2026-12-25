@@ -1,9 +1,10 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, StatusPill, Textarea, buttonClass } from '@fanours/ui';
+import { Button, Checkbox, StatusPill, Textarea, buttonClass } from '@fanours/ui';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
@@ -120,8 +121,25 @@ export function QuotePage({ id }: { readonly id: string }) {
         </p>
       )}
 
-      {(quote.status === 'sent' || quote.status === 'negotiating') && (
-        <Reject id={quote.id} csrf={session.csrfToken} onDone={found.reload} />
+      {(quote.status === 'sent' || quote.status === 'negotiating') && latest && (
+        <>
+          <Accept
+            key={latest.revisionNo}
+            id={quote.id}
+            offer={latest}
+            csrf={session.csrfToken}
+            onStale={found.reload}
+          />
+          <Reject id={quote.id} csrf={session.csrfToken} onDone={found.reload} />
+        </>
+      )}
+      {quote.orderId && (
+        <Link
+          href={pathFor(locale, `commandes/${quote.orderId}`)}
+          className={buttonClass('primary', 'md', 'self-start')}
+        >
+          {t('quote.order')}
+        </Link>
       )}
 
       <Messages quote={quote} csrf={session.csrfToken} onSent={found.reload} />
@@ -189,6 +207,65 @@ function Offer({ offer }: { readonly offer: QuoteOffer }) {
         {t('quote.validUntil', { date: date(offer.validUntil) })}
       </p>
     </div>
+  );
+}
+
+function Accept({
+  id,
+  offer,
+  csrf,
+  onStale,
+}: {
+  readonly id: string;
+  readonly offer: QuoteOffer;
+  readonly csrf: string;
+  readonly onStale: () => void;
+}) {
+  const { locale, t } = useI18n();
+  const router = useRouter();
+  const [terms, setTerms] = useState(false);
+  const [charges, setCharges] = useState(false);
+  const [asked, setAsked] = useState(false);
+  const form = useSubmit({ conflict: 'quote.accept.conflict' });
+  const needsCharges = offer.incoterm === 'DAP';
+  const complete = terms && (!needsCharges || charges);
+  const accept = form.submit(async () => {
+    setAsked(true);
+    if (!complete) return;
+    try {
+      const order = await api<{ id: string }>(`quote-requests/${id}/accept`, {
+        body: {
+          revisionNo: offer.revisionNo,
+          acceptTerms: true,
+          acknowledgeDeliveryCharges: charges,
+        },
+        csrf,
+      });
+      router.push(pathFor(locale, `commandes/${order.id}`));
+    } catch (error) {
+      onStale();
+      throw error;
+    }
+  });
+
+  return (
+    <form noValidate onSubmit={accept} className="flex flex-col gap-3">
+      <Checkbox label={t('quote.accept.terms')} checked={terms} onChange={setTerms} />
+      {needsCharges && (
+        <Checkbox label={t('quote.accept.charges')} checked={charges} onChange={setCharges} />
+      )}
+      {asked && !complete && <FormError message={t('quote.accept.required')} />}
+      <FormError message={form.error} />
+      <Button
+        type="submit"
+        size="lg"
+        className="self-start"
+        disabled={form.pending}
+        aria-busy={form.pending || undefined}
+      >
+        {t('quote.accept.submit')}
+      </Button>
+    </form>
   );
 }
 

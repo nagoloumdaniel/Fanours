@@ -249,6 +249,7 @@ export interface QuoteOffer {
 
 export interface QuoteDetail {
   readonly id: string;
+  readonly orderId: string | null;
   readonly number: string;
   readonly status: QuoteStatus;
   readonly country: string;

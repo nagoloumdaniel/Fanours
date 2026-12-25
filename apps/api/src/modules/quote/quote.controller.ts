@@ -7,6 +7,7 @@ import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
 import { idParam } from '../catalog/contracts.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { created } from '../checkout/contracts.js';
 import * as contract from './contracts.js';
 import { QuoteService } from './quote.service.js';
 
@@ -33,6 +34,19 @@ export class QuoteController {
     const userId = await this.owner(request);
     await this.quotes.message(userId, idParam.parse(key), input, 'buyer');
     return reply(request, done, { done: true });
+  }
+
+  @Post(':id/accept')
+  async accept(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
+    const input = contract.acceptInput.parse(body);
+    const userId = await this.owner(request);
+    const { email } = authOf(request);
+    const order = await this.quotes.accept(
+      { userId, email, correlationId: request.correlationId },
+      idParam.parse(key),
+      input,
+    );
+    return reply(request, created, order);
   }
 
   @Post(':id/reject')

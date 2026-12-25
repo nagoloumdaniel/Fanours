@@ -178,16 +178,18 @@ export class PaymentService {
         couponCode: string | null;
       };
       const lines = await tx.select().from(orderLine).where(eq(orderLine.orderId, orderId));
-      await assertCanHold(
-        tx,
-        userId,
-        {
-          currency: order.currency,
-          totalMinor: numericToMinor(order.totalAmount, order.currency),
-          units: lines.reduce((units, line) => units + line.qty, 0),
-        },
-        { newOrder: false },
-      );
+      if (order.quoteId === null) {
+        await assertCanHold(
+          tx,
+          userId,
+          {
+            currency: order.currency,
+            totalMinor: numericToMinor(order.totalAmount, order.currency),
+            units: lines.reduce((units, line) => units + line.qty, 0),
+          },
+          { newOrder: false },
+        );
+      }
       for (const line of lines.sort((a, b) => a.variantId.localeCompare(b.variantId))) {
         const held = await this.stock.reserveIn(tx, {
           cartId,

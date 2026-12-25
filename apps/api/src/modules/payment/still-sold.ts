@@ -25,5 +25,6 @@ export async function isStillSold(
     salesMode: order.salesMode,
     correlationId,
   });
-  return status === 'confirmed';
+  // Un devis accepté peut porter des frais non chiffrés ; une vente interdite reste refusée.
+  return order.quoteId === null ? status === 'confirmed' : status !== 'blocked';
 }

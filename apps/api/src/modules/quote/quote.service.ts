@@ -2,7 +2,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import {
+  businessAccount,
+  cart,
+  cartItem,
   emailUser,
+  orders,
   product,
   productVariant,
   quoteMessage,
@@ -12,12 +16,21 @@ import {
   type Transaction,
 } from '@fanours/db';
 import { resolvePurchaseRules, type SalesMode } from '@fanours/domain';
+import { createTranslator } from '@fanours/i18n';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
+import type { CartLine } from '../cart/cart.service.js';
+import type { CatalogLocale } from '../catalog/contracts.js';
+import { CheckoutService, type Priced } from '../checkout/checkout.service.js';
 import type { Address } from '../checkout/contracts.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
-import { revisionContent, type RevisionContent, type RevisionInput } from './contracts.js';
+import {
+  revisionContent,
+  type AcceptInput,
+  type RevisionContent,
+  type RevisionInput,
+} from './contracts.js';
 import { effectiveStatus, type QuoteStatus } from './status.js';
 
 /** Au-delà, les prix et les règles ont trop de chances d'avoir bougé. */
@@ -48,6 +61,7 @@ export class QuoteService {
   constructor(
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(ComplianceService) private readonly compliance: ComplianceService,
+    @Inject(CheckoutService) private readonly checkout: CheckoutService,
   ) {}
 
   /** `ownerId` : la vue de l'acheteur, sans brouillon ni note interne. */
@@ -72,6 +86,7 @@ export class QuoteService {
       .orderBy(asc(quoteMessage.createdAt));
     return {
       id,
+      orderId: (await this.orderOf(db, id))?.id ?? null,
       number: quote.number,
       status: quote.effective,
       country: kept.shippingAddress.country,
@@ -190,6 +205,128 @@ export class QuoteService {
         await this.tell(tx, quote, 'quote_reply', written!.id);
       }
     });
+  }
+
+  /** Offre acceptée → commande aux montants figés. Rejouer rend la même commande. */
+  async accept(
+    buyer: { userId: string; email: string; correlationId: string },
+    id: string,
+    input: AcceptInput,
+  ): Promise<{ id: string; number: string }> {
+    const before = await this.find(this.deps.db, id, buyer.userId);
+    const made = await this.orderOf(this.deps.db, id);
+    if (made) return made;
+    const kept = before.snapshot as RequestSnapshot;
+    const salesMode = kept.salesMode ?? 'wholesale';
+    const offer = await this.latest(this.deps.db, id, input.revisionNo);
+    const { lines, quote, charges, paymentTerms } = revisionContent.parse(offer.content);
+    // La vente a pu être interdite depuis l'envoi de l'offre.
+    const { status } = await this.compliance.assess({
+      countryCode: kept.shippingAddress.country,
+      currency: quote.currency,
+      lines: lines.map((line) => ({
+        productId: line.productId,
+        variantId: line.variantId,
+        goodsMinor: line.totalAmountMinor,
+        quantity: line.quantity,
+      })),
+      shippingMinor: quote.shipping!.amountMinor,
+      incoterm: quote.shipping!.incoterm,
+      salesMode,
+      correlationId: buyer.correlationId,
+    });
+    if (status === 'blocked') throw new ApiError('conflict');
+    if (quote.shipping!.incoterm === 'DAP' && !input.acknowledgeDeliveryCharges) {
+      throw new ApiError('validation_failed');
+    }
+
+    return this.deps.db.transaction(async (tx) => {
+      const current = await this.find(tx, id, buyer.userId, true);
+      const same = await this.orderOf(tx, id);
+      if (same) return same;
+      if (current.effective !== 'sent' && current.effective !== 'negotiating') {
+        throw new ApiError('conflict');
+      }
+      // Sous verrou : aucune offre plus récente n'a pu être envoyée entre-temps.
+      await this.latest(tx, id, input.revisionNo);
+      const [suspended] = await tx
+        .select({ id: businessAccount.id })
+        .from(businessAccount)
+        .where(
+          and(eq(businessAccount.userId, buyer.userId), eq(businessAccount.status, 'suspended')),
+        );
+      if (suspended) throw new ApiError('conflict');
+
+      // La réservation de stock passe par un panier : il naît clos, hors du panier en cours.
+      const [basket] = await tx
+        .insert(cart)
+        .values({
+          userId: buyer.userId,
+          currency: quote.currency,
+          salesMode,
+          closedAt: new Date(),
+        })
+        .returning();
+      await tx.insert(cartItem).values(
+        lines.map((line) => ({
+          cartId: basket!.id,
+          variantId: line.variantId,
+          qty: line.quantity,
+          idempotencyKey: `quote:${id}:${line.variantId}`,
+        })),
+      );
+      const order = await this.checkout.write(
+        tx,
+        { ...buyer, locale: kept.locale as CatalogLocale },
+        `quote:${id}`,
+        {
+          shippingAddress: kept.shippingAddress,
+          billingAddress: kept.billingAddress,
+          couponCode: null,
+          acknowledgeDeliveryCharges: input.acknowledgeDeliveryCharges,
+        },
+        {
+          cart: basket!,
+          lines: lines.map((line) => ({ ...line, issue: null }) as unknown as CartLine),
+          quote,
+          charges: charges as Priced['charges'],
+        },
+        {
+          id,
+          number: current.number,
+          revisionId: offer.id,
+          revisionNo: offer.revisionNo,
+          paymentTerms,
+          chargeTexts:
+            quote.shipping!.incoterm === 'DAP' && quote.dueOnDeliveryMinor === 0
+              ? [createTranslator(kept.locale as CatalogLocale)('quote.chargesUnknown')]
+              : [],
+        },
+      );
+      await this.move(tx, id, 'converted');
+      await this.audit(tx, 'quote.accepted', id, buyer.userId, buyer.correlationId);
+      return order;
+    });
+  }
+
+  private async orderOf(db: Database | Transaction, quoteId: string) {
+    const [found] = await db
+      .select({ id: orders.id, number: orders.number })
+      .from(orders)
+      .where(eq(orders.quoteId, quoteId));
+    return found;
+  }
+
+  /** Seule la dernière offre envoyée s'accepte. */
+  private async latest(db: Database | Transaction, quoteId: string, revisionNo: number) {
+    const [row] = await db
+      .select()
+      .from(quoteRevision)
+      .where(and(eq(quoteRevision.quoteId, quoteId), isNotNull(quoteRevision.sentAt)))
+      .orderBy(desc(quoteRevision.revisionNo))
+      .limit(1);
+    if (!row || row.revisionNo !== revisionNo) throw new ApiError('conflict');
+    return row;
   }
 
   async reject(userId: string, id: string, correlationId: string) {

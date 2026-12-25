@@ -29,6 +29,13 @@ export const revisionInput = z.strictObject({
 });
 export type RevisionInput = z.infer<typeof revisionInput>;
 
+export const acceptInput = z.strictObject({
+  revisionNo: amount.min(1),
+  acceptTerms: z.literal(true),
+  acknowledgeDeliveryCharges: z.boolean().default(false),
+});
+export type AcceptInput = z.infer<typeof acceptInput>;
+
 export const messageInput = z.strictObject({ body: line(2000) });
 export const staffMessageInput = messageInput.extend({ internal: z.boolean().default(false) });
 
@@ -77,6 +84,7 @@ const revision = z.strictObject({
 
 export const detail = z.strictObject({
   id: z.uuid(),
+  orderId: z.uuid().nullable(),
   number: z.string(),
   status: z.enum(QUOTE_STATUSES),
   country: z.string(),

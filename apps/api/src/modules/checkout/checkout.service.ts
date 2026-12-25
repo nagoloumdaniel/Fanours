@@ -62,7 +62,18 @@ export interface Buyer {
   readonly correlationId: string;
 }
 
-interface Priced {
+/** Commande née d'un devis accepté : prix et conditions viennent de l'offre. */
+export interface FromQuote {
+  readonly id: string;
+  readonly number: string;
+  readonly revisionId: string;
+  readonly revisionNo: number;
+  readonly paymentTerms: string;
+  /** Ce que l'acheteur a lu quand les frais à l'arrivée ne sont pas chiffrés. */
+  readonly chargeTexts: readonly string[];
+}
+
+export interface Priced {
   readonly cart: CartRow;
   readonly lines: readonly CartLine[];
   readonly quote: CheckoutQuote;
@@ -312,12 +323,13 @@ export class CheckoutService {
     }
   }
 
-  private async write(
+  async write(
     tx: Transaction,
     buyer: Buyer,
     key: string,
-    input: OrderInput,
+    input: Omit<OrderInput, 'idempotencyKey' | 'acceptTerms' | 'expectedTotalMinor'>,
     priced: Priced,
+    from?: FromQuote,
   ) {
     const { quote, lines, cart: row, charges } = priced;
     const { currency } = quote;
@@ -358,7 +370,11 @@ export class CheckoutService {
       // Versions de règles : de quoi justifier chaque montant plus tard.
       charges,
       // Ce que l'acheteur a lu sur les frais, et quand (cahier §11.4).
-      estimate: { computedAt: now, texts: chargeTexts(quote, buyer.locale) },
+      estimate: {
+        computedAt: now,
+        texts: [...chargeTexts(quote, buyer.locale), ...(from?.chargeTexts ?? [])],
+      },
+      ...(from ? { quote: { number: from.number, revision: from.revisionNo } } : {}),
       documents: quote.documents,
       warnings: quote.warnings,
       holdExpiresAt: new Date(new Date(now).getTime() + ORDER_HOLD_SECONDS * 1000).toISOString(),
@@ -376,6 +392,9 @@ export class CheckoutService {
         salesMode: row.salesMode,
         destinationCountry: input.shippingAddress.country,
         snapshot,
+        ...(from
+          ? { quoteId: from.id, quoteRevisionId: from.revisionId, paymentTerms: from.paymentTerms }
+          : {}),
         placedAt: sql`now()`,
       })
       .returning({ id: orders.id });
@@ -414,6 +433,8 @@ export class CheckoutService {
         idempotencyKey: `${orderId}:${line.variantId}`,
         correlationId: buyer.correlationId,
         ttlSeconds: ORDER_HOLD_SECONDS,
+        // Le panier d'un devis accepté naît clos.
+        ordered: from !== undefined,
       });
       if (!held.reserved) throw new ApiError('conflict');
     }

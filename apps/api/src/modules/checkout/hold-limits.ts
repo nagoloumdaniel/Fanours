@@ -8,7 +8,7 @@ import {
   type HeldAmount,
 } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
-import { and, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors.js';
 
 /**
@@ -68,6 +68,8 @@ export async function assertCanHold(
       and(
         eq(orders.userId, userId),
         inArray(orders.status, ['pending_payment', 'payment_processing']),
+        // Un devis négocié avec l'équipe échappe aux plafonds du libre-service.
+        isNull(orders.quoteId),
       ),
     );
   if (open.length >= MAX_PENDING_ORDERS) throw new ApiError('pending_limit');
