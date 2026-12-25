@@ -47,6 +47,15 @@ function toApiError(error: unknown): ApiError {
   return new ApiError('internal_error');
 }
 
+function describe(error: unknown): { name: string; code?: string } {
+  const failure = error as { name?: unknown; code?: unknown; cause?: { code?: unknown } } | null;
+  const code = failure?.cause?.code ?? failure?.code;
+  return {
+    name: typeof failure?.name === 'string' ? failure.name : 'unknown',
+    ...(typeof code === 'string' && /^[A-Z0-9_]{1,40}$/.test(code) ? { code } : {}),
+  };
+}
+
 /** Le client reçoit un code stable et une référence, jamais un détail technique. */
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {
@@ -63,7 +72,8 @@ export class ApiErrorFilter implements ExceptionFilter {
       this.logger.error(
         {
           correlation_id: correlationId,
-          error: error instanceof Error ? { name: error.name, message: error.message } : 'unknown',
+          // Jamais le message : Drizzle y recopie les paramètres de la requête.
+          error: describe(error),
         },
         'request.failed',
       );

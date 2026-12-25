@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { text } from '../../common/input.js';
 
-const code = z.string().min(1).max(20);
-const password = z.string().min(1).max(200);
+const code = text().min(1).max(20);
+const password = text().min(1).max(200);
 
 export const passwordInput = z.strictObject({ password });
 export const codeInput = z.strictObject({ code });

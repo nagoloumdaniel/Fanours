@@ -1,16 +1,17 @@
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@fanours/i18n';
 import { ROLES } from '@fanours/domain';
 import { z } from 'zod';
+import { text } from '../../common/input.js';
 
-const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
-const newPassword = z.string().min(12).max(200);
-const password = z.string().min(1).max(200);
-const token = z.string().min(20).max(100);
+const email = text().trim().toLowerCase().pipe(z.email().max(254));
+const newPassword = text().min(12).max(200);
+const password = text().min(1).max(200);
+const token = text().min(20).max(100);
 
 export const signUpInput = z.strictObject({
   email,
   password: newPassword,
-  displayName: z.string().trim().min(1).max(120).optional(),
+  displayName: text().trim().min(1).max(120).optional(),
   locale: z.enum(SUPPORTED_LOCALES).default(DEFAULT_LOCALE),
 });
 export const signInInput = z.strictObject({ email, password });
