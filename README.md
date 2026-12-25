@@ -51,7 +51,7 @@ La commande crée les conteneurs PostgreSQL et Redis, applique les migrations, p
 Jeton d'enrôlement d'un compte à rôle :
 
 ```bash
-pnpm --filter @fanours/db exec tsx --env-file=../../.env scripts/mfa-token.ts <adresse>
+pnpm auth:mfa-token <adresse>
 ```
 
 Tests de bout en bout (bases jetables, port 3000 libre) : `pnpm test:e2e`.
