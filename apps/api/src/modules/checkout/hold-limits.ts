@@ -38,7 +38,8 @@ export async function assertCanHold(
           sql`now() - make_interval(secs => ${ABANDON_WINDOW_SECONDS})`,
         ),
         or(
-          eq(orderStatusEvent.reason, 'payment_window_expired'),
+          // Refus et expiration : chaque échec a retenu du stock, relances comprises.
+          eq(orderStatusEvent.toStatus, 'payment_failed'),
           and(
             eq(orderStatusEvent.fromStatus, 'pending_payment'),
             eq(orderStatusEvent.toStatus, 'cancelled'),

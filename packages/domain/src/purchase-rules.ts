@@ -70,7 +70,7 @@ export const MAX_HELD_VALUE_MINOR: Readonly<Record<string, number>> = {
 };
 /** Après une commande expirée, pas de nouvelle commande pendant ce délai. */
 export const EXPIRY_COOLDOWN_SECONDS = 60 * 60;
-/** Commandes expirées ou annulées en 24 h avant le blocage du compte. */
+/** Paiements échoués (refus, expiration) et annulations en 24 h avant le blocage du compte. */
 export const MAX_ABANDONED_ORDERS = 5;
 export const ABANDON_WINDOW_SECONDS = 24 * 60 * 60;
 

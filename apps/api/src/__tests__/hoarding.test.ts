@@ -123,6 +123,27 @@ describe('accaparement du stock', () => {
     expect((await order(client)).reply.body.error.code).toBe('order_paused');
   });
 
+  it('compte chaque refus de paiement et plafonne les relances', async () => {
+    const client = await buyer('refuse');
+    const before = await reserved();
+    const placed = await order(client);
+    const decline = async () => {
+      const { paymentId } = dataOf<{ paymentId: string }>(
+        await client.post(`/v1/orders/${placed.id}/payment`, {}),
+      );
+      await client.post(`/v1/sandbox/payments/${paymentId}`, { outcome: 'fail' });
+    };
+    await decline();
+    for (let turn = 1; turn < 5; turn += 1) {
+      expect((await client.post(`/v1/orders/${placed.id}/retry`, {})).status).toBe(200);
+      await decline();
+    }
+    const retried = await client.post(`/v1/orders/${placed.id}/retry`, {});
+    expect(retried.body.error.code).toBe('order_paused');
+    expect((await order(client)).reply.body.error.code).toBe('order_paused');
+    expect(await reserved()).toBe(before);
+  });
+
   it('dit pourquoi une quatrième commande en attente est refusée', async () => {
     const client = await buyer('quatre');
     for (let turn = 0; turn < 3; turn += 1) expect((await order(client)).reply.status).toBe(201);
