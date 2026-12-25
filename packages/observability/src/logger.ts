@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { pino, type DestinationStream } from 'pino';
-import type { EnvName } from '@fanours/config';
+import { envMatrix, type EnvName } from '@fanours/config';
 import { redact } from './redaction.js';
 
 export interface LoggerFields {
@@ -30,7 +30,7 @@ export function createLogger(
   const base = pino(
     {
       base: { service, env },
-      level: env === 'production' || env === 'staging' ? 'info' : 'debug',
+      level: envMatrix({ APP_ENV: env }).logLevel,
       timestamp: () => `,"timestamp":"${new Date().toISOString()}"`,
       formatters: {
         level: (label) => ({ level: label }),

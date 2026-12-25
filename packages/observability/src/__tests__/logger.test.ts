@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ENV_NAMES, envMatrix } from '@fanours/config';
 import { createLogger, hashIdentifier } from '../logger.js';
 
 function capture() {
@@ -36,5 +37,16 @@ describe('createLogger', () => {
       msg: 'connexion de c***@fanours.com',
     });
     expect(lines[0]?.['timestamp']).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  });
+});
+
+describe('niveau de log', () => {
+  it.each(ENV_NAMES)('suit la matrice de configuration en %s', (env) => {
+    const lines: string[] = [];
+    const logger = createLogger('api', env, 'a'.repeat(32), {
+      write: (line: string) => void lines.push(line),
+    });
+    logger.info({}, 'x');
+    expect(lines).toHaveLength(envMatrix({ APP_ENV: env }).logLevel === 'warn' ? 0 : 1);
   });
 });
