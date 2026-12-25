@@ -20,8 +20,9 @@ CREATE TABLE IF NOT EXISTS "user" (
   CONSTRAINT ck_user_theme CHECK (theme IN ('light', 'dark', 'auto')),
   CONSTRAINT ck_user_status CHECK (status IN ('active', 'suspended', 'deleted')),
   CONSTRAINT ck_user_email_normalized CHECK (
-    email_normalized <> '' AND email_normalized = lower(btrim(email_normalized))
+    email_normalized <> '' AND email_normalized = lower(btrim(email))
   ),
+  CONSTRAINT ck_user_deleted CHECK ((status = 'deleted') = (deleted_at IS NOT NULL)),
   CONSTRAINT ck_user_email_length CHECK (char_length(email) <= 254)
 );
 
@@ -100,6 +101,7 @@ CREATE TABLE IF NOT EXISTS recovery_code (
   code_hash   text NOT NULL,
   used_at     timestamptz,
   created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_recovery_code_user_hash UNIQUE (user_id, code_hash),
   CONSTRAINT ck_recovery_code_used_at CHECK (used_at IS NULL OR used_at >= created_at)
 );
 

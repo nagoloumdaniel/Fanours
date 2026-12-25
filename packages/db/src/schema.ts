@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   bigserial,
+  boolean,
   char,
   integer,
   jsonb,
@@ -94,6 +95,9 @@ export const role = pgTable('role', {
 
 export const permission = pgTable('permission', {
   code: text('code').primaryKey(),
+  roleCode: text('role_code')
+    .notNull()
+    .references(() => role.code, { onDelete: 'cascade' }),
   resource: text('resource').notNull(),
   action: text('action').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -110,6 +114,7 @@ export const userRole = pgTable(
       .references(() => role.code, { onDelete: 'restrict' }),
     grantedBy: uuid('granted_by').references(() => user.id, { onDelete: 'set null' }),
     grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+    isBootstrap: boolean('is_bootstrap').notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.userId, table.roleCode] })],
 );

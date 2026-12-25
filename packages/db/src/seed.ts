@@ -1,3 +1,4 @@
+import { notInArray } from 'drizzle-orm';
 import { PERMISSIONS, RESOURCES, ROLES, type Role } from '@fanours/domain';
 import { createDb, createPool, withTransaction } from './client.js';
 import { permission, role, user, userRole } from './schema.js';
@@ -14,7 +15,7 @@ const ROLE_LABELS: Record<Role, string> = {
   analyst_readonly: 'Analyste lecture seule',
 };
 
-/** Idempotent. `demoUser` crée un compte factice : environnements local et test seuls. */
+/** Idempotent, avec la connexion propriétaire. `demoUser` crée un compte factice : environnements local et test seuls. */
 export async function seed(
   connectionString: string,
   { demoUser = false }: { demoUser?: boolean } = {},
@@ -31,12 +32,20 @@ export async function seed(
         RESOURCES.flatMap((resource) =>
           (PERMISSIONS[roleCode]?.[resource] ?? []).map((action) => ({
             code: `${roleCode}:${resource}:${action}`,
+            roleCode,
             resource,
             action,
           })),
         ),
       );
       await tx.insert(permission).values(permissions).onConflictDoNothing();
+      // Une permission retirée du code doit disparaître de la base.
+      await tx.delete(permission).where(
+        notInArray(
+          permission.code,
+          permissions.map(({ code }) => code),
+        ),
+      );
 
       if (!demoUser) return;
       const [analyst] = await tx
@@ -50,7 +59,9 @@ export async function seed(
         .onConflictDoNothing()
         .returning({ id: user.id });
       if (analyst !== undefined) {
-        await tx.insert(userRole).values({ userId: analyst.id, roleCode: 'analyst_readonly' });
+        await tx
+          .insert(userRole)
+          .values({ userId: analyst.id, roleCode: 'analyst_readonly', isBootstrap: true });
       }
     });
   } finally {

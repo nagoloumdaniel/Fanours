@@ -10,6 +10,36 @@ Source de vérité : `packages/db/migrations/*.sql`. Miroir typé : `packages/db
 4. Les longueurs des textes libres sont bornées par l'application (Zod), pas par la base, sauf l'e-mail.
 5. Les migrations créent les tables de la tâche 2. La tâche 9 ajoute `rbac_scope`.
 
+## Rôles de base et connexions
+
+| Variable | Compte | Usage |
+|---|---|---|
+| `DATABASE_MIGRATION_URL` | propriétaire du schéma, avec `CREATEROLE` | migrations et seed seulement |
+| `DATABASE_URL` | compte membre de `fanours_app` | application et workers |
+
+La migration 0005 crée `fanours_app` : `NOLOGIN`, sans mot de passe, non propriétaire. L'exploitant crée le compte de connexion hors du dépôt : `CREATE ROLE <nom> LOGIN IN ROLE fanours_app;`, puis `\password <nom>` dans `psql`.
+
+| Table | Droits de `fanours_app` |
+|---|---|
+| `role`, `permission` | `SELECT` |
+| `audit_log`, `consumed_event` | `SELECT`, `INSERT` |
+| `user`, `session`, `mfa_method`, `admin_action_approval`, `outbox_event` | `SELECT`, `INSERT`, `UPDATE` |
+| `auth_identity`, `user_role` | `SELECT`, `INSERT`, `DELETE` |
+| `recovery_code` | `SELECT`, `INSERT`, `UPDATE`, `DELETE` |
+| `schema_migrations` | aucun |
+
+Une nouvelle table reste inaccessible à l'application sans `GRANT` explicite dans sa migration.
+
+Toute fonction du schéma fixe `search_path = pg_catalog, public, pg_temp`. Un test le vérifie.
+
+## Limites de sécurité connues
+
+1. La chaîne d'audit n'a pas d'ancrage externe. Une personne avec le compte propriétaire peut supprimer les dernières lignes ou réécrire toute la chaîne. Le dernier `entry_hash` doit être copié régulièrement hors de la base. Ce n'est pas encore fait.
+2. La base ne vérifie pas que `approved_by` détient le droit `approve`, ni que `payload_hash` correspond à `payload`. L'application doit le faire, avec `FOUR_EYES`.
+3. La base ne vérifie pas que `granted_by` est la personne connectée. Un compte applicatif compromis peut déclarer un autre auteur et attribuer un rôle. Le changement de rôle n'exige pas en base une demande approuvée.
+4. Le double contrôle sur `admin_role` demande deux `super_admin`. Le second s'attribue lors de l'amorçage.
+5. `lower()` de PostgreSQL et la mise en minuscules de l'application peuvent différer sur des caractères rares. `btrim` ne retire que les espaces.
+
 ## `schema_migrations`
 
 Suivi des migrations appliquées.
@@ -31,7 +61,7 @@ Compte d'une personne.
 |---|---|---|---|---|---|---|---|
 | `id` | uuid | oui | PK | `gen_random_uuid()` | base | interne | Identifiant technique |
 | `email` | text | oui | non | aucun | utilisateur | personnelle | E-mail saisi, 254 caractères maximum |
-| `email_normalized` | text | oui | parmi les comptes non supprimés | aucun | application | personnelle | E-mail en minuscules, sans espace autour |
+| `email_normalized` | text | oui | parmi les comptes non supprimés | aucun | application | personnelle | `lower(btrim(email))`, contrôlé par la base |
 | `email_verified_at` | timestamptz | non | non | aucun | application | personnelle | Preuve de possession de l'e-mail |
 | `password_hash` | text | non | non | aucun | application | secrète | Hash Argon2id, vide pour un compte externe |
 | `display_name` | text | non | non | aucun | utilisateur | personnelle | Nom affiché |
@@ -41,6 +71,8 @@ Compte d'une personne.
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
 | `updated_at` | timestamptz | oui | non | `now()` | base | interne | Dernière modification, tenue par l'application |
 | `deleted_at` | timestamptz | non | non | aucun | application | interne | Suppression logique |
+
+`email_normalized` vaut `lower(btrim(email))`. `status = deleted` et `deleted_at` vont toujours ensemble.
 
 Un e-mail redevient libre après la suppression logique du compte. L'anonymisation (droit à l'effacement) reste à concevoir.
 
@@ -109,7 +141,7 @@ Code de secours à usage unique.
 |---|---|---|---|---|---|---|---|
 | `id` | uuid | oui | PK | `gen_random_uuid()` | base | interne | Identifiant technique |
 | `user_id` | uuid | oui | non | aucun | application | personnelle | Compte propriétaire |
-| `code_hash` | text | oui | non | aucun | application | secrète | Hash Argon2id du code |
+| `code_hash` | text | oui | avec `user_id` | aucun | application | secrète | Hash Argon2id du code |
 | `used_at` | timestamptz | non | non | aucun | application | interne | Utilisation, après `created_at` |
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
 
@@ -134,12 +166,28 @@ Autorisation accordée à un rôle. Une ligne par triplet.
 
 | Colonne | Type | Obligatoire | Unique | Défaut | Source | Sensibilité | Définition |
 |---|---|---|---|---|---|---|---|
-| `code` | text | oui | PK | aucun | seed | interne | `rôle:ressource:action` |
+| `code` | text | oui | PK | aucun | seed | interne | `role_code:resource:action` |
+| `role_code` | text | oui | non | aucun | seed | interne | Rôle, clé étrangère vers `role` |
 | `resource` | text | oui | non | aucun | seed | interne | 1 des 13 ressources |
 | `action` | text | oui | non | aucun | seed | interne | 1 des 8 actions |
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
 
-La matrice vit dans `packages/domain/src/permissions.ts`. Le refus est la règle par défaut. Aucune clé étrangère ne lie le rôle contenu dans `code` à `role`. Le seed n'efface pas une permission retirée de la matrice.
+La matrice vit dans `packages/domain/src/permissions.ts`. Le refus est la règle par défaut. `role_code` : `ON DELETE CASCADE`, une permission n'a pas de sens sans son rôle. Le seed supprime, dans sa transaction, toute permission absente de la matrice.
+
+Les pièces B2B (`business_document`) sont réservées à `super_admin` et `compliance_manager`. `support_agent` lit les remboursements et ne les demande pas.
+
+### Double contrôle
+
+Le demandeur et l'approbateur sont deux personnes différentes.
+
+| Demande | Demandeur | Approbateur |
+|---|---|---|
+| `price_tier` create, update | `super_admin`, `catalog_manager` | `super_admin`, `catalog_manager` |
+| `price_tier` delete | `super_admin` | `super_admin`, `catalog_manager` |
+| `export_financial` export | `super_admin`, `finance_manager` | `super_admin`, `finance_manager` |
+| `refund` refund | `super_admin`, `finance_manager` | `super_admin`, `finance_manager` |
+| `admin_role` update, manage_roles | `super_admin` | `super_admin` |
+| `country` update | `super_admin` | `super_admin`, `compliance_manager` |
 
 ## `user_role`
 
@@ -151,8 +199,11 @@ Attribution d'un rôle à un compte (N:N).
 | `role_code` | text | oui | PK avec `user_id` | aucun | application | interne | Rôle |
 | `granted_by` | uuid | non | non | aucun | application | personnelle | Auteur de l'attribution |
 | `granted_at` | timestamptz | oui | non | `now()` | base | interne | Date d'attribution |
+| `is_bootstrap` | boolean | oui | non | `false` | exploitant | interne | Amorçage sans auteur |
 
 `user_id` : `CASCADE`. `role_code` : `RESTRICT`, un rôle attribué ne disparaît pas. `granted_by` : `SET NULL`, l'attribution survit à son auteur.
+
+`granted_by` diffère toujours de `user_id`. À l'insertion, `granted_by` est obligatoire. Seul le propriétaire du schéma peut insérer sans auteur, avec `is_bootstrap = true`. Le premier `super_admin` se crée ainsi, avec `DATABASE_MIGRATION_URL`.
 
 ## `admin_action_approval`
 
@@ -163,19 +214,29 @@ Demande soumise au double contrôle.
 | `id` | uuid | oui | PK | `gen_random_uuid()` | base | interne | Identifiant technique |
 | `kind` | text | oui | non | aucun | application | interne | Type d'action (liste fermée) |
 | `payload` | jsonb | oui | non | aucun | application | personnelle | Paramètres de l'action, sans secret |
-| `payload_hash` | text | oui | non | aucun | application | interne | Empreinte du contenu |
-| `amount` | numeric(18,4) | non | non | aucun | application | interne | Montant positif ou nul |
+| `payload_hash` | text | oui | non | aucun | application | interne | SHA-256 hexadécimal du contenu |
+| `amount` | numeric(18,4) | non | non | aucun | application | interne | Positif ou nul. Obligatoire et positif pour `refund` |
 | `currency` | char(3) | non | non | aucun | application | interne | ISO 4217, présent si `amount` existe |
 | `requested_by` | uuid | oui | non | aucun | application | personnelle | Demandeur |
 | `approved_by` | uuid | non | non | aucun | application | personnelle | Second acteur, différent du demandeur |
 | `approval_status` | text | oui | non | `pending` | application | interne | `pending`, `approved`, `rejected`, `expired`, `executed`, `cancelled` |
 | `correlation_id` | text | oui | non | aucun | application | interne | Trace de la requête |
-| `expires_at` | timestamptz | oui | non | aucun | application | interne | Fin de validité |
-| `executed_at` | timestamptz | non | non | aucun | application | interne | Exécution |
-| `execution_ref` | text | non | non | aucun | application | interne | Référence du résultat |
+| `expires_at` | timestamptz | oui | non | aucun | application | interne | Fin de validité, après `created_at` |
+| `executed_at` | timestamptz | non | non | aucun | trigger | interne | Exécution |
+| `execution_ref` | text | non | oui | aucun | application | interne | Référence du résultat |
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
 
-`approved` et `executed` exigent `approved_by`. `executed` exige aussi la date et la référence. Une seule demande en attente par type, demandeur et contenu. `requested_by` et `approved_by` : `RESTRICT` (historique financier). La base ne contrôle pas l'ordre des statuts ni l'expiration : l'application le fait.
+`approved` et `executed` exigent `approved_by`. `executed` exige aussi la date et la référence. Une seule demande en attente par type, demandeur et contenu. `requested_by` et `approved_by` : `RESTRICT` (historique financier).
+
+Un trigger impose les règles suivantes, propriétaire compris :
+
+1. Une demande s'insère en `pending`.
+2. `pending` mène à `approved`, `rejected`, `expired` ou `cancelled`.
+3. `approved` mène à `executed`, `expired` ou `cancelled`. Les autres statuts sont finaux.
+4. Le contenu, le montant, la devise, le demandeur et l'expiration sont immuables.
+5. `approved_by` s'écrit une fois, au passage à `approved`.
+6. Aucune approbation ni exécution n'a lieu après `expires_at`.
+7. `DELETE` et `TRUNCATE` sont interdits.
 
 ## `audit_log`
 
@@ -184,7 +245,7 @@ Journal en ajout seul.
 | Colonne | Type | Obligatoire | Unique | Défaut | Source | Sensibilité | Définition |
 |---|---|---|---|---|---|---|---|
 | `id` | bigint | oui | PK | séquence | trigger | interne | Ordre de la chaîne |
-| `occurred_at` | timestamptz | oui | non | `now()` | base | interne | Date de l'événement |
+| `occurred_at` | timestamptz | oui | non | `now()` | trigger | interne | Date de l'événement. La valeur du client est ignorée |
 | `actor_id` | uuid | non | non | aucun | application | personnelle | Acteur, sans clé étrangère : le journal survit au compte |
 | `actor_role` | text | non | non | aucun | application | interne | Rôle de l'acteur, vide si anonyme |
 | `action` | text | oui | non | aucun | application | interne | Action |
@@ -198,13 +259,13 @@ Journal en ajout seul.
 | `entry_hash` | text | oui | oui | aucun | trigger | interne | SHA-256 de la ligne (`audit_entry_hash`) |
 
 1. Les triggers refusent `UPDATE`, `DELETE` et `TRUNCATE`.
-2. Le propriétaire de la table peut désactiver les triggers. L'application doit donc se connecter avec un rôle non propriétaire en production.
+2. Le propriétaire de la table peut désactiver les triggers. L'application se connecte donc avec un compte membre de `fanours_app`.
 3. Un verrou consultatif sérialise les écritures. Une transaction doit écrire l'audit juste avant son `COMMIT`.
 4. Une transaction `REPEATABLE READ` ou `SERIALIZABLE` peut échouer sur `uq_audit_log_prev_hash`. Elle doit alors recommencer.
 5. Une nouvelle colonne doit être nullable et sans défaut. Sinon les anciens hash ne se vérifient plus.
-6. Le hash ne protège pas contre la suppression des dernières lignes. Il faut ancrer le dernier hash hors de la base.
+6. Le hash ne protège pas contre la suppression des dernières lignes (voir les limites de sécurité connues).
 
-Vérification : `SELECT count(*) FROM audit_log a WHERE a.entry_hash <> audit_entry_hash(a);` puis comparer chaque `prev_hash` au `entry_hash` précédent.
+Vérification : `SELECT count(*) FROM public.audit_log a WHERE a.entry_hash <> public.audit_entry_hash(a);` puis comparer chaque `prev_hash` au `entry_hash` précédent.
 
 ## `outbox_event`
 

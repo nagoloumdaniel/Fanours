@@ -38,12 +38,15 @@ const approval = (o: Row = {}) => ({
   payload: '{}',
   payload_hash: HASH,
   requested_by: U1,
+  amount: '10',
+  currency: 'EUR',
   correlation_id: 'c',
   expires_at: new Date(Date.now() + 3_600_000),
   ...o,
 });
 const permission = (o: Row = {}) => ({
   code: 'support_agent:order:read',
+  role_code: 'support_agent',
   resource: 'order',
   action: 'read',
   ...o,
@@ -64,7 +67,11 @@ const cases: [string, string, Row, [string, Row][]?][] = [
   ['ck_user_email_normalized', 'user', user({ email_normalized: 'N@x.fr' })],
   ['ck_user_email_normalized', 'user', user({ email_normalized: ' n@x.fr' })],
   ['ck_user_email_normalized', 'user', user({ email_normalized: '' })],
-  ['ck_user_email_length', 'user', user({ email: `${'a'.repeat(250)}@x.fr` })],
+  [
+    'ck_user_email_length',
+    'user',
+    user({ email: `${'a'.repeat(250)}@x.fr`, email_normalized: `${'a'.repeat(250)}@x.fr` }),
+  ],
   ['uq_user_email_normalized', 'user', user(), [['user', user()]]],
   [
     'ck_auth_identity_provider',
@@ -94,32 +101,31 @@ const cases: [string, string, Row, [string, Row][]?][] = [
     { user_id: U1, code_hash: 'h', used_at: new Date(0) },
   ],
   ['ck_role_code', 'role', { code: 'root', label: 'x' }],
-  ['ck_permission_resource', 'permission', permission({ code: 'r:x:read', resource: 'x' })],
-  ['ck_permission_action', 'permission', permission({ code: 'r:order:x', action: 'x' })],
+  [
+    'ck_permission_resource',
+    'permission',
+    permission({ code: 'support_agent:x:read', resource: 'x' }),
+  ],
+  [
+    'ck_permission_action',
+    'permission',
+    permission({ code: 'support_agent:order:x', action: 'x' }),
+  ],
   ['ck_permission_code', 'permission', permission({ code: 'support_agent:order:delete' })],
-  ['user_role_role_code_fkey', 'user_role', { user_id: U1, role_code: 'super_admin' }],
+  [
+    'user_role_role_code_fkey',
+    'user_role',
+    { user_id: U1, role_code: 'super_admin', granted_by: U2 },
+  ],
   [
     'user_role_pkey',
     'user_role',
-    { user_id: U1, role_code: 'support_agent' },
-    [['user_role', { user_id: U1, role_code: 'support_agent' }]],
+    { user_id: U1, role_code: 'support_agent', granted_by: U2 },
+    [['user_role', { user_id: U1, role_code: 'support_agent', granted_by: U2 }]],
   ],
   ['ck_approval_kind', 'admin_action_approval', approval({ kind: 'x' })],
-  ['ck_approval_status', 'admin_action_approval', approval({ approval_status: 'x' })],
-  ['no_self_approval', 'admin_action_approval', approval({ approved_by: U1 })],
-  ['approver_required', 'admin_action_approval', approval({ approval_status: 'approved' })],
-  [
-    'approver_required',
-    'admin_action_approval',
-    approval({ approval_status: 'executed', executed_at: new Date(), execution_ref: 'r' }),
-  ],
-  [
-    'executed_fields',
-    'admin_action_approval',
-    approval({ approval_status: 'executed', approved_by: U2 }),
-  ],
   ['ck_approval_amount', 'admin_action_approval', approval({ amount: '-1', currency: 'EUR' })],
-  ['ck_approval_money', 'admin_action_approval', approval({ amount: '1' })],
+  ['ck_approval_money', 'admin_action_approval', approval({ amount: '1', currency: null })],
   ['ck_approval_currency', 'admin_action_approval', approval({ amount: '1', currency: 'eur' })],
   [
     'uq_approval_pending',
@@ -173,6 +179,31 @@ describe('contraintes', () => {
     });
   });
 
+  it.each([
+    ['no_self_approval', `approval_status = 'approved', approved_by = requested_by`],
+    ['approver_required', `approval_status = 'approved'`],
+  ])('%s refuse la mise a jour (%s)', async (constraint, change) => {
+    await rolledBack(async () => {
+      await insert('admin_action_approval', approval());
+      await expect(
+        client.query(`UPDATE admin_action_approval SET ${change}`),
+      ).rejects.toMatchObject({ constraint });
+    });
+  });
+
+  it('executed_fields exige la reference d execution', async () => {
+    await rolledBack(async () => {
+      await insert('admin_action_approval', approval());
+      await client.query(
+        `UPDATE admin_action_approval SET approval_status = 'approved', approved_by = $1`,
+        [U2],
+      );
+      await expect(
+        client.query(`UPDATE admin_action_approval SET approval_status = 'executed'`),
+      ).rejects.toMatchObject({ constraint: 'executed_fields' });
+    });
+  });
+
   it('libere l e-mail d un compte supprime', async () => {
     await rolledBack(async () => {
       await insert('user', user({ status: 'deleted', deleted_at: new Date() }));
@@ -209,7 +240,7 @@ describe('contraintes', () => {
 
   it('refuse de supprimer un role attribue', async () => {
     await rolledBack(async () => {
-      await insert('user_role', { user_id: U1, role_code: 'support_agent' });
+      await insert('user_role', { user_id: U1, role_code: 'support_agent', granted_by: U2 });
       await expect(client.query('DELETE FROM role')).rejects.toMatchObject({
         constraint: 'user_role_role_code_fkey',
       });

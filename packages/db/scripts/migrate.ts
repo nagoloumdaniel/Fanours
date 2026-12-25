@@ -3,9 +3,9 @@ import { Pool } from 'pg';
 import { migrate } from '../src/migrate-core.js';
 
 async function main(): Promise<void> {
-  const databaseUrl = process.env['DATABASE_URL'];
+  const databaseUrl = process.env['DATABASE_MIGRATION_URL'];
   if (databaseUrl === undefined || databaseUrl.length === 0) {
-    throw new Error('DATABASE_URL est requis pour appliquer les migrations.');
+    throw new Error('DATABASE_MIGRATION_URL est requis pour appliquer les migrations.');
   }
   const pool = new Pool({ connectionString: databaseUrl, max: 1 });
   try {
