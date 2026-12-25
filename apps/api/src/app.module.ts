@@ -13,6 +13,8 @@ import { PriceChangeController, PricingController } from './modules/pricing/pric
 import { PricingService } from './modules/pricing/pricing.service.js';
 import { StockController } from './modules/stock/stock.controller.js';
 import { StockService } from './modules/stock/stock.service.js';
+import { SearchController } from './modules/search/search.controller.js';
+import { SearchService } from './modules/search/search.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
@@ -32,6 +34,7 @@ export class AppModule {
         PricingController,
         PriceChangeController,
         StockController,
+        SearchController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -46,6 +49,7 @@ export class AppModule {
         CatalogService,
         PricingService,
         StockService,
+        SearchService,
       ],
     };
   }
