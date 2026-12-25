@@ -74,8 +74,10 @@ export class ApiErrorFilter implements ExceptionFilter {
     const apiError = toApiError(error);
     const correlationId = request.correlationId;
 
-    if (apiError.code === 'internal_error') {
-      this.logger.error(
+    // Un refus de contrainte SQL répond 4xx, mais doit rester visible dans le journal.
+    const refused = !(error instanceof ApiError) && /^23/.test(describe(error).code ?? '');
+    if (apiError.code === 'internal_error' || refused) {
+      this.logger[refused ? 'warn' : 'error'](
         {
           correlation_id: correlationId,
           // Jamais le message : Drizzle y recopie les paramètres de la requête.
