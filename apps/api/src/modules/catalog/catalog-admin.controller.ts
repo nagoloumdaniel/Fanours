@@ -16,8 +16,10 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { adminWrite } from '../../common/admin-write.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
-import { reply } from '../../common/http.js';
+import { clientOf, reply } from '../../common/http.js';
+import { authOf } from '../auth/auth.controller.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 import { CatalogService } from './catalog.service.js';
 import * as contract from './contracts.js';
 
@@ -29,7 +31,29 @@ export class CatalogAdminController {
   constructor(
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(CatalogService) private readonly catalog: CatalogService,
+    @Inject(RbacService) private readonly rbac: RbacService,
   ) {}
+
+  /**
+   * `product:update` suffit pour la vitrine, pas pour ce qui change la vente ou la
+   * douane : minimum et canaux relèvent des prix, le code HS de la conformité.
+   */
+  private async assertSensitiveFields(request: Request, input: object) {
+    const check = (resource: 'price_tier' | 'customs_document') =>
+      this.rbac.assertStaff(
+        authOf(request),
+        { resource, action: 'update' },
+        clientOf(request, this.deps.config.logHashKey),
+      );
+    if (['moq', 'orderMultiple', 'salesModes'].some((field) => field in input)) {
+      await check('price_tier');
+    }
+    if ('hsCode' in input) {
+      // Qui crée des produits saisit aussi leur code HS.
+      const held = await this.rbac.permissionsOf(authOf(request));
+      if (!held.has('product:create')) await check('customs_document');
+    }
+  }
 
   private async write(
     request: Request,
@@ -99,9 +123,10 @@ export class CatalogAdminController {
 
   @RequirePermission('product', 'update')
   @Patch('products/:id')
-  updateProduct(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
+  async updateProduct(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const productId = id(key);
     const input = contract.productUpdate.parse(body);
+    await this.assertSensitiveFields(request, input);
     return this.write(request, 'product.updated', 'product', input, (tx) =>
       this.catalog.updateProduct(tx, productId, input),
     );
@@ -145,7 +170,7 @@ export class CatalogAdminController {
 
   @RequirePermission('product', 'update')
   @Patch('products/:id/variants/:variantId')
-  updateVariant(
+  async updateVariant(
     @Param('id') key: string,
     @Param('variantId') variantKey: string,
     @Body() body: unknown,
@@ -154,6 +179,7 @@ export class CatalogAdminController {
     const productId = id(key);
     const variantId = id(variantKey);
     const input = contract.variantUpdate.parse(body);
+    await this.assertSensitiveFields(request, input);
     return this.write(request, 'variant.updated', 'product_variant', input, (tx) =>
       this.catalog.updateVariant(tx, productId, variantId, input),
     );
