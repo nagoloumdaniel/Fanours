@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
+  emailUser,
   cart,
   cartItem,
   orderLine,
@@ -462,6 +463,10 @@ export class CheckoutService {
       correlationId: buyer.correlationId,
       idempotencyKey: `order.created:${orderId}`,
     });
+    await emailUser(tx, buyer.userId, 'order_created', `order_created:${orderId}`, {
+      path: `commandes/${orderId}`,
+      reference: number,
+    });
     return { id: orderId, number };
   }
 
@@ -623,35 +628,45 @@ export class CheckoutService {
       cart: basket,
     } = await this.price(buyer, input.shippingAddress.country, null);
     if (quote.status === 'blocked') throw new ApiError('conflict');
-    const [created] = await this.deps.db
-      .insert(quoteRequest)
-      .values({
-        number: sql`'DV-' || to_char(now(), 'YYYY') || '-'
+    const [created] = await this.deps.db.transaction(async (tx) => {
+      const rows = await tx
+        .insert(quoteRequest)
+        .values({
+          number: sql`'DV-' || to_char(now(), 'YYYY') || '-'
           || lpad(nextval('quote_number_seq')::text, 6, '0')`,
-        userId: buyer.userId,
-        idempotencyKey: key,
-        snapshot: {
-          contactEmail: buyer.email,
-          locale: buyer.locale,
-          shippingAddress: input.shippingAddress,
-          billingAddress: input.billingAddress ?? input.shippingAddress,
-          note: input.note,
-          currency: quote.currency,
-          salesMode: basket.salesMode,
-          subtotalMinor: quote.subtotalMinor,
-          reasons: quote.reasons,
-          charges,
-          lines: lines.map((line) => ({
-            variantId: line.variantId,
-            sku: line.sku,
-            name: line.name,
-            quantity: line.quantity,
-            unitAmountMinor: line.unitAmountMinor,
-          })),
-        },
-      })
-      .onConflictDoNothing()
-      .returning({ id: quoteRequest.id, number: quoteRequest.number });
+          userId: buyer.userId,
+          idempotencyKey: key,
+          snapshot: {
+            contactEmail: buyer.email,
+            locale: buyer.locale,
+            shippingAddress: input.shippingAddress,
+            billingAddress: input.billingAddress ?? input.shippingAddress,
+            note: input.note,
+            currency: quote.currency,
+            salesMode: basket.salesMode,
+            subtotalMinor: quote.subtotalMinor,
+            reasons: quote.reasons,
+            charges,
+            lines: lines.map((line) => ({
+              variantId: line.variantId,
+              sku: line.sku,
+              name: line.name,
+              quantity: line.quantity,
+              unitAmountMinor: line.unitAmountMinor,
+            })),
+          },
+        })
+        .onConflictDoNothing()
+        .returning({ id: quoteRequest.id, number: quoteRequest.number });
+      const [made] = rows;
+      if (made) {
+        await emailUser(tx, buyer.userId, 'quote_received', `quote_received:${made.id}`, {
+          path: `devis/${made.id}`,
+          reference: made.number,
+        });
+      }
+      return rows;
+    });
     return created ?? (await find())[0]!;
   }
 

@@ -114,6 +114,8 @@ export function FourEyes({
   canApprove,
   canExecute,
   onDone,
+  onExecuted,
+  executeLabel = 'admin.fourEyes.execute',
   title = 'admin.fourEyes.title',
 }: {
   readonly changes: readonly PendingChange[];
@@ -122,12 +124,16 @@ export function FourEyes({
   readonly canApprove: boolean;
   readonly canExecute: boolean;
   readonly onDone: () => void;
+  /** Réponse de l'exécution, quand elle en porte une (un fichier). */
+  readonly onExecuted?: (result: unknown) => void;
   readonly title?: MessageKey;
+  readonly executeLabel?: MessageKey;
 }) {
   const { t } = useI18n();
   const { userId, csrfToken } = useStaff();
   const act = (id: string, step: 'approve' | 'execute') => async () => {
-    await api(`${path}/${id}/${step}`, { body: {}, csrf: csrfToken });
+    const result = await api(`${path}/${id}/${step}`, { body: {}, csrf: csrfToken });
+    if (step === 'execute') onExecuted?.(result);
     onDone();
   };
   return (
@@ -172,7 +178,7 @@ export function FourEyes({
                   {!pending && canExecute && (
                     <ConfirmAction
                       variant="primary"
-                      label={t('admin.fourEyes.execute')}
+                      label={t(executeLabel)}
                       description={change.title}
                       onConfirm={act(change.id, 'execute')}
                     />
@@ -186,3 +192,23 @@ export function FourEyes({
     </section>
   );
 }
+
+/** Un bloc titré d'un écran d'équipe. */
+export function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="flex min-w-0 flex-col gap-3">
+      <h2 className="m-0 text-xl">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export const cardClass = 'flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4';
+export const linkClass =
+  'inline-flex min-h-11 items-center font-semibold break-words text-ink underline';

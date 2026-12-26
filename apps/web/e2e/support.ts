@@ -169,6 +169,8 @@ export async function expectStillOnHover(page: Page, label: string) {
         ].join(' ');
       });
     await page.mouse.move(0, 0);
+    // Le menu latéral défile : ce défilement n'est pas un effet du survol.
+    await target.scrollIntoViewIfNeeded();
     const before = await read();
     await target.hover({ force: true });
     await page.waitForTimeout(200);
@@ -181,6 +183,10 @@ export async function expectStillOnHover(page: Page, label: string) {
 
 export interface Staff {
   readonly api: APIRequestContext;
+  readonly email: string;
+  /** Secret TOTP de ce compte de test, pour rejouer la connexion dans le navigateur. */
+  readonly secret: string;
+  send(method: 'PUT' | 'PATCH', path: string, body: unknown): Promise<number>;
   post(path: string, body?: unknown): Promise<{ status: number; data: Record<string, unknown> }>;
   get(path: string): Promise<Record<string, unknown>>;
 }
@@ -220,7 +226,15 @@ export async function staff(
   expect(confirmed.status).toBe(200);
   const get = async (path: string) =>
     ((await (await api.get(`/api/v1/${path}`)).json()) as { data: Record<string, unknown> }).data;
-  return { api, post, get };
+  const send = async (method: 'PUT' | 'PATCH', path: string, body: unknown) =>
+    (
+      await api.fetch(`/api/v1/${path}`, {
+        method,
+        data: body as object,
+        headers: { 'x-csrf-token': csrf },
+      })
+    ).status();
+  return { api, post, get, send, email, secret: enrolled.data['secret'] as string };
 }
 
 const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');

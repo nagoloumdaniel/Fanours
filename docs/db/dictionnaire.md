@@ -168,7 +168,7 @@ Autorisation accordée à un rôle. Une ligne par triplet.
 |---|---|---|---|---|---|---|---|
 | `code` | text | oui | PK | aucun | seed | interne | `role_code:resource:action` |
 | `role_code` | text | oui | non | aucun | seed | interne | Rôle, clé étrangère vers `role` |
-| `resource` | text | oui | non | aucun | seed | interne | 1 des 13 ressources |
+| `resource` | text | oui | non | aucun | seed | interne | 1 des ressources de `RESOURCES` (dont `analytics`, lecture des indicateurs, migration 0043) |
 | `action` | text | oui | non | aucun | seed | interne | 1 des 8 actions |
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
 
@@ -498,6 +498,8 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 
 ## `notification`
 
+Centre de notifications du compte. `type` est un déclencheur de `TRIGGERS` (packages/domain). `payload` : `path`, `reference`, et pour une commande `orderId`, `orderNumber`, `amountMinor`, `currency`. `dedupe_key` (unique) : un fait, une ligne.
+
 Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 
 | Colonne | Type | Obligatoire | Défaut | Clés |
@@ -510,6 +512,7 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 | `locale` | text | oui | `'fr-FR'::text` |  |
 | `read_at` | timestamp with time zone | non | aucun |  |
 | `created_at` | timestamp with time zone | oui | `now()` |  |
+| `dedupe_key` | text | non | aucun | UNIQUE (dedupe_key) |
 
 ## `notification_preference`
 
@@ -973,9 +976,18 @@ Conservation : aucune durée n'est décidée pour les justificatifs ni pour les 
 | `hs_review` | Code SH proposé (6 chiffres), source, statut, demandeur, relecteur, note | Relecteur différent du demandeur ; décision unique ; une proposition en attente par article | `CASCADE` avec le produit |
 | `return_request` | Demande de retour : motif, statut, note, décideur | Motif de 3 à 2000 caractères | `RESTRICT` |
 | `return_item` | Ligne de commande retournée et quantité | Quantité positive | `RESTRICT` |
-| `dispute` | Litige : catégorie, statut, équipe, motif de clôture | Un litige ouvert par catégorie et par commande ; clos = motif obligatoire | `RESTRICT` |
+| `dispute` | Litige : catégorie, statut, équipe, motif de clôture ; `account_id` (FK `user`, `SET NULL`) pour une demande de suppression | Un litige ouvert par catégorie et par commande ; clos = motif obligatoire | `RESTRICT` |
 | `dispute_message` | Message d'un litige : auteur, texte, note interne | 1 à 2000 caractères ; ajout seul | `RESTRICT` |
 
 Migration 0033 : le déclencheur douanier compare aussi les conditions ajoutées par 0023 et 0024. Migration 0034 : `business_account.user_id` n'est plus modifiable par l'application.
 
 Conservation : aucune durée n'est décidée pour les dossiers d'export ni pour les litiges.
+
+# Phase 4, inventaire physique (migration 0038)
+
+`inventory_item.reorder_point` : seuil de réapprovisionnement, entier positif ou nul, `0` par défaut.
+
+| Table | Contenu | Règles principales | Suppression |
+|---|---|---|---|
+| `stock_count` | Inventaire d'un entrepôt : statut `open` ou `closed`, auteur et date d'ouverture et de clôture | Un seul inventaire ouvert par entrepôt ; clos = date de clôture obligatoire | `RESTRICT` |
+| `stock_count_line` | Article compté : quantité attendue et quantité comptée | Une ligne par article et par inventaire ; quantité comptée positive ou nulle | `CASCADE` avec l'inventaire, `RESTRICT` sur l'article |

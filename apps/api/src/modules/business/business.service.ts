@@ -9,6 +9,7 @@ import {
   type Database,
   type Transaction,
 } from '@fanours/db';
+import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
@@ -61,6 +62,7 @@ export class BusinessService {
           .values({ userId, ...input })
           .returning({ id: businessAccount.id });
         await this.record(tx, created!.id, userId, 'submitted', null, correlationId);
+        await this.tell(tx, { id: created!.id, userId }, 'business_submitted', 'first');
         return;
       }
       // Ce qui a été vérifié a changé : la revue reprend.
@@ -79,6 +81,7 @@ export class BusinessService {
         .where(eq(businessAccount.id, current.id));
       if (reopen) {
         await this.record(tx, current.id, userId, 'resubmitted', null, correlationId);
+        await this.tell(tx, current, 'business_submitted', new Date().toISOString());
       }
     });
   }
@@ -345,7 +348,7 @@ export class BusinessService {
         })
         .where(eq(businessAccount.id, id));
       await this.record(tx, id, actorId, input.decision, input.note);
-      await this.tell(tx, account, `business_${input.decision}`, stamp.toISOString());
+      await this.tell(tx, account, `business_${input.decision}` as TriggerId, stamp.toISOString());
       await writeAudit(tx, {
         action: `business_account.${input.decision}`,
         objectType: 'business_account',
@@ -365,7 +368,12 @@ export class BusinessService {
     if (!proof) throw new ApiError('conflict');
   }
 
-  private tell(tx: Transaction, account: Account, template: string, key: string) {
+  private tell(
+    tx: Transaction,
+    account: Pick<Account, 'id' | 'userId'>,
+    template: TriggerId,
+    key: string,
+  ) {
     return emailUser(tx, account.userId, template, `${template}:${account.id}:${key}`, {
       path: 'account/professionnel',
     });

@@ -17,6 +17,7 @@ import {
 } from '@fanours/db';
 import { resolvePurchaseRules, type SalesMode } from '@fanours/domain';
 import { createTranslator } from '@fanours/i18n';
+import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { assertCanHold } from '../checkout/hold-limits.js';
@@ -91,6 +92,7 @@ export class QuoteService {
       number: quote.number,
       status: quote.effective,
       country: kept.shippingAddress.country,
+      currency: kept.currency,
       createdAt: quote.createdAt.toISOString(),
       salesMode: kept.salesMode ?? 'wholesale',
       note: kept.note,
@@ -311,6 +313,7 @@ export class QuoteService {
         },
       );
       await this.move(tx, id, 'converted');
+      await this.tell(tx, current, 'quote_accepted', id);
       await this.audit(tx, 'quote.accepted', id, buyer.userId, buyer.correlationId);
       return order;
     });
@@ -343,6 +346,7 @@ export class QuoteService {
         throw new ApiError('conflict');
       }
       await this.move(tx, id, 'rejected');
+      await this.tell(tx, quote, 'quote_rejected', id);
       await this.audit(tx, 'quote.rejected', id, userId, correlationId);
     });
   }
@@ -496,7 +500,7 @@ export class QuoteService {
       .where(eq(quoteRequest.id, id));
   }
 
-  private tell(tx: Transaction, quote: Quote, template: string, key: string) {
+  private tell(tx: Transaction, quote: Quote, template: TriggerId, key: string) {
     return emailUser(tx, quote.userId, template, `${template}:${key}`, {
       path: `devis/${quote.id}`,
       reference: quote.number,

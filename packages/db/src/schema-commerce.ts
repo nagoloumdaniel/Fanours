@@ -1,9 +1,12 @@
 // Miroir typé des migrations 0008 et suivantes, qui restent la source de vérité.
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
+  bigserial,
   boolean,
   char,
   customType,
+  date,
   integer,
   jsonb,
   numeric,
@@ -216,8 +219,30 @@ export const inventoryItem = pgTable('inventory_item', {
   inQualityControl: integer('in_quality_control').notNull().default(0),
   incoming: integer('incoming').notNull().default(0),
   safetyStock: integer('safety_stock').notNull().default(0),
+  reorderPoint: integer('reorder_point').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const stockCount = pgTable('stock_count', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  warehouseId: uuid('warehouse_id').notNull(),
+  status: text('status').notNull().default('open'),
+  startedBy: uuid('started_by').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  closedBy: uuid('closed_by'),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+});
+
+export const stockCountLine = pgTable(
+  'stock_count_line',
+  {
+    countId: uuid('count_id').notNull(),
+    itemId: uuid('item_id').notNull(),
+    expected: integer('expected').notNull(),
+    counted: integer('counted').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.countId, t.itemId] })],
+);
 
 export const stockReservation = pgTable('stock_reservation', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -512,3 +537,40 @@ export const commerceTables = {
   shippingRate,
   quoteRequest,
 };
+
+export const paymentReconciliation = pgTable('payment_reconciliation', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  day: date('day').notNull(),
+  provider: text('provider').notNull(),
+  startedBy: uuid('started_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const paymentReconciliationLine = pgTable('payment_reconciliation_line', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id').notNull(),
+  reference: text('reference').notNull(),
+  kind: text('kind').notNull(),
+  currency: char('currency', { length: 3 }).notNull(),
+  orderId: uuid('order_id'),
+  internalMinor: bigint('internal_minor', { mode: 'number' }),
+  providerMinor: bigint('provider_minor', { mode: 'number' }),
+  differenceMinor: bigint('difference_minor', { mode: 'number' }).notNull(),
+  status: text('status').notNull(),
+  state: text('state').notNull().default('open'),
+  note: text('note'),
+  ownerId: uuid('owner_id'),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  resolvedBy: uuid('resolved_by'),
+  proposedState: text('proposed_state'),
+});
+
+export const paymentReconciliationNote = pgTable('payment_reconciliation_note', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  lineId: uuid('line_id').notNull(),
+  actorId: uuid('actor_id').notNull(),
+  action: text('action').notNull(),
+  note: text('note').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

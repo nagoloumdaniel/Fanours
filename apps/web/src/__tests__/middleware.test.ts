@@ -16,20 +16,20 @@ describe('limite par visiteur', () => {
     ['/en/produits/x', '203.0.113.2', 'Too many attempts'],
     ['/zh-cn/produits/x', '203.0.113.3', '尝试次数过多'],
   ])('arrête un visiteur sur %s sans gêner les autres', async (path, ip, message) => {
-    for (let call = 0; call < PAGE_LIMIT; call += 1) visit(path, ip);
+    for (let call = 0; call < PAGE_LIMIT; call += 1) await visit(path, ip);
     // Une adresse inventée en tête de liste ne donne pas un nouveau quota.
-    const refused = visit(path, `198.51.100.9, ${ip}`);
+    const refused = await visit(path, `198.51.100.9, ${ip}`);
     expect(refused.status).toBe(429);
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
     expect(await refused.text()).toContain(message);
-    expect(visit(path, '192.0.2.7').status).toBe(200);
+    expect((await visit(path, '192.0.2.7')).status).toBe(200);
   });
 
   // Une page affichée précharge une quinzaine de liens : ils ont leur propre quota.
-  it('ne compte pas les préchargements dans le quota des pages', () => {
+  it('ne compte pas les préchargements dans le quota des pages', async () => {
     const ip = '203.0.113.20';
-    for (let call = 0; call < FETCH_LIMIT; call += 1) visit('/fr', ip, 'empty');
-    expect(visit('/fr', ip, 'empty').status).toBe(429);
-    expect(visit('/fr', ip).status).toBe(200);
+    for (let call = 0; call < FETCH_LIMIT; call += 1) await visit('/fr', ip, 'empty');
+    expect((await visit('/fr', ip, 'empty')).status).toBe(429);
+    expect((await visit('/fr', ip)).status).toBe(200);
   });
 });

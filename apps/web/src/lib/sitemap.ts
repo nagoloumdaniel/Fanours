@@ -34,8 +34,13 @@ export const sitemapIndex = () =>
     ).join('\n'),
   );
 
-function pages(locale: Locale): string {
-  const entries = PUBLIC_PATHS.map((path) => {
+async function pages(locale: Locale): Promise<string> {
+  // API indisponible : les pages fixes restent annoncées.
+  const published = await publicApi<{ pages: { slug: string }[] }>(
+    `content/pages?locale=${locale}`,
+  ).catch(() => null);
+  const paths = [...PUBLIC_PATHS, ...(published?.pages ?? []).map((page) => `pages/${page.slug}`)];
+  const entries = paths.map((path) => {
     const links = Object.entries(alternatesOf(locale, path).languages)
       .map(
         ([lang, href]) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${escape(href)}"/>`,

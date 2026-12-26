@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { inArray } from 'drizzle-orm';
 import { permission } from '@fanours/db';
-import type { Action, Resource } from '@fanours/domain';
+import { PRIVILEGED, RECENT_MFA_MS, type Action, type Resource } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
@@ -41,7 +41,14 @@ export class RbacService {
       context.roles.length > 0 &&
       name !== undefined &&
       (name === 'staff' || (await this.permissionsOf(context)).has(name));
-    if (allowed) return;
+    if (allowed) {
+      const age = Date.now() - (context.mfaVerifiedAt?.getTime() ?? 0);
+      // Le navigateur demande alors un nouveau code (`mfa/elevate`).
+      if ((PRIVILEGED as readonly string[]).includes(name) && age > RECENT_MFA_MS) {
+        throw new ApiError('mfa_required');
+      }
+      return;
+    }
 
     await writeAudit(this.deps.db, {
       action: 'rbac.denied',

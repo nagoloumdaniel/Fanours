@@ -82,6 +82,7 @@ export class MfaService {
       return next;
     });
     if (!session) throw new ApiError('invalid_token');
+    await this.auth.warn(context.userId, 'mfa_changed');
     return { session, recoveryCodes: codes };
   }
 
@@ -128,6 +129,7 @@ export class MfaService {
       return next;
     });
     if (!session) return this.fail(context, client);
+    await this.auth.warn(context.userId, 'mfa_changed');
     return session;
   }
 
@@ -149,6 +151,7 @@ export class MfaService {
       return true;
     });
     if (!done) await this.fail(context, client);
+    await this.auth.warn(context.userId, 'mfa_changed');
   }
 
   private async verifyAndRotate(

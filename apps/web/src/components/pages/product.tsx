@@ -18,6 +18,7 @@ import { api } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
 import { useSubmit } from '@/lib/forms';
 import { pathFor } from '@/lib/locale';
+import { mediaUrl } from '@/lib/media';
 import { query, useDisplayCurrency, useFormats, useResource, useViewer } from '@/lib/shop';
 import type { ImportEstimate, PriceQuote, Product, SalesMode, Tier } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
@@ -176,6 +177,23 @@ export function ProductPage({
 
       <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
         <div className="flex min-w-0 flex-col gap-8">
+          {product.media.some((media) => mediaUrl(media.storageKey)) && (
+            <ul className="m-0 flex list-none gap-3 overflow-x-auto p-0">
+              {product.media
+                .filter((media) => mediaUrl(media.storageKey))
+                .map((media) => (
+                  <li key={media.storageKey} className="shrink-0">
+                    <img
+                      src={mediaUrl(media.storageKey)}
+                      alt={media.alt || product.name}
+                      width={320}
+                      height={320}
+                      className="size-64 rounded-2xl border border-line object-cover md:size-80"
+                    />
+                  </li>
+                ))}
+            </ul>
+          )}
           <header className="flex flex-col gap-3">
             <h1 className="m-0 text-3xl break-words">{product.name}</h1>
             <p className="m-0 text-sm text-muted">{product.sku}</p>

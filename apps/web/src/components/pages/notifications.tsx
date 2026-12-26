@@ -128,14 +128,21 @@ export function NotificationsPage() {
                 <h2 className="m-0 text-base">{t(`notifications.type.${notice.type}`)}</h2>
                 {!notice.read && <StatusPill tone="info" label={t('notifications.unread')} />}
               </div>
-              <p className="m-0 text-sm">
-                {t('order.title')} {notice.orderNumber} ·{' '}
-                <span className="tabular-nums">{money(notice.amountMinor, notice.currency)}</span>
-              </p>
+              {notice.reference && (
+                <p className="m-0 text-sm break-words">
+                  {notice.reference}
+                  {notice.amountMinor !== null && notice.currency && (
+                    <span className="tabular-nums">
+                      {' '}
+                      · {money(notice.amountMinor, notice.currency)}
+                    </span>
+                  )}
+                </p>
+              )}
               <p className="m-0 text-sm text-muted">{date(notice.createdAt)}</p>
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href={pathFor(locale, `commandes/${notice.orderId}`)}
+                  href={pathFor(locale, notice.path)}
                   className="inline-flex min-h-11 items-center text-sm text-ink underline"
                 >
                   {t('notifications.open')}
@@ -166,7 +173,7 @@ export function NotificationsPage() {
               type: t(`notifications.type.${preference.type}`),
             })}
             checked={preference.enabled}
-            disabled={preference.locked || form.pending}
+            disabled={form.pending}
             onChange={(enabled) => choose(preference, enabled)}
           />
         ))}

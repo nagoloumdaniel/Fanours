@@ -29,6 +29,10 @@ export const RESOURCES = [
   'business_account',
   'customs_document',
   'stock',
+  'content_page',
+  'support_ticket',
+  /** Agrégats de la vue globale, sans donnée personnelle. */
+  'analytics',
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -60,12 +64,13 @@ function deepFreeze<T extends object>(value: T): Readonly<T> {
 
 export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   super_admin: {
+    analytics: ['read'],
     order_confidential: ['read'],
     order: ['read', 'create', 'update', 'delete', 'export'],
     product: ['read', 'create', 'update', 'delete', 'export'],
     price_tier: ['read', 'create', 'update', 'delete', 'export', 'approve'],
     export: ['read', 'export'],
-    export_financial: ['read', 'export', 'approve'],
+    export_financial: ['read', 'update', 'export', 'approve'],
     refund: ['read', 'create', 'refund', 'approve'],
     admin_role: ['read', 'update', 'manage_roles', 'approve'],
     audit_log: ['read', 'export'],
@@ -75,6 +80,8 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     stock: ['read', 'update'],
+    content_page: ['read', 'create', 'update', 'delete'],
+    support_ticket: ['read', 'update'],
   },
   catalog_manager: {
     product: ['read', 'create', 'update', 'delete', 'export'],
@@ -82,6 +89,8 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     stock: ['read', 'update'],
   },
   order_manager: {
+    analytics: ['read'],
+    support_ticket: ['read', 'update'],
     order_confidential: ['read'],
     order: ['read', 'create', 'update', 'export'],
     business_account: ['read'],
@@ -93,19 +102,24 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read'],
   },
   finance_manager: {
+    analytics: ['read'],
+    support_ticket: ['read'],
+    audit_log: ['read', 'export'],
     order: ['read', 'export'],
     export: ['read', 'export'],
-    export_financial: ['read', 'export', 'approve'],
+    export_financial: ['read', 'update', 'export', 'approve'],
     refund: ['read', 'create', 'refund', 'approve'],
     price_tier: ['read'],
   },
   support_agent: {
+    support_ticket: ['read', 'update'],
     order: ['read'],
     business_account: ['read'],
     // Cahier §16.12 : le support ne rembourse pas. Pas d'action « demander » distincte.
     refund: ['read'],
   },
   compliance_manager: {
+    audit_log: ['read', 'export'],
     order_confidential: ['read'],
     // Elle confirme des commandes et valide leurs justificatifs.
     order: ['read'],
@@ -117,10 +131,14 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read', 'update', 'approve'],
   },
   marketing_manager: {
+    analytics: ['read'],
+    content_page: ['read', 'create', 'update', 'delete'],
     product: ['read', 'update'],
     business_account: ['read'],
   },
   analyst_readonly: {
+    analytics: ['read'],
+    content_page: ['read'],
     order: ['read'],
     product: ['read'],
     audit_log: ['read'],
@@ -181,3 +199,35 @@ export function approversFor(requester: readonly Role[], kind: ApprovalKind): re
     APPROVAL_PERMISSIONS[kind].flatMap((permission) => FOUR_EYES[`${role}:${permission}`] ?? []),
   );
 }
+
+/** Durée pendant laquelle un second facteur saisi vaut pour une action privilégiée. */
+export const RECENT_MFA_MS = 10 * 60 * 1000;
+
+/** Pour une lecture sensible servie par une route qui ne l'exige pas en entier. */
+export const hasRecentMfa = (verifiedAt: Date | null, now = Date.now()) =>
+  now - (verifiedAt?.getTime() ?? 0) <= RECENT_MFA_MS;
+
+/** Argent, rôles, règles et justificatifs : le second facteur doit être récent. */
+export const PRIVILEGED: readonly `${Resource}:${Action}`[] = deepFreeze([
+  'admin_role:update',
+  'admin_role:manage_roles',
+  'admin_role:approve',
+  'refund:refund',
+  'refund:approve',
+  'export_financial:update',
+  'export_financial:export',
+  'export_financial:approve',
+  'price_tier:create',
+  'price_tier:update',
+  'price_tier:delete',
+  'price_tier:approve',
+  'country:update',
+  'country:approve',
+  'customs_rule:create',
+  'customs_rule:update',
+  'customs_rule:approve',
+  'business_account:approve',
+  'business_document:read',
+  'customs_document:approve',
+  'audit_log:export',
+]);

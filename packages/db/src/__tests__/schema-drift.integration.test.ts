@@ -4,9 +4,16 @@ import { tables as core } from '../schema.js';
 import { commerceTables } from '../schema-commerce.js';
 import { complianceTables } from '../schema-compliance.js';
 import { businessTables } from '../schema-business.js';
+import { contentTables } from '../schema-content.js';
 import { startDatabase, type TestDatabase } from './support.js';
 
-const tables = { ...core, ...commerceTables, ...complianceTables, ...businessTables };
+const tables = {
+  ...core,
+  ...commerceTables,
+  ...complianceTables,
+  ...businessTables,
+  ...contentTables,
+};
 let database: TestDatabase;
 
 const normalize = (type: string) =>

@@ -72,6 +72,12 @@ export class CatalogAdminController {
     return reply(request, contract.idOutput, { id: result.id });
   }
 
+  @RequirePermission('product', 'read')
+  @Get('categories')
+  async categories(@Req() request: Request) {
+    return reply(request, z.unknown(), await this.catalog.adminCategories());
+  }
+
   @RequirePermission('product', 'create')
   @Post('categories')
   createCategory(@Body() body: unknown, @Req() request: Request) {

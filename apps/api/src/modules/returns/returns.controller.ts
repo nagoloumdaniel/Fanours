@@ -51,7 +51,13 @@ export class ReturnsController {
   async message(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const input = contract.buyerMessage.parse(body);
     const userId = await this.buyer(request);
-    const made = await this.returns.message(userId, idParam.parse(key), input, 'buyer');
+    const made = await this.returns.message(
+      userId,
+      idParam.parse(key),
+      input,
+      'buyer',
+      request.correlationId,
+    );
     return reply(request, idOutput, made);
   }
 
@@ -99,7 +105,7 @@ export class ReturnsAdminController {
     return reply(
       request,
       z.array(contract.disputeView),
-      await this.returns.disputes({ internal, page }),
+      await this.returns.disputes({ internal, page, reader: authOf(request).userId }),
     );
   }
 
@@ -108,7 +114,13 @@ export class ReturnsAdminController {
   async message(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const input = contract.staffMessage.parse(body);
     const actor = authOf(request).userId;
-    const made = await this.returns.message(actor, idParam.parse(key), input, 'team');
+    const made = await this.returns.message(
+      actor,
+      idParam.parse(key),
+      input,
+      'team',
+      request.correlationId,
+    );
     return reply(request, idOutput, made);
   }
 

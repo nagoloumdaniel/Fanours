@@ -1,3 +1,4 @@
+import { backOfficeIn } from './back-office.js';
 /** Dictionnaire de référence : ses clés définissent le type des deux autres. */
 export const frFR = {
   'app.name': 'Fanours',
@@ -615,7 +616,7 @@ export const frFR = {
   'notifications.unread': 'Non lue',
   'notifications.empty.title': 'Aucune notification',
   'notifications.empty.description': 'Les nouvelles de vos commandes apparaissent ici.',
-  'notifications.open': 'Voir la commande',
+  'notifications.open': 'Voir le détail',
   'notifications.count': '{count, plural, one {# non lue} other {# non lues}}',
   'notifications.type.payment_succeeded': 'Paiement reçu',
   'notifications.type.payment_failed': 'Paiement non abouti',
@@ -626,7 +627,7 @@ export const frFR = {
   'notifications.type.order_expired': 'Délai de paiement dépassé',
   'notifications.preferences': 'Préférences',
   'notifications.preferences.hint':
-    'Les messages de paiement et de remboursement sont toujours envoyés.',
+    'Les messages sur vos commandes, votre compte et votre sécurité partent toujours.',
   'notifications.channel.in_app': '{type} : sur le site',
   'notifications.channel.email': '{type} : par e-mail',
   'account.invoices': 'Factures et reçus',
@@ -975,6 +976,70 @@ export const frFR = {
   'admin.shipment.reason.hs_not_confirmed': 'Le code SH d’un produit n’est pas confirmé.',
   'admin.shipment.reason.prohibited_product': 'Un produit est interdit vers ce pays.',
   'admin.shipment.reason.importer_tax_id_missing': 'L’identifiant fiscal de l’importateur manque.',
+  'mail.order_created.subject': 'Commande {number} enregistrée',
+  'mail.order_created.body':
+    'Votre commande {number} est enregistrée et attend le paiement.\n{url}',
+  'notifications.type.order_created': 'Commande enregistrée',
+  'mail.order_confirmed.subject': 'Commande {number} confirmée',
+  'mail.order_confirmed.body': 'Votre commande {number} est confirmée.\n{url}',
+  'notifications.type.order_confirmed': 'Commande confirmée',
+  'mail.order_processing.subject': 'Commande {number} en préparation',
+  'mail.order_processing.body': 'Nous préparons votre commande {number}.\n{url}',
+  'notifications.type.order_processing': 'Commande en préparation',
+  'mail.shipment_updated.subject': 'Commande {number} : le suivi a avancé',
+  'mail.shipment_updated.body': 'Le suivi de votre commande {number} a changé.\n{url}',
+  'notifications.type.shipment_updated': 'Suivi mis à jour',
+  'mail.shipment_delayed.subject': 'Commande {number} : livraison en retard',
+  'mail.shipment_delayed.body':
+    'La date estimée de livraison de la commande {number} est dépassée.\n{url}',
+  'notifications.type.shipment_delayed': 'Livraison en retard',
+  'mail.invoice_available.subject': 'Commande {number} : reçu disponible',
+  'mail.invoice_available.body':
+    'Le reçu de la commande {number} est disponible dans votre espace.\n{url}',
+  'notifications.type.invoice_available': 'Reçu disponible',
+  'mail.credit_note_available.subject': 'Commande {number} : avoir disponible',
+  'mail.credit_note_available.body':
+    'L’avoir de la commande {number} est disponible dans votre espace.\n{url}',
+  'notifications.type.credit_note_available': 'Avoir disponible',
+  'mail.refund_initiated.subject': 'Commande {number} : remboursement lancé',
+  'mail.refund_initiated.body':
+    'Un remboursement de {amount} est lancé pour la commande {number}.\n{url}',
+  'notifications.type.refund_initiated': 'Remboursement lancé',
+  'mail.business_submitted.subject': 'Demande de compte professionnel reçue',
+  'mail.business_submitted.body':
+    'Votre dossier professionnel est reçu et attend une revue.\n{url}',
+  'notifications.type.business_submitted': 'Dossier professionnel reçu',
+  'mail.quote_received.subject': 'Devis {number} : demande reçue',
+  'mail.quote_received.body': 'Votre demande de devis {number} est reçue.\n{url}',
+  'notifications.type.quote_received': 'Demande de devis reçue',
+  'mail.quote_accepted.subject': 'Devis {number} accepté',
+  'mail.quote_accepted.body': 'Vous avez accepté le devis {number}.\n{url}',
+  'notifications.type.quote_accepted': 'Devis accepté',
+  'mail.quote_rejected.subject': 'Devis {number} refusé',
+  'mail.quote_rejected.body': 'Vous avez refusé le devis {number}.\n{url}',
+  'notifications.type.quote_rejected': 'Devis refusé',
+  'mail.quote_expired.subject': 'Devis {number} expiré',
+  'mail.quote_expired.body': 'L’offre du devis {number} a dépassé sa date de validité.\n{url}',
+  'notifications.type.quote_expired': 'Devis expiré',
+  'mail.stock_low.subject': 'Stock bas : {number}',
+  'mail.stock_low.body': 'L’article {number} est au seuil d’alerte.\n{url}',
+  'notifications.type.stock_low': 'Stock bas',
+  'mail.integration_error.subject': 'Erreurs d’intégration à traiter',
+  'mail.integration_error.body': '{number} envois ou événements sont en échec définitif.\n{url}',
+  'notifications.type.integration_error': 'Erreur d’intégration',
+  'notifications.type.business_approved': 'Compte professionnel approuvé',
+  'notifications.type.business_rejected': 'Dossier professionnel refusé',
+  'notifications.type.business_needs_information': 'Dossier professionnel à compléter',
+  'notifications.type.business_suspended': 'Compte professionnel suspendu',
+  'notifications.type.quote_sent': 'Offre reçue',
+  'notifications.type.quote_reply': 'Message sur un devis',
+  'notifications.type.return_updated': 'Retour mis à jour',
+  'notifications.type.dispute_updated': 'Réponse à un signalement',
+  'notifications.type.support_reply': 'Réponse du support',
+  'auth.mfaChanged.email.subject': 'Votre double authentification a changé',
+  'auth.mfaChanged.email.body':
+    'La double authentification de votre compte vient de changer. Sans action de votre part, réinitialisez votre mot de passe.',
+  ...backOfficeIn(0),
 };
 
 export type MessageKey = keyof typeof frFR;

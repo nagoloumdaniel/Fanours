@@ -26,9 +26,11 @@ import { HsReviewController } from './modules/compliance/hs-review.controller.js
 import { QuoteAdminController, QuoteController } from './modules/quote/quote.controller.js';
 import { QuoteService } from './modules/quote/quote.service.js';
 import { ComplianceService } from './modules/compliance/compliance.service.js';
+import { ContentAdminController, ContentController } from './modules/content/content.controller.js';
 import { CouponsAdminController, CouponsController } from './modules/coupons/coupons.controller.js';
 import { CouponsService } from './modules/coupons/coupons.service.js';
 import { FxAdminController, FxController, FxService } from './modules/fx/fx.js';
+import { AccountController } from './modules/account/account.controller.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
 import {
@@ -42,6 +44,8 @@ import { RefundService } from './modules/payment/refund.service.js';
 import { WebhookService } from './modules/payment/webhook.service.js';
 import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
 import { PricingService } from './modules/pricing/pricing.service.js';
+import { ContactController } from './modules/support/contact.controller.js';
+import { SupportController } from './modules/support/support.controller.js';
 import { StockController } from './modules/stock/stock.controller.js';
 import { StockService } from './modules/stock/stock.service.js';
 import {
@@ -54,10 +58,22 @@ import { ReturnsAdminController, ReturnsController } from './modules/returns/ret
 import { ReturnsService } from './modules/returns/returns.service.js';
 import { SearchController } from './modules/search/search.controller.js';
 import { SearchService } from './modules/search/search.service.js';
+import { OrdersAdminController } from './modules/orders-admin/orders-admin.controller.js';
+import { OrdersAdminService } from './modules/orders-admin/orders-admin.service.js';
+import { CatalogCsvController } from './modules/catalog/catalog-csv.controller.js';
+import { CatalogCsvService } from './modules/catalog/catalog-csv.service.js';
+import { MediaController } from './modules/media/media.controller.js';
+import { StockAdminController } from './modules/stock/stock-admin.controller.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
 import { RbacService } from './modules/rbac/rbac.service.js';
+
+import { AnalyticsController } from './modules/analytics/analytics.controller.js';
+import { AuditController } from './modules/audit/audit.controller.js';
+import { CustomersController } from './modules/customers/customers.controller.js';
+import { FinanceController } from './modules/finance/finance.controller.js';
+import { LogisticsController } from './modules/logistics/logistics.controller.js';
 
 @Module({})
 export class AppModule {
@@ -67,6 +83,7 @@ export class AppModule {
       controllers: [
         AuthController,
         MfaController,
+        AccountController,
         AdminController,
         CatalogController,
         CatalogAdminController,
@@ -97,6 +114,19 @@ export class AppModule {
         ShipmentAdminController,
         ReturnsController,
         ReturnsAdminController,
+        OrdersAdminController,
+        CatalogCsvController,
+        MediaController,
+        StockAdminController,
+        AuditController,
+        AnalyticsController,
+        CustomersController,
+        FinanceController,
+        LogisticsController,
+        ContentController,
+        ContentAdminController,
+        ContactController,
+        SupportController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -126,6 +156,8 @@ export class AppModule {
         ShipmentService,
         OrderDocumentsService,
         ReturnsService,
+        OrdersAdminService,
+        CatalogCsvService,
       ],
     };
   }

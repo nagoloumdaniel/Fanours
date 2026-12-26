@@ -23,6 +23,7 @@ import {
 } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
 import type { z } from 'zod';
+import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -161,6 +162,7 @@ export class ReturnsService {
     id: string,
     input: { body: string; internal?: boolean },
     side: 'buyer' | 'team',
+    correlationId: string,
   ): Promise<{ id: string }> {
     return this.deps.db.transaction(async (tx) => {
       const found = await this.find(tx, id);
@@ -182,6 +184,16 @@ export class ReturnsService {
         .insert(disputeMessage)
         .values({ disputeId: id, authorId, body: input.body, internal })
         .returning({ id: disputeMessage.id });
+      if (side === 'team') {
+        await writeAudit(tx, {
+          action: 'dispute.replied',
+          objectType: 'dispute',
+          objectId: id,
+          actorId: authorId,
+          correlationId,
+          metadata: { internal },
+        });
+      }
       if (side === 'team' && !internal) {
         await this.tell(tx, found.orderId, 'dispute_updated', written!.id);
       }
@@ -273,7 +285,7 @@ export class ReturnsService {
 
   /** Sans `internal`, les notes internes sont écartées dans la requête. */
   async disputes(
-    { internal, page = 1 }: { internal: boolean; page?: number },
+    { internal, page = 1, reader }: { internal: boolean; page?: number; reader?: string },
     where?: ReturnType<typeof eq>,
   ) {
     const rows = await this.deps.db
@@ -299,13 +311,19 @@ export class ReturnsService {
       )
       .orderBy(asc(disputeMessage.createdAt));
     return rows.map(({ dispute: row, buyer }) => ({
-      ...row,
+      id: row.id,
+      // La jointure sur les commandes écarte les tickets sans commande.
+      orderId: row.orderId!,
+      closingReason: row.closingReason,
       category: row.category as DisputeCategory,
       status: row.status as 'open' | 'escalated' | 'closed',
       team: row.team as SupportTeam | null,
       createdAt: row.createdAt.toISOString(),
       messages: messages
-        .filter((message) => message.disputeId === row.id)
+        // Sur sa propre commande, l'équipe lit ce que lit un acheteur.
+        .filter(
+          (message) => message.disputeId === row.id && (!message.internal || buyer !== reader),
+        )
         .map((message) => ({
           fromBuyer: message.authorId === buyer,
           internal: message.internal,
@@ -379,13 +397,14 @@ export class ReturnsService {
     assertNotOwn(actorId, order!.userId);
   }
 
+  /** Les tickets sans commande (contact) relèvent de la file de support. */
   private async find(tx: Transaction, id: string) {
     const [found] = await tx.select().from(dispute).where(eq(dispute.id, id)).for('update');
-    if (!found) throw new ApiError('not_found');
-    return found;
+    if (!found?.orderId) throw new ApiError('not_found');
+    return { ...found, orderId: found.orderId };
   }
 
-  private async tell(tx: Transaction, orderId: string, template: string, key: string) {
+  private async tell(tx: Transaction, orderId: string, template: TriggerId, key: string) {
     const [order] = await tx
       .select({ userId: orders.userId, number: orders.number })
       .from(orders)

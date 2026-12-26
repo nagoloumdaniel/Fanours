@@ -64,7 +64,13 @@ describe('accès aux routes d’administration', () => {
     const analyst = await staff('analyste@example.test', 'analyst_readonly');
     const me = await analyst.client.get('/v1/admin/session');
     expect(me.status).toBe(200);
-    expect(me.body.data.permissions).toEqual(['audit_log:read', 'order:read', 'product:read']);
+    expect(me.body.data.permissions).toEqual([
+      'analytics:read',
+      'audit_log:read',
+      'content_page:read',
+      'order:read',
+      'product:read',
+    ]);
     const log = await analyst.client.get('/v1/admin/audit-log');
     expect(log.status).toBe(200);
     expect(JSON.stringify(log.body)).not.toMatch(/ipHash|metadata/);

@@ -68,7 +68,9 @@ afterAll(async () => {
   await h.stop();
 });
 beforeEach(async () => {
-  await h.owner.query('TRUNCATE inventory_movement, stock_reservation, inventory_item');
+  await h.owner.query(
+    'TRUNCATE inventory_movement, stock_reservation, stock_count_line, inventory_item',
+  );
 });
 
 describe('stock et réservations', () => {
