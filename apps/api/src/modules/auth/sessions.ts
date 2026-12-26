@@ -36,6 +36,7 @@ export interface SessionContext {
   readonly roles: readonly Role[];
   readonly mfaEnabled: boolean;
   readonly state: SessionState;
+  readonly mfaVerifiedAt: Date | null;
   readonly elevatedAt: Date | null;
   readonly absoluteExpiresAt: Date;
 }
@@ -158,6 +159,7 @@ export async function resolveSession(db: Database, token: string): Promise<Sessi
     roles,
     mfaEnabled,
     state: stateOf(mfaEnabled, row.session.mfaVerifiedAt !== null, roles),
+    mfaVerifiedAt: row.session.mfaVerifiedAt,
     elevatedAt: row.session.elevatedAt,
     absoluteExpiresAt: row.session.absoluteExpiresAt,
   };

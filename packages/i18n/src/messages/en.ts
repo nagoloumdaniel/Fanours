@@ -1,3 +1,4 @@
+import { backOfficeIn } from './back-office.js';
 import type { Messages } from './fr-FR.js';
 
 export const en: Messages = {
@@ -958,4 +959,5 @@ export const en: Messages = {
   'admin.shipment.reason.hs_not_confirmed': 'The HS code of a product is not confirmed.',
   'admin.shipment.reason.prohibited_product': 'A product is prohibited for this country.',
   'admin.shipment.reason.importer_tax_id_missing': 'The importer tax identifier is missing.',
+  ...backOfficeIn(1),
 };

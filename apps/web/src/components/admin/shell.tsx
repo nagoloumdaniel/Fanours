@@ -2,7 +2,7 @@
 
 import { useI18n } from '@fanours/i18n';
 import { Badge, Button, IconButton } from '@fanours/ui';
-import { LayoutDashboard, LogOut, Menu, ShieldCheck, Store, X } from 'lucide-react';
+import { LayoutDashboard, LogOut, Menu, Store, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { pathFor } from '@/lib/locale';
 import { Brand } from '../layout/brand';
 import { Preferences } from '../layout/preferences';
+import { StepUp } from './step-up';
 import { StaffProvider, useStaff } from './context';
 import { ADMIN_SECTIONS } from './sections';
 
@@ -100,10 +101,7 @@ function Frame({ children }: { readonly children: ReactNode }) {
             </div>
             <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
               <span className="hidden text-sm break-all text-muted md:inline">{email}</span>
-              <Badge tone="success" className="max-sm:hidden">
-                <ShieldCheck aria-hidden="true" className="size-3.5" />
-                {t('admin.mfa.on')}
-              </Badge>
+              <StepUp />
               <Preferences />
             </div>
           </div>
@@ -114,6 +112,7 @@ function Frame({ children }: { readonly children: ReactNode }) {
           )}
         </header>
         <main id="contenu" className="min-w-0 flex-1 px-4 py-8 md:px-8">
+          <p className="m-0 mb-4 text-sm text-muted">{t('bo.audited')}</p>
           {children}
         </main>
       </div>

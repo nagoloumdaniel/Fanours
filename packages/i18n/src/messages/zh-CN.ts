@@ -1,3 +1,4 @@
+import { backOfficeIn } from './back-office.js';
 import type { Messages } from './fr-FR.js';
 
 export const zhCN: Messages = {
@@ -931,4 +932,5 @@ export const zhCN: Messages = {
   'admin.shipment.reason.hs_not_confirmed': '有产品的海关编码尚未确认。',
   'admin.shipment.reason.prohibited_product': '有产品禁止发往该国家。',
   'admin.shipment.reason.importer_tax_id_missing': '缺少进口商税号。',
+  ...backOfficeIn(2),
 };

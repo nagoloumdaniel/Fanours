@@ -1,3 +1,4 @@
+import { backOfficeIn } from './back-office.js';
 /** Dictionnaire de référence : ses clés définissent le type des deux autres. */
 export const frFR = {
   'app.name': 'Fanours',
@@ -975,6 +976,7 @@ export const frFR = {
   'admin.shipment.reason.hs_not_confirmed': 'Le code SH d’un produit n’est pas confirmé.',
   'admin.shipment.reason.prohibited_product': 'Un produit est interdit vers ce pays.',
   'admin.shipment.reason.importer_tax_id_missing': 'L’identifiant fiscal de l’importateur manque.',
+  ...backOfficeIn(0),
 };
 
 export type MessageKey = keyof typeof frFR;

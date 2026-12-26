@@ -24,6 +24,8 @@ export interface Session {
   };
 }
 
+export const STEP_UP_EVENT = 'fanours:step-up';
+
 /** Appel à l'API, sur la même origine. Aucune réponse n'est mise en cache. */
 export async function api<T>(
   path: string,
@@ -61,6 +63,8 @@ export async function api<T>(
   }
   if (!response.ok) {
     const failure = (payload as Partial<ApiErrorBody>).error;
+    // L'espace d'équipe propose alors de ressaisir le second facteur.
+    if (failure?.code === 'mfa_required') window.dispatchEvent(new Event(STEP_UP_EVENT));
     throw new ApiFailure(failure?.code ?? 'network', failure?.details);
   }
   return (payload as ApiEnvelope<T>).data;

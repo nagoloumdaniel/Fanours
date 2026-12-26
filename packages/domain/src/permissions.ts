@@ -181,3 +181,28 @@ export function approversFor(requester: readonly Role[], kind: ApprovalKind): re
     APPROVAL_PERMISSIONS[kind].flatMap((permission) => FOUR_EYES[`${role}:${permission}`] ?? []),
   );
 }
+
+/** Durée pendant laquelle un second facteur saisi vaut pour une action privilégiée. */
+export const RECENT_MFA_MS = 10 * 60 * 1000;
+
+/** Argent, rôles, règles et justificatifs : le second facteur doit être récent. */
+export const PRIVILEGED: readonly `${Resource}:${Action}`[] = deepFreeze([
+  'admin_role:update',
+  'admin_role:manage_roles',
+  'admin_role:approve',
+  'refund:refund',
+  'refund:approve',
+  'export_financial:export',
+  'export_financial:approve',
+  'price_tier:create',
+  'price_tier:update',
+  'price_tier:delete',
+  'price_tier:approve',
+  'country:update',
+  'country:approve',
+  'customs_rule:create',
+  'customs_rule:update',
+  'customs_rule:approve',
+  'business_account:approve',
+  'business_document:read',
+]);
