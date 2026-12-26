@@ -28,16 +28,18 @@ type Detail = PageRow & { readonly translations: readonly Translation[] };
 
 export function ContentAdminPage() {
   const { t } = useI18n();
+  // Changer l'adresse d'une page crée une redirection : la liste se relit.
+  const [changes, setChanges] = useState(0);
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <PageTitle title={t('bo.nav.content')} />
-      <Pages />
-      <Redirects />
+      <Pages onChange={() => setChanges((n) => n + 1)} />
+      <Redirects key={changes} />
     </div>
   );
 }
 
-function Pages() {
+function Pages({ onChange }: { readonly onChange: () => void }) {
   const { t } = useI18n();
   const { can, csrfToken } = useStaff();
   const found = useResource<{ pages: PageRow[] }>('admin/content/pages');
@@ -72,7 +74,15 @@ function Pages() {
               >
                 {t('content.edit', { slug: page.slug })}
               </Button>
-              {open === page.id && <Editor id={page.id} onChanged={found.reload} />}
+              {open === page.id && (
+                <Editor
+                  id={page.id}
+                  onChanged={() => {
+                    found.reload();
+                    onChange();
+                  }}
+                />
+              )}
             </li>
           ))}
         </ul>

@@ -227,7 +227,7 @@ export const engagement = {
     'Current password is incorrect.',
     '当前密码不正确。',
   ],
-  'account.email.change': ['Adresse e-mail', 'Email address', '电子邮箱'],
+  'account.email.change': ['Changer d’adresse', 'Change email', '更换邮箱'],
   'account.email.send': [
     'Envoyer le lien de confirmation',
     'Send confirmation link',
