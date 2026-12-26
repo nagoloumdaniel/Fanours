@@ -7,7 +7,9 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { reply } from '../../common/http.js';
+import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { effectiveStatus } from '../quote/status.js';
+import { authOf } from '../auth/auth.controller.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 
 const DAY_MS = 86_400_000;
@@ -115,6 +117,11 @@ interface Money {
 export class AnalyticsController {
   constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
 
+  private async throttle(request: Request): Promise<void> {
+    const key = `analytics:${authOf(request).userId}`;
+    await rateLimit(this.deps.redis, key, RATE_LIMITS.analytics);
+  }
+
   private async rows<T extends Record<string, unknown>>(query: SQL): Promise<T[]> {
     return (await this.deps.db.execute<T>(query)).rows as T[];
   }
@@ -128,6 +135,7 @@ export class AnalyticsController {
   @Get('overview')
   async overview(@Query() query: unknown, @Req() request: Request) {
     const f = period.parse(query);
+    await this.throttle(request);
     const [orders, amounts, operations, products, options] = await Promise.all([
       this.activity(f),
       this.amounts(f),
@@ -375,6 +383,7 @@ export class AnalyticsController {
   @Get('series')
   async series(@Query() query: unknown, @Req() request: Request) {
     const f = period.parse(query);
+    await this.throttle(request);
     // Une courbe porte une seule devise ; l'euro est la devise de référence.
     const currency = f.currency ?? 'EUR';
     const only = { ...f, currency };

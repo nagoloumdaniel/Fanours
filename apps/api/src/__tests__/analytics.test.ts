@@ -100,4 +100,11 @@ describe('vue globale', () => {
     const long = `/v1/admin/analytics/overview?from=2020-01-01&to=${today}`;
     expect((await analyst.get(long)).status).toBe(400);
   });
+
+  it('limite chaque personne', async () => {
+    const path = `/v1/admin/analytics/overview?from=${today}&to=${today}`;
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i += 1) statuses.push((await analyst.get(path)).status);
+    expect(statuses.at(-1)).toBe(429);
+  });
 });

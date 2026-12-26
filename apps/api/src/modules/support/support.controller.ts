@@ -147,7 +147,10 @@ export class SupportController {
     const buyer = await this.buyerOf(found.orderId);
     // Mêmes règles que les litiges, et personne ne lit les notes écrites sur son propre dossier.
     const actor = authOf(request);
-    const own = buyer === actor.userId || ticket!.contactEmail === actor.email.toLowerCase();
+    const own =
+      buyer === actor.userId ||
+      ticket!.accountId === actor.userId ||
+      ticket!.contactEmail === actor.email.toLowerCase();
     const notes = !own && (!found.orderId || (await this.rbac.seesConfidential(actor)));
     return reply(request, detail, {
       ...found,
@@ -319,7 +322,8 @@ export class SupportController {
       if (!ticket) throw new ApiError('not_found');
       const buyer = await this.buyerOf(ticket.orderId);
       if (buyer) assertNotOwn(actor.userId, buyer);
-      if (ticket.contactEmail === actor.email.toLowerCase()) {
+      // L'adresse du compte peut changer après la demande : l'identifiant, non.
+      if (ticket.accountId === actor.userId || ticket.contactEmail === actor.email.toLowerCase()) {
         throw new ApiError('self_approval_forbidden');
       }
       await effect(tx, ticket);

@@ -87,6 +87,37 @@ describe('notes internes (M1) et réponses tracées (F6)', () => {
   });
 });
 
+describe('son propre dossier après un changement d’adresse (M1)', () => {
+  it('reste le sien : ni notes internes ni traitement', async () => {
+    const requester = await staff(h, 'c-parti@example.test', 'support_agent');
+    const userId = await userIdOf(h, 'c-parti@example.test');
+    expect((await requester.post('/v1/account/deletion', { password: PASSWORD })).status).toBe(202);
+    const found = await h.owner.query<{ id: string }>(
+      'SELECT id FROM dispute WHERE account_id = $1',
+      [userId],
+    );
+    const id = found.rows[0]!.id;
+    await h.owner.query(
+      `INSERT INTO dispute_message (dispute_id, author_id, body, internal)
+       VALUES ($1, $2, 'Note', true)`,
+      [id, await userIdOf(h, 'c-sup@example.test')],
+    );
+    await h.owner.query(
+      `UPDATE "user" SET email = 'c-neuf@example.test', email_normalized = 'c-neuf@example.test' WHERE id = $1`,
+      [userId],
+    );
+    const seen = dataOf<{ messages: { internal: boolean }[] }>(
+      await requester.get(`/v1/admin/support/tickets/${id}`),
+    );
+    expect(seen.messages.filter((message) => message.internal)).toEqual([]);
+    const taken = await requester.post(`/v1/admin/support/tickets/${id}/assign`, {
+      mine: true,
+      priority: 'normal',
+    });
+    expect(taken.status).toBe(403);
+  });
+});
+
 describe('contact public (F1)', () => {
   it('répond pareil au plafond, sans rien écrire', async () => {
     const send = () =>

@@ -26,6 +26,8 @@ export const RATE_LIMITS = {
   auditVerify: { limit: 5, windowSeconds: 600 },
   auditVerifyActor: { limit: 2, windowSeconds: 600 },
   admin: { limit: 300, windowSeconds: 60 },
+  // Des agrégats sur toute la table des commandes : un seul compte ne doit pas vider le pool.
+  analytics: { limit: 30, windowSeconds: 60 },
 } as const;
 
 export type RateRule = (typeof RATE_LIMITS)[keyof typeof RATE_LIMITS];
