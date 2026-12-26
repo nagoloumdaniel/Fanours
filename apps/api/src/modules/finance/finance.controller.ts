@@ -11,11 +11,12 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import {
   orders,
   paymentReconciliation,
   paymentReconciliationLine as line,
+  paymentReconciliationNote as history,
   reconcileDay,
 } from '@fanours/db';
 import { toCsv } from '@fanours/domain';
@@ -38,13 +39,13 @@ const period = z
 const runInput = z.strictObject({ day: z.iso.date() });
 const lineQuery = z.strictObject({
   status: z.enum(['variance', 'missing_internal', 'missing_provider', 'matched']).optional(),
-  state: z.enum(['open', 'investigating', 'accepted', 'resolved']).optional(),
+  state: z.enum(['open', 'investigating', 'pending_review', 'accepted', 'resolved']).optional(),
 });
 const annotation = z.strictObject({
   action: z.enum(['investigate', 'accept', 'resolve']),
   note: z.string().trim().min(10).max(1000),
 });
-const STATE = { investigate: 'investigating', accept: 'accepted', resolve: 'resolved' } as const;
+const PROPOSED = { investigate: null, accept: 'accepted', resolve: 'resolved' } as const;
 
 const bounds = (from: string, to: string, column: string) =>
   sql`${sql.raw(column)} >= ${from}::date::timestamp AT TIME ZONE 'UTC'
@@ -141,42 +142,109 @@ export class FinanceController {
       .from(line)
       .where(ne(line.status, 'matched'))
       .groupBy(line.state);
+    const notes = rows.length
+      ? await this.deps.db
+          .select()
+          .from(history)
+          .where(
+            inArray(
+              history.lineId,
+              rows.map((row) => row.line.id),
+            ),
+          )
+          .orderBy(asc(history.id))
+      : [];
     return reply(request, z.unknown(), {
-      lines: rows.map((row) => ({ ...row.line, day: row.day, orderNumber: row.orderNumber })),
+      lines: rows.map((row) => ({
+        ...row.line,
+        day: row.day,
+        orderNumber: row.orderNumber,
+        history: notes
+          .filter((entry) => entry.lineId === row.line.id)
+          .map((entry) => ({
+            action: entry.action,
+            note: entry.note,
+            actorId: entry.actorId,
+            at: entry.createdAt.toISOString(),
+          })),
+      })),
       counts: Object.fromEntries(counts.map((c) => [c.state, c.n])),
     });
   }
 
-  /** L'écart reste affiché : on le suit, on ne l'efface pas. */
+  /**
+   * L'écart reste affiché : on le suit, on ne l'efface pas. Clore (accepter ou
+   * résoudre) n'est qu'une proposition tant qu'une seconde personne n'a pas approuvé.
+   */
   @RequirePermission('export_financial', 'update')
   @Patch('reconciliations/lines/:id')
   async annotate(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const id = idParam.parse(key);
     const { action, note } = annotation.parse(body);
     const actor = authOf(request).userId;
+    const proposed = PROPOSED[action];
     const done = await adminWrite(
       this.deps,
       request,
       {
-        action: `finance.reconciliation.${STATE[action]}`,
+        action: `finance.reconciliation.${proposed ? 'proposed' : 'investigating'}`,
         objectType: 'payment_reconciliation_line',
         metadata: { lineId: id },
       },
       async (tx) => {
-        const resolved = action === 'resolve';
         const [row] = await tx
           .update(line)
           .set({
-            state: STATE[action],
+            state: proposed ? 'pending_review' : 'investigating',
+            proposedState: proposed,
             note,
             ownerId: actor,
+            resolvedAt: null,
+            resolvedBy: null,
+          })
+          .where(and(eq(line.id, id), ne(line.status, 'matched'), ne(line.state, 'resolved')))
+          .returning({ id: line.id });
+        if (!row) throw new ApiError('not_found');
+        await tx.insert(history).values({ lineId: id, actorId: actor, action, note });
+        return row;
+      },
+    );
+    return reply(request, idOutput, done);
+  }
+
+  @RequirePermission('export_financial', 'approve')
+  @Post('reconciliations/lines/:id/approve')
+  @HttpCode(200)
+  async approveLine(@Param('id') key: string, @Req() request: Request) {
+    const id = idParam.parse(key);
+    const actor = authOf(request).userId;
+    const done = await adminWrite(
+      this.deps,
+      request,
+      {
+        action: 'finance.reconciliation.approved',
+        objectType: 'payment_reconciliation_line',
+        metadata: { lineId: id },
+      },
+      async (tx) => {
+        const [found] = await tx.select().from(line).where(eq(line.id, id)).for('update');
+        if (!found) throw new ApiError('not_found');
+        if (found.state !== 'pending_review') throw new ApiError('conflict');
+        if (found.ownerId === actor) throw new ApiError('self_approval_forbidden');
+        const resolved = found.proposedState === 'resolved';
+        await tx
+          .update(line)
+          .set({
+            state: found.proposedState!,
+            proposedState: null,
             resolvedAt: resolved ? sql`now()` : null,
             resolvedBy: resolved ? actor : null,
           })
-          .where(and(eq(line.id, id), ne(line.status, 'matched')))
-          .returning({ id: line.id });
-        if (!row) throw new ApiError('not_found');
-        return row;
+          .where(eq(line.id, id));
+        await tx
+          .insert(history)
+          .values({ lineId: id, actorId: actor, action: 'approve', note: found.note! });
+        return { id };
       },
     );
     return reply(request, idOutput, done);

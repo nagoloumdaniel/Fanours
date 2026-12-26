@@ -61,6 +61,7 @@ interface Lines {
     status: string;
     differenceMinor: number;
     state: string;
+    history: { action: string; note: string }[];
   }[];
   counts: Record<string, number>;
 }
@@ -80,12 +81,41 @@ describe('rapprochement', () => {
     const id = lines.find((l) => l.reference === 'short')!.id;
     const path = `/v1/admin/finance/reconciliations/lines/${id}`;
     const note = { action: 'accept', note: 'Frais retenus par le prestataire' };
-    expect((await finance.call('PATCH', path, note)).status).toBe(200);
     expect((await support.call('PATCH', path, note)).status).toBe(403);
+    expect((await finance.call('PATCH', path, note)).status).toBe(200);
+    // Proposé, pas acquis : il faut une seconde personne.
+    const state = async () => (await read()).lines.find((l) => l.id === id)!.state;
+    expect(await state()).toBe('pending_review');
+    expect((await finance.post(`${path}/approve`)).status).toBe(403);
+    expect((await boss.post(`${path}/approve`)).status).toBe(200);
+    expect(await state()).toBe('accepted');
+    expect((await boss.post(`${path}/approve`)).status).toBe(409);
     expect(dataOf<{ runId: string }>(await run()).runId).toBe(first.runId);
     const again = await read();
     expect(again.lines).toHaveLength(2);
     expect(again.counts).toEqual({ accepted: 1, open: 1 });
+  });
+
+  it('garde chaque note et exige un second facteur récent', async () => {
+    const found = dataOf<Lines>(await finance.get('/v1/admin/finance/reconciliations/lines'));
+    const short = found.lines.find((l) => l.reference === 'short')!;
+    expect(short.history.map((entry) => entry.action)).toEqual(['accept', 'approve']);
+    const path = `/v1/admin/finance/reconciliations/lines/${short.id}`;
+    const again = { action: 'investigate', note: 'Le prestataire doit confirmer' };
+    await h.owner.query(`UPDATE session SET mfa_verified_at = now() - interval '1 hour'
+      WHERE user_id = (SELECT id FROM "user" WHERE email_normalized = 'fin@example.test')`);
+    expect((await finance.call('PATCH', path, again)).status).toBe(403);
+    await h.owner.query(`UPDATE session SET mfa_verified_at = now()`);
+    expect((await finance.call('PATCH', path, again)).status).toBe(200);
+    const after = dataOf<Lines>(await finance.get('/v1/admin/finance/reconciliations/lines'));
+    expect(after.lines.find((l) => l.id === short.id)!.history.map((e) => e.note)).toEqual([
+      'Frais retenus par le prestataire',
+      'Frais retenus par le prestataire',
+      'Le prestataire doit confirmer',
+    ]);
+    await expect(
+      h.appPool.query(`UPDATE payment_reconciliation_note SET note = 'efface'`),
+    ).rejects.toThrow();
   });
 
   it('donne chaque montant avec sa base', async () => {

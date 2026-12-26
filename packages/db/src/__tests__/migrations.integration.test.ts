@@ -94,6 +94,7 @@ describe('migrations', () => {
       'payment_event',
       'payment_reconciliation',
       'payment_reconciliation_line',
+      'payment_reconciliation_note',
       'permission',
       'price_tier',
       'product',

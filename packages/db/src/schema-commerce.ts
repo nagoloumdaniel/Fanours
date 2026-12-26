@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  bigserial,
   boolean,
   char,
   customType,
@@ -562,4 +563,14 @@ export const paymentReconciliationLine = pgTable('payment_reconciliation_line', 
   ownerId: uuid('owner_id'),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   resolvedBy: uuid('resolved_by'),
+  proposedState: text('proposed_state'),
+});
+
+export const paymentReconciliationNote = pgTable('payment_reconciliation_note', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  lineId: uuid('line_id').notNull(),
+  actorId: uuid('actor_id').notNull(),
+  action: text('action').notNull(),
+  note: text('note').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

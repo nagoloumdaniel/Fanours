@@ -8,13 +8,13 @@ import { api } from '@/lib/api';
 import { downloadCsv } from '@/lib/download';
 import { query, useFormats, useResource } from '@/lib/shop';
 import { Failed, Loading } from '../shop/states';
-import { FourEyes, PageTitle, Section, cardClass } from './common';
+import { ConfirmAction, FourEyes, PageTitle, Section, cardClass } from './common';
 import { useStaff } from './context';
 import { Feedback, useSave } from './form';
 import type { Approval } from './types';
 
 type Basis = 'gross_revenue' | 'orders_created' | 'cash_received';
-type State = 'open' | 'investigating' | 'accepted' | 'resolved';
+type State = 'open' | 'investigating' | 'pending_review' | 'accepted' | 'resolved';
 interface Line {
   readonly id: string;
   readonly reference: string;
@@ -28,9 +28,21 @@ interface Line {
   readonly status: 'variance' | 'missing_internal' | 'missing_provider';
   readonly state: State;
   readonly note: string | null;
+  readonly ownerId: string | null;
+  readonly history: readonly {
+    action: 'investigate' | 'accept' | 'resolve' | 'approve';
+    note: string;
+    at: string;
+  }[];
 }
 
-const STATES: readonly State[] = ['open', 'investigating', 'accepted', 'resolved'];
+const STATES: readonly State[] = [
+  'open',
+  'investigating',
+  'pending_review',
+  'accepted',
+  'resolved',
+];
 const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -173,8 +185,8 @@ function Reconciliation() {
 
 function Gap({ line, onDone }: { readonly line: Line; readonly onDone: () => void }) {
   const { t } = useI18n();
-  const { money } = useFormats();
-  const { can, csrfToken } = useStaff();
+  const { money, date } = useFormats();
+  const { can, csrfToken, userId } = useStaff();
   const [action, setAction] = useState('');
   const [note, setNote] = useState('');
   const form = useSave();
@@ -193,10 +205,32 @@ function Gap({ line, onDone }: { readonly line: Line; readonly onDone: () => voi
         {t('bo.finance.provider')} {amount(line.providerMinor)} · {t('bo.finance.gap')}{' '}
         {money(line.differenceMinor, line.currency)}
       </p>
-      <p className="m-0 text-sm text-muted">
-        {t(`bo.finance.state.${line.state}`)}
-        {line.note ? ` · ${line.note}` : ''}
-      </p>
+      <p className="m-0 text-sm text-muted">{t(`bo.finance.state.${line.state}`)}</p>
+      {line.history.length > 0 && (
+        <ol className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+          {line.history.map((entry) => (
+            <li key={`${entry.at}-${entry.action}`} className="break-words">
+              {date(entry.at)} · {t(`bo.finance.decision.${entry.action}`)} · {entry.note}
+            </li>
+          ))}
+        </ol>
+      )}
+      {line.state === 'pending_review' &&
+        line.ownerId !== userId &&
+        can('export_financial:approve') && (
+          <div>
+            <ConfirmAction
+              label={t('bo.finance.approve', { reference: line.reference })}
+              onConfirm={async () => {
+                await api(`admin/finance/reconciliations/lines/${line.id}/approve`, {
+                  body: {},
+                  csrf: csrfToken,
+                });
+                onDone();
+              }}
+            />
+          </div>
+        )}
       {can('export_financial:update') && line.state !== 'resolved' && (
         <form
           noValidate

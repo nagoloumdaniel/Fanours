@@ -63,6 +63,8 @@ export async function reconcileDay(
         status = excluded.status,
         state = CASE WHEN line.difference_minor = excluded.difference_minor
                      THEN line.state ELSE 'open' END,
+        proposed_state = CASE WHEN line.difference_minor = excluded.difference_minor
+                              THEN line.proposed_state END,
         resolved_at = CASE WHEN line.difference_minor = excluded.difference_minor
                            THEN line.resolved_at END,
         resolved_by = CASE WHEN line.difference_minor = excluded.difference_minor

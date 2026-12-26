@@ -203,6 +203,7 @@ export const PRIVILEGED: readonly `${Resource}:${Action}`[] = deepFreeze([
   'admin_role:approve',
   'refund:refund',
   'refund:approve',
+  'export_financial:update',
   'export_financial:export',
   'export_financial:approve',
   'price_tier:create',

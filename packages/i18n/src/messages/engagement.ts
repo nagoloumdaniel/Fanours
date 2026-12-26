@@ -280,4 +280,7 @@ export const engagement = {
     'Request recorded. We will reply by email.',
     '申请已记录，我们将通过邮件回复。',
   ],
+  'bo.finance.state.pending_review': ['À approuver', 'Awaiting approval', '待审批'],
+  'bo.finance.decision.approve': ['Approbation', 'Approval', '审批'],
+  'bo.finance.approve': ['Approuver {reference}', 'Approve {reference}', '批准 {reference}'],
 } as const satisfies Record<string, readonly [string, string, string]>;
