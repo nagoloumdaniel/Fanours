@@ -30,6 +30,7 @@ interface Line {
   readonly note: string | null;
   readonly ownerId: string | null;
   readonly history: readonly {
+    id: number;
     action: 'investigate' | 'accept' | 'resolve' | 'approve';
     note: string;
     at: string;
@@ -222,11 +223,15 @@ function Gap({ line, onDone }: { readonly line: Line; readonly onDone: () => voi
             <ConfirmAction
               label={t('bo.finance.approve', { reference: line.reference })}
               onConfirm={async () => {
-                await api(`admin/finance/reconciliations/lines/${line.id}/approve`, {
-                  body: {},
-                  csrf: csrfToken,
-                });
-                onDone();
+                // Refusé ou non, la ligne est relue : la proposition a pu changer.
+                try {
+                  await api(`admin/finance/reconciliations/lines/${line.id}/approve`, {
+                    body: { noteId: line.history.at(-1)?.id },
+                    csrf: csrfToken,
+                  });
+                } finally {
+                  onDone();
+                }
               }}
             />
           </div>

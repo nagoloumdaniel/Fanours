@@ -16,7 +16,7 @@ import { StockService } from './stock.service.js';
 
 /** Au-delà, la correction est dite massive. Valeur à valider (décision propriétaire). */
 export const BULK_ADJUSTMENT_LIMIT = 1000;
-/** Les corrections d'un article s'additionnent sur cette durée : pas de découpage. */
+/** Les corrections s'additionnent sur cette durée, par article et par personne. */
 const BULK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const stockQuery = z.strictObject({ variantId: z.uuid() });
@@ -116,7 +116,23 @@ export class StockController {
                 gt(inventoryMovement.occurredAt, new Date(Date.now() - BULK_WINDOW_MS)),
               ),
             );
-          if (recent!.total > BULK_ADJUSTMENT_LIMIT) throw new ApiError('mfa_required');
+          // Et par personne : répartir sur plusieurs articles ne contourne rien. Le verrou
+          // empêche deux envois simultanés de se compter l'un sans l'autre.
+          const actor = authOf(request).userId;
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'stock:' + actor}))`);
+          const [mine] = await tx
+            .select({ total: sql<number>`coalesce(sum(abs(${inventoryMovement.qty})), 0)::int` })
+            .from(inventoryMovement)
+            .where(
+              and(
+                eq(inventoryMovement.actorId, actor),
+                eq(inventoryMovement.kind, 'adjust'),
+                gt(inventoryMovement.occurredAt, new Date(Date.now() - BULK_WINDOW_MS)),
+              ),
+            );
+          if (Math.max(recent!.total, mine!.total) > BULK_ADJUSTMENT_LIMIT) {
+            throw new ApiError('mfa_required');
+          }
         }
         // Lu par adminWrite après l'effet : avant et après dans le journal.
         metadata['before'] = done.before;

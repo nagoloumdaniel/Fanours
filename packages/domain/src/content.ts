@@ -27,6 +27,33 @@ export const isPublicSitePath = (path: string): boolean =>
   SITE_PATH.test(path) &&
   !(PRIVATE_SEGMENTS as readonly string[]).includes(path.split('/')[2] ?? '');
 
+/** Pages de l'application qu'une redirection ne doit pas détourner. */
+const APP_PAGES = [
+  'catalogue',
+  'conditions',
+  'confidentialite',
+  'contact',
+  'mentions-legales',
+  'login',
+  'register',
+  'forgot-password',
+  'reset-password',
+  'mfa',
+  'verify-email',
+  'notifications',
+  'devis',
+  'factures',
+  'paiement',
+];
+
+/** Une ancienne adresse de contenu ou de produit, jamais l'accueil ni une page de l'application. */
+export function isRedirectSource(path: string): boolean {
+  if (!isPublicSitePath(path)) return false;
+  const [, , head, ...rest] = path.split('/');
+  if (head === undefined || APP_PAGES.includes(head)) return false;
+  return !((head === 'produits' || head === 'pages') && rest.length === 0);
+}
+
 /** Lien d'un texte éditorial : page du site, `https:` ou `mailto:`. Sinon `null`. */
 export function safeHref(href: string): string | null {
   // Les espaces et `\` sont réinterprétés par les navigateurs : refusés d'emblée.

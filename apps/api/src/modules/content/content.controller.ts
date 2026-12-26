@@ -11,10 +11,11 @@ import {
   Put,
   Query,
   Req,
+  UseInterceptors,
 } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { contentPage, contentPageTranslation, redirectRule, type Transaction } from '@fanours/db';
-import { isPublicSitePath, SITE_PATH, SLUG_PATTERN } from '@fanours/domain';
+import { isRedirectSource, SITE_PATH, SLUG_PATTERN } from '@fanours/domain';
 import { LOCALES, SUPPORTED_LOCALES } from '@fanours/i18n';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -28,6 +29,7 @@ import { Access } from '../auth/auth.guard.js';
 import { throttle } from '../catalog/catalog.controller.js';
 import { idOutput, idParam, localeQuery } from '../catalog/contracts.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { PageBodyInterceptor } from './page-body.js';
 
 const MAX_PAGES = 200;
 const MAX_REDIRECTS = 500;
@@ -53,10 +55,10 @@ const saveInput = z.strictObject({
 });
 const redirectInput = z
   .strictObject({
-    from: z.string().max(200).refine(isPublicSitePath),
+    from: z.string().max(200).refine(isRedirectSource),
     to: z.string().max(200).regex(SITE_PATH),
   })
-  .refine(({ from, to }) => from !== to && from.split('/').length > 2);
+  .refine(({ from, to }) => from !== to);
 
 const row = z.strictObject({
   id: z.uuid(),
@@ -75,6 +77,10 @@ const view = (page: typeof contentPage.$inferSelect) => ({
   indexable: page.indexable,
   updatedAt: page.updatedAt.toISOString(),
 });
+
+/** Une écriture de redirection à la fois : deux créations croisées feraient une boucle. */
+const lockRedirects = (tx: Transaction) =>
+  tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('redirect_rule'))`);
 
 const pathOf = (language: (typeof SUPPORTED_LOCALES)[number], name: string) =>
   `/${LOCALES[language].route}/pages/${name}`;
@@ -216,6 +222,7 @@ export class ContentAdminController {
   }
 
   @RequirePermission('content_page', 'update')
+  @UseInterceptors(PageBodyInterceptor)
   @Put('pages/:id')
   async save(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const id = idParam.parse(key);
@@ -274,6 +281,7 @@ export class ContentAdminController {
           .for('update');
         if (!page) throw new ApiError('not_found');
         if (page.slug === next) return { id };
+        await lockRedirects(tx);
         await this.touch(tx, id, { slug: next });
         for (const language of SUPPORTED_LOCALES) {
           const from = pathOf(language, page.slug);
@@ -322,6 +330,7 @@ export class ContentAdminController {
       request,
       { action: 'redirect.created', objectType: 'redirect_rule', metadata: { from, to } },
       async (tx) => {
+        await lockRedirects(tx);
         if ((await tx.$count(redirectRule)) >= MAX_REDIRECTS) throw new ApiError('conflict');
         const [chained] = await tx
           .select({ id: redirectRule.id })

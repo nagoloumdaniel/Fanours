@@ -37,6 +37,8 @@ const period = z
   .strictObject({ from: z.iso.date(), to: z.iso.date() })
   .refine((p) => p.from <= p.to && Date.parse(p.to) - Date.parse(p.from) <= 366 * 86_400_000);
 const runInput = z.strictObject({ day: z.iso.date() });
+/** La proposition lue avant d'approuver : une autre, arrivée depuis, fait refuser. */
+const approval = z.strictObject({ noteId: z.number().int().positive() });
 const lineQuery = z.strictObject({
   status: z.enum(['variance', 'missing_internal', 'missing_provider', 'matched']).optional(),
   state: z.enum(['open', 'investigating', 'pending_review', 'accepted', 'resolved']).optional(),
@@ -162,6 +164,7 @@ export class FinanceController {
         history: notes
           .filter((entry) => entry.lineId === row.line.id)
           .map((entry) => ({
+            id: entry.id,
             action: entry.action,
             note: entry.note,
             actorId: entry.actorId,
@@ -215,8 +218,9 @@ export class FinanceController {
   @RequirePermission('export_financial', 'approve')
   @Post('reconciliations/lines/:id/approve')
   @HttpCode(200)
-  async approveLine(@Param('id') key: string, @Req() request: Request) {
+  async approveLine(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const id = idParam.parse(key);
+    const { noteId } = approval.parse(body);
     const actor = authOf(request).userId;
     const done = await adminWrite(
       this.deps,
@@ -231,6 +235,13 @@ export class FinanceController {
         if (!found) throw new ApiError('not_found');
         if (found.state !== 'pending_review') throw new ApiError('conflict');
         if (found.ownerId === actor) throw new ApiError('self_approval_forbidden');
+        const [latest] = await tx
+          .select({ id: history.id })
+          .from(history)
+          .where(eq(history.lineId, id))
+          .orderBy(desc(history.id))
+          .limit(1);
+        if (latest?.id !== noteId) throw new ApiError('conflict');
         const resolved = found.proposedState === 'resolved';
         await tx
           .update(line)

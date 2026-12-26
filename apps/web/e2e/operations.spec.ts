@@ -78,12 +78,14 @@ test('finance : écart traité, export approuvé par une seconde personne', asyn
   // Une seconde personne approuve : celle qui propose ne le peut pas.
   await expect(gap.getByRole('button', { name: `Approuver ops-${run}` })).toHaveCount(0);
   const found = (await second.get('admin/finance/reconciliations/lines')) as unknown as {
-    lines: { id: string; reference: string }[];
+    lines: { id: string; reference: string; history: { id: number }[] }[];
   };
   const line = found.lines.find((entry) => entry.reference === `ops-${run}`)!;
-  expect((await second.post(`admin/finance/reconciliations/lines/${line.id}/approve`)).status).toBe(
-    200,
-  );
+  const noteId = line.history.at(-1)!.id;
+  const approved = await second.post(`admin/finance/reconciliations/lines/${line.id}/approve`, {
+    noteId,
+  });
+  expect(approved.status).toBe(200);
   await page.reload();
   await expect(gap.getByText('Accepté', { exact: true })).toBeVisible();
   await expect(gap.getByText(/Paiement saisi/).first()).toBeVisible();

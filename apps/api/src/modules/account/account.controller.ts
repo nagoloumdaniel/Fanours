@@ -73,7 +73,7 @@ export class AccountController {
 
   @Get('overview')
   async overview(@Req() request: Request) {
-    const { userId, email } = authOf(request);
+    const { userId } = authOf(request);
     const { db } = this.deps;
     const mine = eq(orders.userId, userId);
     const [openOrders, awaitingPayment, activeQuotes, invoices, deletion] = await Promise.all([
@@ -87,7 +87,7 @@ export class AccountController {
         invoice,
         inArray(invoice.orderId, db.select({ id: orders.id }).from(orders).where(mine)),
       ),
-      db.$count(dispute, this.openDeletion(email)),
+      db.$count(dispute, this.openDeletion(userId)),
     ]);
     return reply(request, overviewOutput, {
       openOrders,
@@ -203,6 +203,7 @@ export class AccountController {
       .where(eq(orders.userId, auth.userId));
     const tickets = or(
       eq(dispute.contactEmail, auth.email.toLowerCase()),
+      eq(dispute.accountId, auth.userId),
       inArray(dispute.orderId, ownOrders),
     );
     const data = {
@@ -297,6 +298,13 @@ export class AccountController {
         .from(notificationPreference)
         .where(eq(notificationPreference.userId, auth.userId)),
     };
+    await writeAudit(db, {
+      action: 'user.data_exported',
+      objectType: 'user',
+      objectId: auth.userId,
+      actorId: auth.userId,
+      correlationId: clientOf(request, this.deps.config.logHashKey).correlationId,
+    });
     return reply(request, z.unknown(), data);
   }
 
@@ -308,13 +316,14 @@ export class AccountController {
     await this.auth.assertPassword(auth.userId, passwordInput.parse(body).password);
     await this.deps.db.transaction(async (tx) => {
       await tx.select({ id: user.id }).from(user).where(eq(user.id, auth.userId)).for('update');
-      if ((await tx.$count(dispute, this.openDeletion(auth.email))) > 0) return;
+      if ((await tx.$count(dispute, this.openDeletion(auth.userId))) > 0) return;
       const [made] = await tx
         .insert(dispute)
         .values({
           source: 'account_deletion',
           category: 'other',
           priority: 'high',
+          accountId: auth.userId,
           contactEmail: auth.email.toLowerCase(),
           subject: 'Suppression de compte',
           locale: auth.locale,
@@ -331,10 +340,10 @@ export class AccountController {
     return reply(request, status('requested'), { status: 'requested' });
   }
 
-  private openDeletion(email: string) {
+  private openDeletion(userId: string) {
     return and(
       eq(dispute.source, 'account_deletion'),
-      eq(dispute.contactEmail, email.toLowerCase()),
+      eq(dispute.accountId, userId),
       ne(dispute.status, 'closed'),
     );
   }

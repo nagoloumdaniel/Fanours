@@ -86,9 +86,9 @@ describe('redirections', () => {
   });
 
   it('refuse les chaînes et les doublons', async () => {
-    expect((await add('/fr/vieux', '/fr/catalogue')).status).toBe(201);
+    expect((await add('/fr/vieux', '/fr/pages/neuf')).status).toBe(201);
     expect((await add('/fr/vieux', '/fr/contact')).status).toBe(409);
     expect((await add('/fr/plus-vieux', '/fr/vieux')).status).toBe(409);
-    expect((await add('/fr/catalogue', '/fr/contact')).status).toBe(409);
+    expect((await add('/fr/pages/neuf', '/fr/contact')).status).toBe(409);
   });
 });

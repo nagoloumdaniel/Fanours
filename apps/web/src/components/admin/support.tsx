@@ -3,8 +3,10 @@
 import { PRIORITIES, SUPPORT_TEAMS, type Priority, type SupportTeam } from '@fanours/domain';
 import { createTranslator, isLocale, useI18n, type MessageKey } from '@fanours/i18n';
 import { Button, Checkbox, Input, Select, StatusPill, Textarea } from '@fanours/ui';
+import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { pathFor } from '@/lib/locale';
 import { query, useFormats, useResource } from '@/lib/shop';
 import { Failed, Loading } from '../shop/states';
 import { ConfirmAction, Empty, PageTitle, Section, cardClass } from './common';
@@ -25,6 +27,7 @@ interface Ticket {
   readonly locale: string;
   readonly assigned: 'me' | 'other' | 'nobody';
   readonly orderNumber: string | null;
+  readonly accountId: string | null;
   readonly sla: { readonly dueAt: string; readonly state: 'ok' | 'warning' | 'breached' };
 }
 interface Detail extends Ticket {
@@ -197,7 +200,7 @@ function Thread({
   readonly ticket: Detail;
   readonly onChanged: () => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { date, money } = useFormats();
   const { can, csrfToken } = useStaff();
   const post = (step: string, body: unknown) =>
@@ -206,6 +209,13 @@ function Thread({
   return (
     <Section title={subjectOf(ticket, t)}>
       <p className="m-0 text-sm">{t('support.sla.due', { date: date(ticket.sla.dueAt) })}</p>
+      {ticket.accountId && can('business_account:read') && (
+        <p className="m-0 text-sm">
+          <Link href={pathFor(locale, `admin/acheteurs/${ticket.accountId}`)} className="underline">
+            {t('support.account')}
+          </Link>
+        </p>
+      )}
       {ticket.order?.shipments.map((sent) => (
         <p key={sent.trackingNumber} className="m-0 text-sm break-all">
           {sent.carrier} {sent.trackingNumber}

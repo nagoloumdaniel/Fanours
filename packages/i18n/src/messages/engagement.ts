@@ -138,6 +138,7 @@ export const engagement = {
     'Internal note, hidden from the customer',
     '内部备注，客户不可见',
   ],
+  'support.account': ['Voir le compte demandeur', 'View the requesting account', '查看申请账户'],
   'support.fromCustomer': ['Client', 'Customer', '客户'],
   'support.fromTeam': ['Équipe', 'Team', '团队'],
   'support.reply': ['Votre réponse', 'Your reply', '您的回复'],

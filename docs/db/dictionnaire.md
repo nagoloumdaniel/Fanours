@@ -976,7 +976,7 @@ Conservation : aucune durée n'est décidée pour les justificatifs ni pour les 
 | `hs_review` | Code SH proposé (6 chiffres), source, statut, demandeur, relecteur, note | Relecteur différent du demandeur ; décision unique ; une proposition en attente par article | `CASCADE` avec le produit |
 | `return_request` | Demande de retour : motif, statut, note, décideur | Motif de 3 à 2000 caractères | `RESTRICT` |
 | `return_item` | Ligne de commande retournée et quantité | Quantité positive | `RESTRICT` |
-| `dispute` | Litige : catégorie, statut, équipe, motif de clôture | Un litige ouvert par catégorie et par commande ; clos = motif obligatoire | `RESTRICT` |
+| `dispute` | Litige : catégorie, statut, équipe, motif de clôture ; `account_id` (FK `user`, `SET NULL`) pour une demande de suppression | Un litige ouvert par catégorie et par commande ; clos = motif obligatoire | `RESTRICT` |
 | `dispute_message` | Message d'un litige : auteur, texte, note interne | 1 à 2000 caractères ; ajout seul | `RESTRICT` |
 
 Migration 0033 : le déclencheur douanier compare aussi les conditions ajoutées par 0023 et 0024. Migration 0034 : `business_account.user_id` n'est plus modifiable par l'application.

@@ -24,6 +24,7 @@ export const RATE_LIMITS = {
   upload: { limit: 20, windowSeconds: 3600 },
   media: { limit: 200, windowSeconds: 86_400 },
   auditVerify: { limit: 5, windowSeconds: 600 },
+  auditVerifyActor: { limit: 2, windowSeconds: 600 },
   admin: { limit: 300, windowSeconds: 60 },
 } as const;
 

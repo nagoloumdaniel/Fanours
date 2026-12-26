@@ -34,6 +34,7 @@ import { authOf } from '../auth/auth.controller.js';
 import type { SessionContext } from '../auth/sessions.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 import { closing, escalation, staffMessage } from '../returns/contracts.js';
 import { ReturnsService } from '../returns/returns.service.js';
 
@@ -65,6 +66,8 @@ const row = z.strictObject({
   locale: z.string(),
   assigned: z.enum(['me', 'other', 'nobody']),
   orderId: z.uuid().nullable(),
+  /** Compte qui a demandé sa suppression, même si son adresse a changé depuis. */
+  accountId: z.uuid().nullable(),
   orderNumber: z.string().nullable(),
   createdAt: z.iso.datetime(),
   sla: z.strictObject({ dueAt: z.iso.datetime(), state: z.enum(['ok', 'warning', 'breached']) }),
@@ -98,6 +101,7 @@ export class SupportController {
   constructor(
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(ReturnsService) private readonly returns: ReturnsService,
+    @Inject(RbacService) private readonly rbac: RbacService,
   ) {}
 
   @RequirePermission('support_ticket', 'read')
@@ -141,16 +145,22 @@ export class SupportController {
       .orderBy(asc(disputeMessage.createdAt))
       .limit(200);
     const buyer = await this.buyerOf(found.orderId);
+    // Mêmes règles que les litiges, et personne ne lit les notes écrites sur son propre dossier.
+    const actor = authOf(request);
+    const own = buyer === actor.userId || ticket!.contactEmail === actor.email.toLowerCase();
+    const notes = !own && (!found.orderId || (await this.rbac.seesConfidential(actor)));
     return reply(request, detail, {
       ...found,
       closingReason: ticket!.closingReason,
       refundRequestedMinor: ticket!.refundRequestedMinor,
-      messages: messages.map((message) => ({
-        fromCustomer: message.authorId === null || message.authorId === buyer,
-        internal: message.internal,
-        body: message.body,
-        at: message.createdAt.toISOString(),
-      })),
+      messages: messages
+        .filter((message) => notes || !message.internal)
+        .map((message) => ({
+          fromCustomer: message.authorId === null || message.authorId === buyer,
+          internal: message.internal,
+          body: message.body,
+          at: message.createdAt.toISOString(),
+        })),
       order: found.orderId ? await this.orderOf(found.orderId) : null,
     });
   }
@@ -183,7 +193,11 @@ export class SupportController {
     const id = idParam.parse(key);
     const ticket = await this.find(id);
     if (ticket.orderId) {
-      return reply(request, idOutput, await this.returns.message(actor.userId, id, input, 'team'));
+      return reply(
+        request,
+        idOutput,
+        await this.returns.message(actor.userId, id, input, 'team', request.correlationId),
+      );
     }
     let written = '';
     await this.write(key, actor, request, 'support_ticket.replied', {}, async (tx, found) => {
@@ -385,6 +399,7 @@ export class SupportController {
         team: ticket.team as (typeof SUPPORT_TEAMS)[number] | null,
         priority: ticket.priority as Priority,
         subject: ticket.subject,
+        accountId: ticket.accountId,
         email: ticket.contactEmail ?? email ?? '',
         locale: ticket.locale ?? locale ?? 'fr-FR',
         assigned:

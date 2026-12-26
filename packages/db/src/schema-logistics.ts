@@ -84,6 +84,7 @@ export const dispute = pgTable('dispute', {
   orderId: uuid('order_id'),
   source: text('source').notNull().default('order'),
   contactEmail: text('contact_email'),
+  accountId: uuid('account_id'),
   subject: text('subject'),
   locale: text('locale'),
   priority: text('priority').notNull().default('normal'),

@@ -8,7 +8,6 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { hmac } from '../../common/crypto.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
-import { ApiError } from '../../common/errors.js';
 import { clientOf, reply } from '../../common/http.js';
 import { text } from '../../common/input.js';
 import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
@@ -54,7 +53,11 @@ export class ContactController {
         dispute,
         and(eq(dispute.contactEmail, found.email), ne(dispute.status, 'closed')),
       );
-      if (open >= MAX_OPEN) throw new ApiError('rate_limited', 3600);
+      // Même réponse au plafond, sans écriture : un tiers n'apprend pas les dossiers ouverts.
+      if (open >= MAX_OPEN) {
+        this.deps.logger.info({ correlation_id: correlationId }, 'support.contact_capped');
+        return;
+      }
       const [made] = await tx
         .insert(dispute)
         .values({

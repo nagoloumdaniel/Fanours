@@ -121,7 +121,13 @@ export class AuditController {
   @RequirePermission('audit_log', 'read')
   @Get('verify')
   async verify(@Req() request: Request) {
-    // Lecture de tout le journal : une limite commune à toute l'équipe.
+    // Lecture de tout le journal : une limite par personne, pour qu'une seule n'épuise pas
+    // celle de toute l'équipe, puis une limite commune.
+    await rateLimit(
+      this.deps.redis,
+      `audit-verify:${authOf(request).userId}`,
+      RATE_LIMITS.auditVerifyActor,
+    );
     await rateLimit(this.deps.redis, 'audit-verify', RATE_LIMITS.auditVerify);
     const found = await this.deps.db.transaction(async (tx) => {
       // Une lecture complète dépasse le délai ordinaire d'une requête.
