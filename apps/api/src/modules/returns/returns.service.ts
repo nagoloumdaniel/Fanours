@@ -21,12 +21,14 @@ import {
   type ReturnStatus,
   type SupportTeam,
 } from '@fanours/domain';
+import { numericToMinor } from '@fanours/pricing';
 import type { z } from 'zod';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import type { SessionContext } from '../auth/sessions.js';
 import { RbacService } from '../rbac/rbac.service.js';
+import { paidValues } from '../shipment/dossier.js';
 import type * as contract from './contracts.js';
 
 const RETURNABLE = ['delivered', 'completed', 'disputed'];
@@ -86,6 +88,8 @@ export class ReturnsService {
     const needed = input.status === 'refunded' ? 'refund:approve' : 'order:update';
     if (!granted.has(needed)) throw new ApiError('forbidden');
     if (input.status === 'rejected' && !input.note) throw new ApiError('validation_failed');
+    const refundId = input.status === 'refunded' ? input.refundId : undefined;
+    if (input.status === 'refunded' && !refundId) throw new ApiError('validation_failed');
     await this.deps.db.transaction(async (tx) => {
       const [found] = await tx
         .select()
@@ -96,27 +100,14 @@ export class ReturnsService {
       if (!RETURN_TRANSITIONS[found.status as ReturnStatus].includes(input.status)) {
         throw new ApiError('conflict');
       }
-      if (input.status === 'refunded') {
-        const [done] = await tx
-          .select({ id: refund.id })
-          .from(refund)
-          .innerJoin(payment, eq(payment.id, refund.paymentId))
-          .where(
-            and(
-              eq(payment.orderId, found.orderId),
-              eq(refund.status, 'succeeded'),
-              gte(refund.createdAt, found.createdAt),
-            ),
-          )
-          .limit(1);
-        if (!done) throw new ApiError('conflict');
-      }
+      if (refundId) await this.assertRefunds(tx, found, refundId);
       await tx
         .update(returnRequest)
         .set({
           status: input.status,
           note: input.note ?? found.note,
           decidedBy: actor.userId,
+          ...(refundId ? { refundId } : {}),
           updatedAt: new Date(),
         })
         .where(eq(returnRequest.id, id));
@@ -127,7 +118,7 @@ export class ReturnsService {
         objectId: id,
         actorId: actor.userId,
         correlationId,
-        metadata: { from: found.status, to: input.status },
+        metadata: { from: found.status, to: input.status, refundId },
       });
     });
   }
@@ -295,6 +286,52 @@ export class ReturnsService {
           at: message.createdAt.toISOString(),
         })),
     }));
+  }
+
+  /** Remboursement confirmé de la commande, pas déjà pris, qui couvre les articles rendus. */
+  private async assertRefunds(
+    tx: Transaction,
+    found: typeof returnRequest.$inferSelect,
+    refundId: string,
+  ): Promise<void> {
+    const [done] = await tx
+      .select({ refund, order: orders })
+      .from(refund)
+      .innerJoin(payment, eq(payment.id, refund.paymentId))
+      .innerJoin(orders, eq(orders.id, payment.orderId))
+      .where(
+        and(
+          eq(refund.id, refundId),
+          eq(payment.orderId, found.orderId),
+          eq(refund.status, 'succeeded'),
+          gte(refund.createdAt, found.createdAt),
+        ),
+      )
+      // Verrou : deux retours ne prennent pas le même remboursement.
+      .for('update', { of: refund });
+    if (!done) throw new ApiError('conflict');
+    const [taken] = await tx
+      .select({ id: returnRequest.id })
+      .from(returnRequest)
+      .where(eq(returnRequest.refundId, refundId));
+    const { currency, snapshot } = done.order;
+    const lines = await tx
+      .select()
+      .from(orderLine)
+      .where(eq(orderLine.orderId, found.orderId))
+      .orderBy(asc(orderLine.sku));
+    const paid = paidValues(
+      lines.map((line) => numericToMinor(line.lineTotal, currency)),
+      (snapshot as { discountMinor: number }).discountMinor,
+    );
+    const items = await tx.select().from(returnItem).where(eq(returnItem.returnId, found.id));
+    const due = items.reduce((sum, item) => {
+      const index = lines.findIndex((line) => line.id === item.orderLineId);
+      const value = BigInt(paid[index]!) * BigInt(item.quantity);
+      return sum + Number(value / BigInt(lines[index]!.qty));
+    }, 0);
+    const given = numericToMinor(done.refund.amount, done.refund.currency);
+    if (taken || done.refund.currency !== currency || given < due) throw new ApiError('conflict');
   }
 
   private async owned(db: Database | Transaction, orderId: string, userId: string, lock = false) {

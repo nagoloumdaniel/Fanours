@@ -45,6 +45,7 @@ export const returnRequest = pgTable('return_request', {
   status: text('status').notNull().default('requested'),
   note: text('note'),
   decidedBy: uuid('decided_by'),
+  refundId: uuid('refund_id'),
   createdAt: stamp('created_at'),
   updatedAt: stamp('updated_at'),
 });

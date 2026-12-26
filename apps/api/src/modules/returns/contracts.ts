@@ -15,6 +15,8 @@ export const returnBody = z.strictObject({
 export const returnMove = z.strictObject({
   status: z.enum(RETURN_STATUSES),
   note: z.string().trim().min(3).max(1000).optional(),
+  /** Exigé pour « remboursé » : le remboursement qui solde ce retour. */
+  refundId: z.uuid().optional(),
 });
 export const disputeBody = z.strictObject({ category: z.enum(DISPUTE_CATEGORIES), body: text });
 export const buyerMessage = z.strictObject({ body: message });

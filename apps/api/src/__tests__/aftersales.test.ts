@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dataOf } from './catalog-support.js';
+import { dataOf, staff } from './catalog-support.js';
 import { classify, paidOrder, shipmentBody, shippingWorld } from './shipment-support.js';
 import type { ShippingWorld } from './shipment-support.js';
 import { startHarness, type Client, type Harness } from './support.js';
@@ -68,12 +68,46 @@ describe('retours', () => {
     for (const status of ['authorized', 'received', 'inspected']) {
       expect((await move(world.sender, status)).status).toBe(200);
     }
-    // Aucun remboursement n'existe encore.
-    expect((await move(world.finance, 'refunded')).status).toBe(409);
+    // Un remboursement d'un centime ne solde pas un retour.
+    const second = await staff(h, 'finance2@example.test', 'finance_manager');
+    const refunded = async (amountMinor: number) => {
+      const asking = { amountMinor, reason: 'Retour accepté' };
+      const made = await world.finance.post(`/v1/admin/orders/${orderId}/refunds`, asking);
+      const approval = `/v1/admin/refunds/approvals/${dataOf<{ id: string }>(made).id}`;
+      await second.post(`${approval}/approve`, {});
+      return dataOf<{ id: string }>(await world.finance.post(`${approval}/execute`, {})).id;
+    };
+    const settle = (on: string, refundId?: string) =>
+      world.finance.post(`/v1/admin/returns/${on}/status`, { status: 'refunded', refundId });
+    const another = async (quantity: number) => {
+      const made = await client.post(`/v1/orders/${orderId}/returns`, asked(quantity));
+      const id = dataOf<{ id: string }>(made).id;
+      for (const status of ['authorized', 'received', 'inspected']) {
+        await world.sender.post(`/v1/admin/returns/${id}/status`, { status });
+      }
+      return id;
+    };
+    // Créés avant : une commande remboursée en entier n'ouvre plus de retour.
+    const [second12, third6] = [await another(12), await another(6)];
+    expect((await settle(first!.id)).status).toBe(400);
+    const cent = await refunded(1);
+    expect((await settle(first!.id, cent)).status).toBe(409);
+    // 30 des 48 articles, payés 9600.
+    const short = await refunded(5999);
+    expect((await settle(first!.id, short)).status).toBe(409);
+    const due = await refunded(6000 - 2400);
+    expect((await settle(first!.id, due)).status).toBe(409);
+    // Le même remboursement ne solde pas deux retours.
+    expect((await settle(second12, due)).status).toBe(200);
+    expect((await settle(third6, due)).status).toBe(409);
     expect((await move(world.sender, 'replaced')).status).toBe(200);
     expect((await move(world.sender, 'closed')).status).toBe(200);
     expect(dataOf(await client.get(`/v1/orders/${orderId}/aftersales`))).toMatchObject({
-      returns: [{ status: 'closed', items: [{ quantity: 30 }] }],
+      returns: [
+        { status: 'inspected', items: [{ quantity: 6 }] },
+        { status: 'refunded', items: [{ quantity: 12 }] },
+        { status: 'closed', items: [{ quantity: 30 }] },
+      ],
     });
   });
 });
