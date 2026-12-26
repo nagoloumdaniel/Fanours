@@ -110,6 +110,17 @@ describe('devis accepté', () => {
     expect(refused.body.error.code).toBe('order_paused');
   });
 
+  it('refuse une ligne offerte à zéro', async () => {
+    const { id } = await requested(h, 'gratuit', world.variantId);
+    const draft = await world.author.post(
+      `/v1/admin/quote-requests/${id}/revisions`,
+      offer(world.variantId, {
+        lines: [{ variantId: world.variantId, quantity: 48, unitAmountMinor: 0 }],
+      }),
+    );
+    expect(draft.status).toBe(400);
+  });
+
   it('n’accepte pas pour une entreprise suspendue', async () => {
     const { client, id } = await offered('suspendue');
     await h.owner.query(

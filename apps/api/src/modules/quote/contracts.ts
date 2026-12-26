@@ -13,7 +13,7 @@ export const revisionInput = z.strictObject({
       z.strictObject({
         variantId: z.uuid(),
         quantity: amount.min(1).max(MAX_LINE_QUANTITY),
-        unitAmountMinor: amount.min(0).max(1_000_000_000),
+        unitAmountMinor: amount.min(1).max(1_000_000_000),
       }),
     )
     .min(1)
