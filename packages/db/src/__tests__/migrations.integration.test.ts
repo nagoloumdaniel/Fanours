@@ -83,6 +83,7 @@ describe('migrations', () => {
       'mfa_method',
       'notification',
       'notification_preference',
+      'order_document',
       'order_line',
       'order_status_event',
       'orders',
