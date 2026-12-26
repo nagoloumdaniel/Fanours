@@ -56,6 +56,9 @@ import { SearchController } from './modules/search/search.controller.js';
 import { SearchService } from './modules/search/search.service.js';
 import { OrdersAdminController } from './modules/orders-admin/orders-admin.controller.js';
 import { OrdersAdminService } from './modules/orders-admin/orders-admin.service.js';
+import { CatalogCsvController } from './modules/catalog/catalog-csv.controller.js';
+import { CatalogCsvService } from './modules/catalog/catalog-csv.service.js';
+import { MediaController } from './modules/media/media.controller.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
@@ -100,6 +103,8 @@ export class AppModule {
         ReturnsController,
         ReturnsAdminController,
         OrdersAdminController,
+        CatalogCsvController,
+        MediaController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -130,6 +135,7 @@ export class AppModule {
         OrderDocumentsService,
         ReturnsService,
         OrdersAdminService,
+        CatalogCsvService,
       ],
     };
   }

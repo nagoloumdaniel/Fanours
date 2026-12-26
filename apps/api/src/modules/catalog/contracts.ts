@@ -120,6 +120,9 @@ export const statusInput = z.strictObject({ status: z.enum(PRODUCT_STATUSES) });
 
 export const adminListQuery = z.strictObject({
   status: z.enum(PRODUCT_STATUSES).optional(),
+  /** Début de SKU ou partie du nom français. */
+  q: line(80).optional(),
+  categoryId: z.uuid().optional(),
   after: sku.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

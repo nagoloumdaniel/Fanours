@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, isNull, or, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   category,
@@ -14,6 +14,7 @@ import {
   type Transaction,
 } from '@fanours/db';
 import type { z } from 'zod';
+import { numericToMinor } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import { LOCALES, type CatalogLocale } from './contracts.js';
@@ -153,7 +154,10 @@ export class CatalogService {
     return { item, translation, variants: variants.rows, media, slugs, related: related.rows };
   }
 
-  async adminProducts({ status, after, limit }: z.infer<typeof contract.adminListQuery>) {
+  async adminProducts(filter: z.infer<typeof contract.adminListQuery>) {
+    const { status, after, limit, categoryId } = filter;
+    // « % » et « _ » saisis sont cherchés tels quels.
+    const q = filter.q?.replace(/[\\%_]/g, '\\$&');
     const name = sql<string | null>`(SELECT name FROM product_translation t
       WHERE t.product_id = ${product}.id AND t.locale = 'fr-FR')`;
     return this.deps.db
@@ -162,6 +166,10 @@ export class CatalogService {
       .where(
         and(
           status === undefined ? undefined : eq(product.status, status),
+          categoryId === undefined ? undefined : eq(product.categoryId, categoryId),
+          q === undefined
+            ? undefined
+            : or(ilike(product.sku, `${q}%`), sql`${name} ILIKE ${`%${q}%`}`),
           after === undefined ? undefined : gt(product.sku, after),
         ),
       )
@@ -172,10 +180,24 @@ export class CatalogService {
   async adminProduct(id: string) {
     const db = this.deps.db;
     const item = found((await db.select().from(product).where(eq(product.id, id)))[0]);
-    const [translations, variants, media] = await Promise.all([
+    const [translations, variants, media, tiers] = await Promise.all([
       db.select().from(productTranslation).where(eq(productTranslation.productId, id)),
       db.select().from(productVariant).where(eq(productVariant.productId, id)),
-      db.select().from(productMedia).where(eq(productMedia.productId, id)),
+      db
+        .select()
+        .from(productMedia)
+        .where(eq(productMedia.productId, id))
+        .orderBy(asc(productMedia.position)),
+      db
+        .select()
+        .from(priceTier)
+        .where(
+          and(
+            eq(priceTier.productId, id),
+            or(isNull(priceTier.validTo), gt(priceTier.validTo, sql`now()`)),
+          ),
+        )
+        .orderBy(asc(priceTier.channel), asc(priceTier.currency), asc(priceTier.minQty)),
     ]);
     return {
       ...item,
@@ -185,7 +207,30 @@ export class CatalogService {
       translations: translations.map((row) => ({ ...row, searchVector: undefined })),
       variants,
       media,
+      tiers: tiers.map((tier) => ({
+        variantId: tier.variantId,
+        channel: tier.channel,
+        currency: tier.currency,
+        minQty: tier.minQty,
+        maxQty: tier.maxQty,
+        unitAmountMinor: numericToMinor(tier.unitPrice, tier.currency),
+      })),
     };
+  }
+
+  async adminCategories() {
+    const [rows, translations] = await Promise.all([
+      this.deps.db.select().from(category).orderBy(asc(category.position)),
+      this.deps.db.select().from(categoryTranslation),
+    ]);
+    return rows.map((row) => ({
+      id: row.id,
+      parentId: row.parentId,
+      position: row.position,
+      imageKey: row.imageKey,
+      isActive: row.isActive,
+      translations: translations.filter((t) => t.categoryId === row.id),
+    }));
   }
 
   /** Deux niveaux au plus (rayon, sous-rayon) : aucun cycle possible. */
