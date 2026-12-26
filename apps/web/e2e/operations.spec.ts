@@ -74,7 +74,19 @@ test('finance : écart traité, export approuvé par une seconde personne', asyn
   await page.getByRole('option', { name: 'Accepter l’écart' }).click();
   await gap.getByLabel(/^Note/).fill('Paiement saisi à la main pour essai');
   await gap.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(gap.getByText(/Accepté · Paiement saisi/)).toBeVisible();
+  await expect(gap.getByText('À approuver', { exact: true })).toBeVisible();
+  // Une seconde personne approuve : celle qui propose ne le peut pas.
+  await expect(gap.getByRole('button', { name: `Approuver ops-${run}` })).toHaveCount(0);
+  const found = (await second.get('admin/finance/reconciliations/lines')) as unknown as {
+    lines: { id: string; reference: string }[];
+  };
+  const line = found.lines.find((entry) => entry.reference === `ops-${run}`)!;
+  expect((await second.post(`admin/finance/reconciliations/lines/${line.id}/approve`)).status).toBe(
+    200,
+  );
+  await page.reload();
+  await expect(gap.getByText('Accepté', { exact: true })).toBeVisible();
+  await expect(gap.getByText(/Paiement saisi/).first()).toBeVisible();
 
   await click(page, 'Demander l’export');
   await expect(page.getByText('En attente d’une seconde personne').first()).toBeVisible();
