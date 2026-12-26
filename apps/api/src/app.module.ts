@@ -43,6 +43,8 @@ import { RefundService } from './modules/payment/refund.service.js';
 import { WebhookService } from './modules/payment/webhook.service.js';
 import { PriceChangeController, PricingController } from './modules/pricing/pricing.controller.js';
 import { PricingService } from './modules/pricing/pricing.service.js';
+import { ContactController } from './modules/support/contact.controller.js';
+import { SupportController } from './modules/support/support.controller.js';
 import { StockController } from './modules/stock/stock.controller.js';
 import { StockService } from './modules/stock/stock.service.js';
 import {
@@ -119,6 +121,8 @@ export class AppModule {
         LogisticsController,
         ContentController,
         ContentAdminController,
+        ContactController,
+        SupportController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },

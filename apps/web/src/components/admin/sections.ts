@@ -6,6 +6,7 @@ import {
   Globe,
   History,
   Landmark,
+  LifeBuoy,
   Newspaper,
   Percent,
   Route,
@@ -32,6 +33,12 @@ export interface AdminSection {
 /** Une section de plus = une ligne ici et sa page : le menu et l'accueil suivent. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { path: 'admin/commandes', label: 'bo.nav.orders', icon: ShoppingBag, permission: 'order:read' },
+  {
+    path: 'admin/support',
+    label: 'bo.nav.support',
+    icon: LifeBuoy,
+    permission: 'support_ticket:read',
+  },
   { path: 'admin/devis', label: 'bo.nav.quotes', icon: FileText, permission: 'order:read' },
   { path: 'admin/retours', label: 'bo.nav.aftersales', icon: Undo2, permission: 'order:read' },
   { path: 'admin/logistique', label: 'bo.nav.logistics', icon: Route, permission: 'order:read' },

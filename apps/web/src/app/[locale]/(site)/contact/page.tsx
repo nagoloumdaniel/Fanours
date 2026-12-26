@@ -1,4 +1,5 @@
 import { LegalPage, type LegalSection } from '@/components/legal/legal-page';
+import { ContactForm } from '@/components/pages/contact';
 import { localeOf, type LocaleParams } from '@/lib/locale';
 import { pageMetadata } from '@/lib/metadata';
 
@@ -12,11 +13,14 @@ const SECTIONS: readonly LegalSection[] = [
 
 export default async function Page({ params }: LocaleParams) {
   return (
-    <LegalPage
-      locale={await localeOf(params)}
-      title="contact.title"
-      intro="contact.pending"
-      sections={SECTIONS}
-    />
+    <div className="flex flex-col gap-10">
+      <LegalPage
+        locale={await localeOf(params)}
+        title="contact.title"
+        intro="contact.pending"
+        sections={SECTIONS}
+      />
+      <ContactForm />
+    </div>
   );
 }

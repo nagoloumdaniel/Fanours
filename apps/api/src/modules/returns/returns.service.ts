@@ -299,7 +299,10 @@ export class ReturnsService {
       )
       .orderBy(asc(disputeMessage.createdAt));
     return rows.map(({ dispute: row, buyer }) => ({
-      ...row,
+      id: row.id,
+      // La jointure sur les commandes écarte les tickets sans commande.
+      orderId: row.orderId!,
+      closingReason: row.closingReason,
       category: row.category as DisputeCategory,
       status: row.status as 'open' | 'escalated' | 'closed',
       team: row.team as SupportTeam | null,
@@ -379,10 +382,11 @@ export class ReturnsService {
     assertNotOwn(actorId, order!.userId);
   }
 
+  /** Les tickets sans commande (contact) relèvent de la file de support. */
   private async find(tx: Transaction, id: string) {
     const [found] = await tx.select().from(dispute).where(eq(dispute.id, id)).for('update');
-    if (!found) throw new ApiError('not_found');
-    return found;
+    if (!found?.orderId) throw new ApiError('not_found');
+    return { ...found, orderId: found.orderId };
   }
 
   private async tell(tx: Transaction, orderId: string, template: string, key: string) {

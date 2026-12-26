@@ -1,5 +1,6 @@
 // Miroir typé des migrations d'expédition, qui restent la source de vérité.
 import {
+  bigint,
   boolean,
   char,
   date,
@@ -80,7 +81,14 @@ export const returnItem = pgTable(
 
 export const dispute = pgTable('dispute', {
   id: id(),
-  orderId: uuid('order_id').notNull(),
+  orderId: uuid('order_id'),
+  source: text('source').notNull().default('order'),
+  contactEmail: text('contact_email'),
+  subject: text('subject'),
+  locale: text('locale'),
+  priority: text('priority').notNull().default('normal'),
+  assignedTo: uuid('assigned_to'),
+  refundRequestedMinor: bigint('refund_requested_minor', { mode: 'number' }),
   category: text('category').notNull(),
   status: text('status').notNull().default('open'),
   team: text('team'),
@@ -92,7 +100,7 @@ export const dispute = pgTable('dispute', {
 export const disputeMessage = pgTable('dispute_message', {
   id: id(),
   disputeId: uuid('dispute_id').notNull(),
-  authorId: uuid('author_id').notNull(),
+  authorId: uuid('author_id'),
   internal: boolean('internal').notNull().default(false),
   body: text('body').notNull(),
   createdAt: stamp('created_at'),

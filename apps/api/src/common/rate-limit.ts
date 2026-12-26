@@ -18,6 +18,9 @@ export const RATE_LIMITS = {
   cart: { limit: 120, windowSeconds: 60 },
   checkout: { limit: 30, windowSeconds: 60 },
   quoteRequest: { limit: 10, windowSeconds: 86_400 },
+  contact: { limit: 5, windowSeconds: 3600 },
+  contactEmail: { limit: 3, windowSeconds: 3600 },
+  contactAll: { limit: 300, windowSeconds: 3600 },
   upload: { limit: 20, windowSeconds: 3600 },
   admin: { limit: 300, windowSeconds: 60 },
 } as const;
