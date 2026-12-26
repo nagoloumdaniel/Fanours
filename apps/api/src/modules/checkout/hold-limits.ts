@@ -8,7 +8,7 @@ import {
   type HeldAmount,
 } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
-import { and, eq, gt, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { ApiError } from '../../common/errors.js';
 
 /**
@@ -19,7 +19,8 @@ export async function assertCanHold(
   tx: Transaction,
   userId: string,
   next: HeldAmount & { readonly units: number },
-  options: { readonly newOrder: boolean },
+  /** `negotiated` : devis convenu avec l'équipe, sans plafond de montant ni de quantité. */
+  options: { readonly newOrder: boolean; readonly negotiated?: boolean },
 ): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`hold:${userId}`}))`);
 
@@ -68,6 +69,8 @@ export async function assertCanHold(
       and(
         eq(orders.userId, userId),
         inArray(orders.status, ['pending_payment', 'payment_processing']),
+        // Les devis négociés ne consomment pas les plafonds du libre-service.
+        isNull(orders.quoteId),
       ),
     );
   if (open.length >= MAX_PENDING_ORDERS) throw new ApiError('pending_limit');
@@ -86,7 +89,7 @@ export async function assertCanHold(
     currency: order.currency,
     totalMinor: numericToMinor(order.total, order.currency),
   }));
-  if (exceedsHeldCaps(held!.units + next.units, [...amounts, next])) {
+  if (!options.negotiated && exceedsHeldCaps(held!.units + next.units, [...amounts, next])) {
     throw new ApiError('order_limit');
   }
 }

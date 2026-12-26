@@ -3,6 +3,7 @@ import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   adminActionApproval,
   appendOutboxEvent,
+  businessAccount,
   customerPriceRule,
   priceTier,
   product,
@@ -147,7 +148,22 @@ export class PricingService {
       .from(customerPriceRule)
       .where(
         and(
-          eq(customerPriceRule.customerId, customerId),
+          or(
+            eq(customerPriceRule.customerId, customerId),
+            // Le groupe ne vaut que tant que le dossier est approuvé.
+            inArray(
+              customerPriceRule.priceGroup,
+              this.deps.db
+                .select({ priceGroup: businessAccount.priceGroup })
+                .from(businessAccount)
+                .where(
+                  and(
+                    eq(businessAccount.userId, customerId),
+                    eq(businessAccount.status, 'approved'),
+                  ),
+                ),
+            ),
+          ),
           eq(customerPriceRule.productId, productId),
           eq(customerPriceRule.currency, currency),
           or(isNull(customerPriceRule.variantId), eq(customerPriceRule.variantId, variantId)),
@@ -155,6 +171,7 @@ export class PricingService {
         ),
       );
     return rows.map((row) => ({
+      group: row.priceGroup !== null,
       priority: row.priority,
       minQty: row.minQty,
       unitAmountMinor: row.unitPrice === null ? null : numericToMinor(row.unitPrice, currency),
@@ -169,12 +186,24 @@ export class PricingService {
   }
 
   /** Ni le demandeur ni l'approbateur ne fixent leur propre prix. */
-  private async assertNotBeneficiary(tx: Transaction, approvalId: string, customerId: string) {
+  private async assertNotBeneficiary(
+    tx: Transaction,
+    approvalId: string,
+    target: { customerId: string | null; priceGroup: string | null },
+  ) {
     const [approval] = await tx
       .select()
       .from(adminActionApproval)
       .where(eq(adminActionApproval.id, approvalId));
-    if (approval?.requestedBy === customerId || approval?.approvedBy === customerId) {
+    const beneficiaries = target.priceGroup
+      ? (
+          await tx
+            .select({ userId: businessAccount.userId })
+            .from(businessAccount)
+            .where(eq(businessAccount.priceGroup, target.priceGroup))
+        ).map((row) => row.userId)
+      : [target.customerId];
+    if (beneficiaries.some((id) => id === approval?.requestedBy || id === approval?.approvedBy)) {
       throw new ApiError('self_approval_forbidden');
     }
   }
@@ -206,9 +235,10 @@ export class PricingService {
       const code = change.currency;
       await assertCurrency(tx, code);
       const { unitAmountMinor, validTo } = change;
-      await this.assertNotBeneficiary(tx, approvalId, change.customerId);
+      await this.assertNotBeneficiary(tx, approvalId, change);
       await tx.insert(customerPriceRule).values({
         customerId: change.customerId,
+        priceGroup: change.priceGroup,
         productId,
         variantId: change.variantId,
         currency: code,

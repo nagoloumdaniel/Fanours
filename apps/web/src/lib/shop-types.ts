@@ -1,4 +1,6 @@
 // Formes renvoyées par l'API. Les montants sont des entiers d'unités mineures.
+import type { DisputeCategory, ReturnStatus, ShipmentStatus } from '@fanours/domain';
+
 export type SalesMode = 'wholesale' | 'retail';
 
 export interface Category {
@@ -96,6 +98,7 @@ export interface ImportEstimate {
   }[];
   readonly totalMinor: number | null;
   readonly documents: readonly string[];
+  readonly warnings: readonly string[];
 }
 
 export interface CartLine {
@@ -167,6 +170,7 @@ export interface CheckoutQuote {
   readonly totalMinor: number | null;
   readonly display: { currency: string; totalMinor: number } | null;
   readonly documents: readonly string[];
+  readonly warnings: readonly string[];
 }
 
 export type OrderStatus = string;
@@ -204,10 +208,66 @@ export interface OrderDetail extends OrderSummary {
 export interface QuoteRequest {
   readonly id: string;
   readonly number: string;
-  readonly status: 'submitted' | 'closed';
+  readonly status: QuoteStatus;
   readonly country: string;
   readonly createdAt: string;
   readonly items: number;
+}
+
+export type QuoteStatus =
+  | 'submitted'
+  | 'sent'
+  | 'negotiating'
+  | 'expired'
+  | 'rejected'
+  | 'converted'
+  | 'closed';
+
+export interface QuoteOffer {
+  readonly revisionNo: number;
+  readonly validUntil: string;
+  readonly reason: string;
+  readonly currency: string;
+  readonly lines: readonly {
+    readonly variantId: string;
+    readonly sku: string;
+    readonly name: string;
+    readonly quantity: number;
+    readonly unitAmountMinor: number;
+    readonly totalAmountMinor: number;
+  }[];
+  readonly subtotalMinor: number;
+  readonly shippingMinor: number;
+  readonly incoterm: string;
+  readonly minDays: number;
+  readonly maxDays: number;
+  readonly chargesCollectedMinor: number;
+  readonly dueOnDeliveryMinor: number;
+  readonly totalMinor: number;
+  readonly paymentTerms: string;
+  readonly documents: readonly string[];
+  readonly warnings: readonly string[];
+}
+
+export interface QuoteDetail {
+  readonly id: string;
+  readonly orderId: string | null;
+  readonly number: string;
+  readonly status: QuoteStatus;
+  readonly country: string;
+  readonly createdAt: string;
+  readonly note: string | null;
+  readonly requested: readonly {
+    readonly variantId: string;
+    readonly name: string;
+    readonly quantity: number;
+  }[];
+  readonly revisions: readonly QuoteOffer[];
+  readonly messages: readonly {
+    readonly body: string;
+    readonly fromTeam: boolean;
+    readonly at: string;
+  }[];
 }
 
 export interface PaymentState {
@@ -259,4 +319,74 @@ export interface Preference {
   readonly channel: 'in_app' | 'email';
   readonly enabled: boolean;
   readonly locked: boolean;
+}
+
+export interface BusinessAccount {
+  readonly id: string;
+  readonly legalName: string;
+  readonly tradeName: string | null;
+  readonly country: string;
+  readonly address: string;
+  readonly taxId: string | null;
+  readonly phone: string;
+  readonly contactRole: string;
+  readonly status: 'pending' | 'approved' | 'rejected' | 'suspended';
+  readonly reviewNote: string | null;
+  readonly infoRequested: boolean;
+  readonly updatedAt: string;
+  readonly documents: readonly {
+    id: string;
+    kind: 'company_registration' | 'tax_certificate' | 'import_license' | 'power_of_attorney';
+    fileName: string;
+  }[];
+}
+
+export interface TrackedShipment {
+  readonly carrier: string;
+  readonly trackingNumber: string;
+  readonly status: ShipmentStatus;
+  readonly sandbox: boolean;
+  readonly estimatedFrom: string;
+  readonly estimatedTo: string;
+  readonly events: readonly {
+    readonly status: ShipmentStatus;
+    readonly at: string;
+    readonly location: string | null;
+  }[];
+}
+
+export interface OrderLineRef {
+  readonly orderLineId: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly quantity: number;
+}
+
+export interface ReturnRequest {
+  readonly id: string;
+  readonly orderId: string;
+  readonly status: ReturnStatus;
+  readonly reason: string;
+  readonly note: string | null;
+  readonly createdAt: string;
+  readonly items: readonly { readonly orderLineId: string; readonly quantity: number }[];
+}
+
+export interface Dispute {
+  readonly id: string;
+  readonly category: DisputeCategory;
+  readonly status: 'open' | 'escalated' | 'closed';
+  readonly closingReason: string | null;
+  readonly createdAt: string;
+  readonly messages: readonly {
+    readonly fromBuyer: boolean;
+    readonly body: string;
+    readonly at: string;
+  }[];
+}
+
+export interface Aftersales {
+  readonly lines: readonly OrderLineRef[];
+  readonly returns: readonly ReturnRequest[];
+  readonly disputes: readonly Dispute[];
 }

@@ -4,6 +4,7 @@ import {
   appendOutboxEvent,
   category,
   complianceAlert,
+  countryRegistry,
   product,
   productCompliance,
   raiseComplianceAlerts,
@@ -38,6 +39,9 @@ export interface AssessRequest {
   }[];
   readonly shippingMinor?: number | null;
   readonly insuranceMinor?: number | null;
+  /** Incoterm du tarif de transport proposé. */
+  readonly incoterm?: string | null;
+  readonly salesMode?: string | null;
   /** Date de la commande : les règles se jugent à cette date. */
   readonly date?: Date;
   readonly correlationId: string;
@@ -84,9 +88,15 @@ export class ComplianceService {
         ? {
             salesStatus: country.salesStatus as 'open' | 'quote_only' | 'blocked',
             requiredRuleTypes: country.requiredRuleTypes as RuleType[],
+            incoterms: country.incoterms,
+            currencies: country.currencies,
+            requiredDocuments: country.requiredDocuments,
+            taxIdRequired: country.taxIdRequired,
           }
         : null,
-      lines: await this.lines(request),
+      lines: await this.lines(request, country?.restrictedCategories ?? []),
+      incoterm: request.incoterm ?? null,
+      salesMode: request.salesMode ?? null,
       shippingMinor: request.shippingMinor ?? null,
       insuranceMinor: request.insuranceMinor ?? null,
       rules: await this.rules(countryCode),
@@ -120,7 +130,10 @@ export class ComplianceService {
     }));
   }
 
-  private async lines({ lines, countryCode }: AssessRequest): Promise<AssessLine[]> {
+  private async lines(
+    { lines, countryCode }: AssessRequest,
+    restrictedCategories: readonly string[],
+  ): Promise<AssessLine[]> {
     const ids = lines.map((line) => line.productId);
     const products = await this.deps.db
       .select({ id: product.id, categoryId: product.categoryId, parentId: category.parentId })
@@ -139,13 +152,14 @@ export class ComplianceService {
       // La fiche de la variante complète celle du produit ; les restrictions se cumulent.
       const variant = own.find((sheet) => sheet.variantId === line.variantId);
       const general = own.find((sheet) => sheet.variantId === null);
+      const categoryIds = [found.categoryId, found.parentId].filter((id) => id !== null);
       return {
         productId: line.productId,
-        categoryIds: [found.categoryId, found.parentId].filter((id) => id !== null),
+        categoryIds,
         hsCode: variant?.hsCodeValidated ?? general?.hsCodeValidated ?? null,
-        restricted: [variant, general].some((sheet) =>
-          sheet?.restrictedCountries.includes(countryCode),
-        ),
+        restricted:
+          categoryIds.some((id) => restrictedCategories.includes(id)) ||
+          [variant, general].some((sheet) => sheet?.restrictedCountries.includes(countryCode)),
         goodsMinor: line.goodsMinor,
         quantity: line.quantity,
       };
@@ -154,6 +168,19 @@ export class ComplianceService {
 
   countries() {
     return this.deps.db.select().from(tradeCountry).orderBy(asc(tradeCountry.code));
+  }
+
+  /** Les pays des marchés, avec ou sans profil : sans profil, la vente est sur devis. */
+  registry() {
+    return this.deps.db
+      .select({
+        code: countryRegistry.code,
+        region: countryRegistry.region,
+        salesStatus: sql<string>`coalesce(${tradeCountry.salesStatus}, 'quote_only')`,
+      })
+      .from(countryRegistry)
+      .leftJoin(tradeCountry, eq(tradeCountry.code, countryRegistry.code))
+      .orderBy(asc(countryRegistry.code));
   }
 
   alerts() {
@@ -204,9 +231,8 @@ export class ComplianceService {
     let before: unknown;
 
     if (change.action === 'create_rule') {
-      const { key, countryCode, ruleType, scope, categoryId, productId, hsPrefix, priority } =
-        change;
-      const rule = { key, countryCode, ruleType, scope, categoryId, productId, hsPrefix, priority };
+      // La version est écrite à part ; l'action n'est pas une colonne.
+      const rule = { ...change, action: undefined, version: undefined };
       const [created] = await tx
         .insert(tradeRule)
         .values({ ...rule, approvalId })
@@ -296,10 +322,11 @@ export class ComplianceService {
   }
 
   async applyCountry(tx: Transaction, change: CountryChange, context: ChangeContext) {
-    const { code, salesStatus, requiredRuleTypes, expectedRevision } = change;
+    const { code, expectedRevision, reason, ...profile } = change;
     const [before] = await tx.select().from(tradeCountry).where(eq(tradeCountry.code, code));
     if ((before?.revision ?? 0) !== expectedRevision) throw new ApiError('conflict');
-    const values = { salesStatus, requiredRuleTypes, approvalId: context.approvalId };
+    // Un champ absent de la demande garde sa valeur.
+    const values = { ...profile, statusReason: reason, approvalId: context.approvalId };
     if (before) {
       await tx
         .update(tradeCountry)

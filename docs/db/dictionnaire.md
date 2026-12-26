@@ -798,7 +798,7 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 
 ## `trade_country`
 
-Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval_id, required_rule_types, revision, sales_status, updated_at.
+Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval_id, currencies, incoterms, required_documents, required_rule_types, restricted_categories, revision, sales_status, status_reason, tax_id_required, updated_at.
 
 | Colonne | Type | Obligatoire | Défaut | Clés |
 |---|---|---|---|---|
@@ -808,6 +808,21 @@ Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : approval
 | `revision` | integer | oui | `1` |  |
 | `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
 | `updated_at` | timestamp with time zone | oui | `now()` |  |
+| `incoterms` | text[] | oui | `'{DAP}'::text[]` | CHECK liste Incoterms |
+| `currencies` | text[] | oui | `'{}'::text[]` (vide : aucune limite) |  |
+| `restricted_categories` | uuid[] | oui | `'{}'::uuid[]` |  |
+| `required_documents` | text[] | oui | `'{}'::text[]` |  |
+| `tax_id_required` | boolean | oui | `false` |  |
+| `status_reason` | text | non | aucun | exigé par l'API pour `blocked` |
+
+## `country_registry`
+
+Droits de `fanours_app` : SELECT. Pays des marchés (ONU M49), sans aucune règle.
+
+| Colonne | Type | Obligatoire | Défaut | Clés |
+|---|---|---|---|---|
+| `code` | character(2) | oui | aucun | PRIMARY KEY (code) |
+| `region` | text | oui | aucun | CHECK europe, africa, asia |
 
 ## `trade_rule`
 
@@ -828,6 +843,8 @@ Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : closed_a
 | `approval_id` | uuid | non | aucun | FOREIGN KEY (approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
 | `closed_approval_id` | uuid | non | aucun | FOREIGN KEY (closed_approval_id) REFERENCES admin_action_approval(id) ON DELETE RESTRICT |
 | `created_at` | timestamp with time zone | oui | `now()` |  |
+| `sales_mode` | text | non | aucun | CHECK wholesale, retail |
+| `incoterm` | text | non | aucun | CHECK liste Incoterms |
 
 ## `trade_rule_version`
 
@@ -926,3 +943,39 @@ Droits de `fanours_app` : INSERT, SELECT. UPDATE limité aux colonnes : released
 | `currency` | character(3) | oui | aucun | FOREIGN KEY (currency) REFERENCES currency(code) ON DELETE RESTRICT |
 | `released_at` | timestamp with time zone | non | aucun |  |
 | `created_at` | timestamp with time zone | oui | `now()` |  |
+
+# Phase 3, parcours professionnel (migrations 0026 à 0029)
+
+Les migrations restent la source de vérité pour les types et les contraintes. Cette partie dit ce que chaque donnée signifie.
+
+| Table | Contenu | Règles principales | Suppression |
+|---|---|---|---|
+| `business_account` | Dossier professionnel, un par compte : raison sociale, nom commercial, pays, adresse, identifiant fiscal, téléphone, rôle, statut, groupe tarifaire, motif de revue | `UNIQUE (user_id)` ; « approuvé » et groupe tarifaire exigent une demande exécutée à deux | `CASCADE` avec le compte |
+| `business_document` | Description d'un justificatif : type, nom, type MIME réel, taille, empreinte, clé de stockage, état d'analyse (`not_scanned` ou `clean`) | 10 Mo au maximum ; le fichier est chiffré hors de la base | `CASCADE` avec le dossier |
+| `business_review_event` | Historique de la revue : auteur, action, note | Ajout seul | `CASCADE` avec le dossier |
+| `quote_revision` | Offre d'un devis : numéro, contenu figé (lignes, frais, total), motif, validité, rédacteur, expéditeur | Contenu jamais réécrit ; `sent_by <> created_by` ; `(quote_id, revision_no)` unique | `RESTRICT` |
+| `quote_message` | Échange sur un devis : auteur, texte, note interne | 1 à 2000 caractères ; ajout seul | `RESTRICT` |
+
+Colonnes ajoutées :
+
+1. `quote_request` : `updated_at` ; statuts `submitted`, `sent`, `negotiating`, `rejected`, `converted`, `closed`. « Expiré » se calcule à la lecture.
+2. `orders` : `quote_id` (unique), `quote_revision_id`, `payment_terms`.
+3. `customer_price_rule` : `price_group` ; chaque règle vise un client ou un groupe, jamais les deux.
+
+Conservation : aucune durée n'est décidée pour les justificatifs ni pour les échanges.
+
+# Phase 3, logistique et après-vente (migrations 0030 à 0034)
+
+| Table | Contenu | Règles principales | Suppression |
+|---|---|---|---|
+| `shipment` | Envoi d'une commande : transporteur, numéro de suivi, statut, dossier d'export figé (`dossier` jsonb : lignes, colis, parties, valeurs), délai estimé | Un envoi par commande ; `(carrier, tracking_number)` unique ; seuls `status` et `updated_at` changent | `RESTRICT` |
+| `tracking_event` | Événement de suivi : identifiant du transporteur, statut, date, lieu | `(shipment_id, provider_event_id)` unique ; ajout seul | `RESTRICT` |
+| `hs_review` | Code SH proposé (6 chiffres), source, statut, demandeur, relecteur, note | Relecteur différent du demandeur ; décision unique ; une proposition en attente par article | `CASCADE` avec le produit |
+| `return_request` | Demande de retour : motif, statut, note, décideur | Motif de 3 à 2000 caractères | `RESTRICT` |
+| `return_item` | Ligne de commande retournée et quantité | Quantité positive | `RESTRICT` |
+| `dispute` | Litige : catégorie, statut, équipe, motif de clôture | Un litige ouvert par catégorie et par commande ; clos = motif obligatoire | `RESTRICT` |
+| `dispute_message` | Message d'un litige : auteur, texte, note interne | 1 à 2000 caractères ; ajout seul | `RESTRICT` |
+
+Migration 0033 : le déclencheur douanier compare aussi les conditions ajoutées par 0023 et 0024. Migration 0034 : `business_account.user_id` n'est plus modifiable par l'application.
+
+Conservation : aucune durée n'est décidée pour les dossiers d'export ni pour les litiges.

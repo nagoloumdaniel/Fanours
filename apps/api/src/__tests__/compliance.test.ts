@@ -170,6 +170,32 @@ describe('conformité', () => {
     expect(await estimate()).toMatchObject({ status: 'blocked', totalMinor: null });
   });
 
+  it('liste les pays des marchés et exige un motif pour en bloquer un', async () => {
+    const registry = dataOf<{ code: string; region: string; salesStatus: string }[]>(
+      await officer.get('/v1/admin/compliance/country-registry'),
+    );
+    expect(registry.find((c) => c.code === 'CM')).toEqual({
+      code: 'CM',
+      region: 'africa',
+      salesStatus: 'quote_only',
+    });
+    expect(registry.find((c) => c.code === 'FR')?.salesStatus).toBe('open');
+    expect(new Set(registry.map((c) => c.region))).toEqual(new Set(['europe', 'africa', 'asia']));
+    const change = { code: 'FR', requiredRuleTypes: ['vat'], expectedRevision: 1 };
+    const url = '/v1/admin/compliance/country-changes';
+    expect((await admin.post(url, { ...change, salesStatus: 'blocked' })).status).toBe(400);
+    await apply(
+      'country-changes',
+      { ...change, salesStatus: 'open', incoterms: ['DDP'] },
+      admin,
+      officer,
+    );
+    const { rows } = await h.owner.query(
+      `SELECT incoterms, currencies FROM trade_country WHERE code = 'FR'`,
+    );
+    expect(rows).toEqual([{ incoterms: ['DDP'], currencies: [] }]);
+  });
+
   it('interdit en base toute règle écrite sans approbation', async () => {
     await expect(
       h.appPool.query(

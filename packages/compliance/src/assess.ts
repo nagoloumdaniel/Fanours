@@ -14,6 +14,9 @@ export type QuoteReason =
   | 'country_unknown'
   | 'country_quote_only'
   | 'country_blocked'
+  | 'incoterm_not_enabled'
+  | 'currency_not_enabled'
+  | 'tax_id_required'
   | 'product_restricted'
   | 'product_prohibited'
   | 'license_required'
@@ -42,7 +45,15 @@ export interface AssessInput {
   readonly country: {
     readonly salesStatus: 'open' | 'quote_only' | 'blocked';
     readonly requiredRuleTypes: readonly RuleType[];
+    readonly incoterms?: readonly string[];
+    /** Vide : aucune limite de devise. */
+    readonly currencies?: readonly string[];
+    readonly requiredDocuments?: readonly string[];
+    readonly taxIdRequired?: boolean;
   } | null;
+  /** Absent : aucun Incoterm n'est encore proposé (simple estimation). */
+  readonly incoterm?: string | null;
+  readonly salesMode?: string | null;
   readonly lines: readonly AssessLine[];
   readonly shippingMinor: number | null;
   readonly insuranceMinor: number | null;
@@ -59,6 +70,7 @@ export interface AssessComponent {
   readonly amountMinor: number | null;
   readonly lowMinor: number | null;
   readonly highMinor: number | null;
+  readonly source: { url: string; authority: string; consultedAt: string } | null;
 }
 
 export interface Assessment {
@@ -72,6 +84,8 @@ export interface Assessment {
   readonly lowMinor: number | null;
   readonly highMinor: number | null;
   readonly documents: readonly string[];
+  /** Avertissements saisis par la conformité, sans effet sur le montant. */
+  readonly warnings: readonly string[];
   readonly alerts: readonly RuleAlert[];
 }
 
@@ -81,8 +95,15 @@ interface Group {
   readonly lines: Set<number>;
 }
 
-const MONETARY: readonly RuleType[] = ['duty', 'flat_fee', 'vat'];
-const OPTIONAL_TYPES: readonly RuleType[] = ['flat_fee', 'prohibition', 'license', 'documentation'];
+const MONETARY: readonly RuleType[] = ['duty', 'flat_fee', 'brokerage', 'vat'];
+const OPTIONAL_TYPES: readonly RuleType[] = [
+  'flat_fee',
+  'brokerage',
+  'prohibition',
+  'license',
+  'documentation',
+  'warning',
+];
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 const weakest = (values: readonly Certainty[]): Certainty =>
@@ -95,7 +116,8 @@ const share = (baseMinor: number, bps: number) =>
 export function assessImport(input: AssessInput): Assessment {
   const reasons = new Set<QuoteReason>();
   const alerts = new Map<string, RuleAlert>();
-  const documents = new Set<string>();
+  const documents = new Set<string>(input.country?.requiredDocuments);
+  const warnings = new Set<string>();
   const groups = new Map<string, Group>();
   let incomplete = false;
 
@@ -104,11 +126,21 @@ export function assessImport(input: AssessInput): Assessment {
     reasons.add(input.country.salesStatus === 'blocked' ? 'country_blocked' : 'country_quote_only');
   }
   const required = input.country?.requiredRuleTypes ?? ['vat', 'duty'];
+  const { incoterms, currencies, taxIdRequired } = input.country ?? {};
+  if (input.incoterm && incoterms && !incoterms.includes(input.incoterm)) {
+    reasons.add('incoterm_not_enabled');
+  }
+  if (currencies?.length && !currencies.includes(input.currency)) {
+    reasons.add('currency_not_enabled');
+  }
+  // Aucun identifiant fiscal d'acheteur n'est encore recueilli : devis.
+  if (taxIdRequired) reasons.add('tax_id_required');
 
   input.lines.forEach((line, index) => {
     if (line.restricted) reasons.add('product_restricted');
     for (const type of new Set<RuleType>([...required, ...OPTIONAL_TYPES])) {
-      const found = resolveRule(input.rules, type, line, input.date);
+      const target = { ...line, salesMode: input.salesMode, incoterm: input.incoterm };
+      const found = resolveRule(input.rules, type, target, input.date);
       for (const alert of found.alerts) alerts.set(`${alert.ruleId}:${alert.kind}`, alert);
       if (found.hsCodeMissing) reasons.add('hs_code_missing');
       if (found.expired) {
@@ -121,8 +153,9 @@ export function assessImport(input: AssessInput): Assessment {
         }
       } else if (type === 'prohibition') reasons.add('product_prohibited');
       else if (type === 'license') reasons.add('license_required');
-      else if (type === 'documentation') {
-        if (found.version.note) documents.add(found.version.note);
+      else if (type === 'documentation' || type === 'warning') {
+        const list = type === 'warning' ? warnings : documents;
+        if (found.version.note) list.add(found.version.note);
       } else {
         const group = groups.get(found.version.id) ?? {
           rule: found.rule,
@@ -177,6 +210,13 @@ export function assessImport(input: AssessInput): Assessment {
       amountMinor: amounts?.amount ?? null,
       lowMinor: amounts?.low ?? null,
       highMinor: amounts?.high ?? null,
+      source: version.sourceUrl
+        ? {
+            url: version.sourceUrl,
+            authority: version.sourceAuthority!,
+            consultedAt: version.sourceConsultedAt!,
+          }
+        : null,
     });
   }
 
@@ -247,6 +287,7 @@ export function assessImport(input: AssessInput): Assessment {
     lowMinor: total((c) => c.lowMinor),
     highMinor: total((c) => c.highMinor),
     documents: [...documents],
+    warnings: [...warnings],
     alerts: [...alerts.values()],
   };
 }

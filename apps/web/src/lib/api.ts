@@ -3,7 +3,10 @@ import type { ApiEnvelope, ApiErrorBody, ApiErrorCode } from '@fanours/contracts
 export type FailureCode = ApiErrorCode | 'network';
 
 export class ApiFailure extends Error {
-  constructor(readonly code: FailureCode) {
+  constructor(
+    readonly code: FailureCode,
+    readonly details?: Readonly<Record<string, unknown>>,
+  ) {
     super(code);
   }
 }
@@ -26,20 +29,29 @@ export async function api<T>(
   path: string,
   {
     body,
+    file,
     csrf,
     method,
-  }: { body?: unknown; csrf?: string; method?: 'PATCH' | 'PUT' | 'DELETE' } = {},
+  }: {
+    body?: unknown;
+    /** Envoyé tel quel, avec son propre type. */
+    file?: File;
+    csrf?: string;
+    method?: 'PATCH' | 'PUT' | 'DELETE';
+  } = {},
 ): Promise<T> {
   let response: Response;
   let payload: unknown;
   try {
     response = await fetch(`/api/v1/${path}`, {
-      method: method ?? (body === undefined ? 'GET' : 'POST'),
+      method: method ?? (body === undefined && file === undefined ? 'GET' : 'POST'),
       headers: {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(file === undefined ? {} : { 'content-type': file.type }),
         ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(file === undefined ? {} : { body: file }),
       cache: 'no-store',
       credentials: 'same-origin',
     });
@@ -48,7 +60,8 @@ export async function api<T>(
     throw new ApiFailure('network');
   }
   if (!response.ok) {
-    throw new ApiFailure((payload as Partial<ApiErrorBody>).error?.code ?? 'network');
+    const failure = (payload as Partial<ApiErrorBody>).error;
+    throw new ApiFailure(failure?.code ?? 'network', failure?.details);
   }
   return (payload as ApiEnvelope<T>).data;
 }

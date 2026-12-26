@@ -14,6 +14,8 @@ export type Role = (typeof ROLES)[number];
 
 export const RESOURCES = [
   'order',
+  /** Adresses, identifiant fiscal et notes internes : lire une commande ne suffit pas. */
+  'order_confidential',
   'product',
   'price_tier',
   'export',
@@ -58,6 +60,7 @@ function deepFreeze<T extends object>(value: T): Readonly<T> {
 
 export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   super_admin: {
+    order_confidential: ['read'],
     order: ['read', 'create', 'update', 'delete', 'export'],
     product: ['read', 'create', 'update', 'delete', 'export'],
     price_tier: ['read', 'create', 'update', 'delete', 'export', 'approve'],
@@ -69,7 +72,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
     country: ['read', 'update', 'approve'],
     business_document: ['read', 'create', 'update', 'delete'],
-    business_account: ['read', 'create', 'update', 'delete'],
+    business_account: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     stock: ['read', 'update'],
   },
@@ -79,10 +82,12 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     stock: ['read', 'update'],
   },
   order_manager: {
+    order_confidential: ['read'],
     order: ['read', 'create', 'update', 'export'],
     business_account: ['read'],
   },
   logistics_operator: {
+    order_confidential: ['read'],
     order: ['read', 'update'],
     stock: ['read', 'update'],
     business_account: ['read'],
@@ -101,12 +106,15 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     refund: ['read'],
   },
   compliance_manager: {
+    order_confidential: ['read'],
+    // Elle confirme des commandes et valide leurs justificatifs.
+    order: ['read'],
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     country: ['read', 'approve'],
     product: ['read', 'update'],
     business_document: ['read', 'update'],
-    business_account: ['read'],
+    business_account: ['read', 'update', 'approve'],
   },
   marketing_manager: {
     product: ['read', 'update'],
@@ -143,6 +151,8 @@ export const FOUR_EYES: Readonly<Partial<Record<PermissionCode, readonly Role[]>
   'super_admin:admin_role:update': ROLE_APPROVERS,
   'super_admin:admin_role:manage_roles': ROLE_APPROVERS,
   'super_admin:country:update': COMPLIANCE_APPROVERS,
+  'super_admin:business_account:approve': COMPLIANCE_APPROVERS,
+  'compliance_manager:business_account:approve': COMPLIANCE_APPROVERS,
   'super_admin:customs_rule:create': COMPLIANCE_APPROVERS,
   'super_admin:customs_rule:update': COMPLIANCE_APPROVERS,
   'compliance_manager:customs_rule:create': COMPLIANCE_APPROVERS,
@@ -160,6 +170,7 @@ export const APPROVAL_PERMISSIONS = deepFreeze({
   country_suspension: ['country:update'],
   trade_rule_change: ['customs_rule:create', 'customs_rule:update'],
   product_compliance_change: ['customs_document:update'],
+  business_verification: ['business_account:approve'],
 } as const satisfies Record<string, readonly `${Resource}:${Action}`[]>);
 
 export type ApprovalKind = keyof typeof APPROVAL_PERMISSIONS;

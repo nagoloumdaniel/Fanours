@@ -377,6 +377,11 @@ function Order({ viewer }: { readonly viewer: Session }) {
                     />
                   </>
                 )}
+                {quote.warnings.map((warning) => (
+                  <p key={warning} className="m-0 text-sm text-muted">
+                    {warning}
+                  </p>
+                ))}
                 {quote.documents.length > 0 && (
                   <p className="m-0 text-sm text-muted">
                     {t('import.documents')} : {quote.documents.join(', ')}

@@ -50,6 +50,7 @@ export class ImportEstimateController {
     const result = await this.compliance.assess({
       countryCode: input.country,
       currency: input.currency,
+      salesMode: input.channel,
       lines: [
         {
           productId: item.id,
@@ -80,6 +81,7 @@ export class ImportEstimateController {
       lowMinor: result.lowMinor,
       highMinor: result.highMinor,
       documents: [...result.documents],
+      warnings: [...result.warnings],
     });
   }
 }
@@ -153,6 +155,12 @@ export class ComplianceAdminController {
   @Get('countries')
   async countries(@Req() request: Request) {
     return reply(request, z.unknown(), await this.compliance.countries());
+  }
+
+  @RequirePermission('country', 'read')
+  @Get('country-registry')
+  async registry(@Req() request: Request) {
+    return reply(request, z.unknown(), await this.compliance.registry());
   }
 
   @RequirePermission('country', 'read')

@@ -9,6 +9,11 @@ import { CheckoutService } from './modules/checkout/checkout.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthService } from './modules/auth/auth.service.js';
+import {
+  BusinessAdminController,
+  BusinessController,
+} from './modules/business/business.controller.js';
+import { BusinessService } from './modules/business/business.service.js';
 import { CatalogAdminController } from './modules/catalog/catalog-admin.controller.js';
 import { CatalogController } from './modules/catalog/catalog.controller.js';
 import { CatalogService } from './modules/catalog/catalog.service.js';
@@ -17,6 +22,9 @@ import {
   ProductChangeController,
   ImportEstimateController,
 } from './modules/compliance/compliance.controller.js';
+import { HsReviewController } from './modules/compliance/hs-review.controller.js';
+import { QuoteAdminController, QuoteController } from './modules/quote/quote.controller.js';
+import { QuoteService } from './modules/quote/quote.service.js';
 import { ComplianceService } from './modules/compliance/compliance.service.js';
 import { CouponsAdminController, CouponsController } from './modules/coupons/coupons.controller.js';
 import { CouponsService } from './modules/coupons/coupons.service.js';
@@ -36,6 +44,14 @@ import { PriceChangeController, PricingController } from './modules/pricing/pric
 import { PricingService } from './modules/pricing/pricing.service.js';
 import { StockController } from './modules/stock/stock.controller.js';
 import { StockService } from './modules/stock/stock.service.js';
+import {
+  ShipmentAdminController,
+  ShipmentController,
+} from './modules/shipment/shipment.controller.js';
+import { OrderDocumentsService } from './modules/shipment/order-documents.service.js';
+import { ShipmentService } from './modules/shipment/shipment.service.js';
+import { ReturnsAdminController, ReturnsController } from './modules/returns/returns.controller.js';
+import { ReturnsService } from './modules/returns/returns.service.js';
 import { SearchController } from './modules/search/search.controller.js';
 import { SearchService } from './modules/search/search.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
@@ -61,6 +77,7 @@ export class AppModule {
         ImportEstimateController,
         ComplianceAdminController,
         ProductChangeController,
+        HsReviewController,
         CouponsController,
         CouponsAdminController,
         FxController,
@@ -72,6 +89,14 @@ export class AppModule {
         RefundController,
         NotificationController,
         EmailQueueController,
+        BusinessController,
+        BusinessAdminController,
+        QuoteController,
+        QuoteAdminController,
+        ShipmentController,
+        ShipmentAdminController,
+        ReturnsController,
+        ReturnsAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -96,6 +121,11 @@ export class AppModule {
         WebhookService,
         PaymentService,
         RefundService,
+        BusinessService,
+        QuoteService,
+        ShipmentService,
+        OrderDocumentsService,
+        ReturnsService,
       ],
     };
   }

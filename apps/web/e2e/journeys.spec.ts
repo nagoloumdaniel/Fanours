@@ -1,15 +1,7 @@
 // Recette phase 2 : paiement, annulation, remboursement à deux personnes.
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { addMug, buyer, click, fillAddress, payOrder, placeOrder } from './shop-support';
-import {
-  grantRole,
-  lastMail,
-  newEmail,
-  operatorToken,
-  PASSWORD,
-  totp,
-  watchErrors,
-} from './support';
+import { newEmail, staff, watchErrors } from './support';
 
 let nextAddress = 0;
 let errors: string[] = [];
@@ -99,47 +91,6 @@ test('le stock retenu par un compte est limité, avec un message clair', async (
   ).toBeVisible();
 });
 
-interface Staff {
-  readonly api: APIRequestContext;
-  post(path: string, body?: unknown): Promise<{ status: number; data: Record<string, unknown> }>;
-}
-
-/** Compte finance avec second facteur, comme le fait l'exploitant. */
-async function finance(
-  create: () => Promise<APIRequestContext>,
-  role = 'finance_manager',
-): Promise<Staff> {
-  const api = await create();
-  const email = newEmail('finance');
-  let csrf = '';
-  const post = async (path: string, body: unknown = {}) => {
-    const response = await api.post(`/api/v1/${path}`, {
-      data: body as object,
-      headers: csrf ? { 'x-csrf-token': csrf } : {},
-    });
-    const payload = (await response.json()) as { data?: Record<string, unknown> };
-    const data = payload.data ?? {};
-    if (typeof data['csrfToken'] === 'string') csrf = data['csrfToken'];
-    return { status: response.status(), data };
-  };
-  await post('auth/signup', { email, password: PASSWORD, locale: 'fr-FR' });
-  const { link } = await lastMail(email, 'email_verification');
-  const token = link.split('#token=')[1];
-  expect((await post('auth/verify-email', { token, password: PASSWORD })).status).toBe(200);
-  grantRole(email, role);
-  const session = await post('auth/signin', { email, password: PASSWORD });
-  expect(session.data['state']).toBe('mfa_enrollment_required');
-  const enrolled = await post('mfa/enroll', {
-    password: PASSWORD,
-    enrollmentToken: operatorToken(email),
-  });
-  const confirmed = await post('mfa/enroll/confirm', {
-    code: totp(enrolled.data['secret'] as string),
-  });
-  expect(confirmed.status).toBe(200);
-  return { api, post };
-}
-
 const creditNote = async (page: Page) => {
   await page.goto('/fr/factures');
   const download = page.waitForEvent('download');
@@ -162,8 +113,8 @@ test('remboursement : une personne demande, une autre approuve', async ({ page, 
         'x-forwarded-for': `10.41.0.${(next += 1)}`,
       },
     });
-  const first = await finance(create);
-  const second = await finance(create);
+  const first = await staff(create);
+  const second = await staff(create);
 
   const asked = await first.post(`admin/orders/${orderId}/refunds`, {
     amountMinor: 100,

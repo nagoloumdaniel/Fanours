@@ -13,6 +13,10 @@ export class RbacService {
   constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
 
   /** `ressource:action` présents en base pour ces rôles. */
+  async seesConfidential(context: SessionContext): Promise<boolean> {
+    return (await this.permissionsOf(context)).has('order_confidential:read');
+  }
+
   async permissionsOf(context: SessionContext): Promise<Set<string>> {
     if (context.roles.length === 0) return new Set();
     const rows = await this.deps.db

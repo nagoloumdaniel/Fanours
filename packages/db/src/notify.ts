@@ -2,6 +2,7 @@
 import { OPTIONAL_NOTIFICATIONS, type NotificationType } from '@fanours/domain';
 import { and, eq } from 'drizzle-orm';
 import type { Transaction } from './client.js';
+import { user } from './schema.js';
 import { emailDelivery, notification, notificationPreference } from './schema-commerce.js';
 
 export const EMAIL_TEMPLATE_VERSION = 1;
@@ -64,4 +65,31 @@ export async function notify(
       })
       .onConflictDoNothing();
   }
+}
+
+/** E-mail hors commande : un lien vers une page du compte, sans donnée métier. */
+export async function emailUser(
+  tx: Transaction,
+  userId: string,
+  templateKey: string,
+  key: string,
+  payload: { readonly path: string; readonly reference?: string },
+): Promise<void> {
+  const [found] = await tx
+    .select({ email: user.email, locale: user.locale })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!found) return;
+  await tx
+    .insert(emailDelivery)
+    .values({
+      userId,
+      templateKey,
+      templateVersion: EMAIL_TEMPLATE_VERSION,
+      toEmail: found.email,
+      locale: found.locale,
+      payload,
+      idempotencyKey: key,
+    })
+    .onConflictDoNothing();
 }

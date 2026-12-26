@@ -186,7 +186,7 @@ export class PaymentService {
           totalMinor: numericToMinor(order.totalAmount, order.currency),
           units: lines.reduce((units, line) => units + line.qty, 0),
         },
-        { newOrder: false },
+        { newOrder: false, negotiated: order.quoteId !== null },
       );
       for (const line of lines.sort((a, b) => a.variantId.localeCompare(b.variantId))) {
         const held = await this.stock.reserveIn(tx, {

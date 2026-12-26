@@ -1,0 +1,37 @@
+import type { MessageKey } from '@fanours/i18n';
+import { Building2, ScrollText, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+
+export interface AdminSection {
+  readonly path: string;
+  readonly label: MessageKey;
+  readonly icon: LucideIcon;
+  readonly permission: string;
+}
+
+/** Une section de plus = une ligne ici et sa page : le menu et l'accueil suivent. */
+export const ADMIN_SECTIONS: readonly AdminSection[] = [
+  {
+    path: 'admin/expeditions',
+    label: 'admin.nav.shipments',
+    icon: Truck,
+    permission: 'order:read',
+  },
+  {
+    path: 'admin/douane/regles',
+    label: 'admin.nav.rules',
+    icon: ScrollText,
+    permission: 'customs_rule:read',
+  },
+  {
+    path: 'admin/douane/alertes',
+    label: 'admin.nav.alerts',
+    icon: TriangleAlert,
+    permission: 'customs_rule:read',
+  },
+  {
+    path: 'admin/clients',
+    label: 'admin.nav.accounts',
+    icon: Building2,
+    permission: 'business_account:read',
+  },
+];

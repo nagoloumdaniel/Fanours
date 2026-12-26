@@ -3,6 +3,9 @@ export const NOTIFICATION_TYPES = [
   'payment_failed',
   'refund_succeeded',
   'order_expired',
+  'shipment_dispatched',
+  'shipment_action_required',
+  'shipment_delivered',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

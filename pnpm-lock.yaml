@@ -113,6 +113,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
+      express:
+        specifier: ^5.2.1
+        version: 5.2.1
       helmet:
         specifier: ^9.0.0
         version: 9.0.0
@@ -165,9 +168,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@fanours/compliance':
+        specifier: workspace:*
+        version: link:../../packages/compliance
       '@fanours/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fanours/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@fanours/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

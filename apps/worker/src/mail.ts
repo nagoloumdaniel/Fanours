@@ -24,17 +24,21 @@ export type Send = (mail: Mail) => Promise<void>;
 export function composeOrderMail(job: EmailJob, appBaseUrl: string): Mail {
   const locale = isLocale(job.locale) ? job.locale : DEFAULT_LOCALE;
   const t = createTranslator(locale);
-  const { orderId, orderNumber, amountMinor, currency } = job.payload as {
-    orderId: string;
-    orderNumber: string;
-    amountMinor: number;
-    currency: string;
+  const { orderId, orderNumber, amountMinor, currency, path, reference } = job.payload as {
+    orderId?: string;
+    orderNumber?: string;
+    amountMinor?: number;
+    currency?: string;
+    /** Messages hors commande : la page à ouvrir et la référence à citer. */
+    path?: string;
+    reference?: string;
   };
+  const page = path ?? `commandes/${orderId}`;
   const values = {
-    number: orderNumber,
-    amount: formatMoney(amountMinor, currency, locale),
+    number: reference ?? orderNumber ?? '',
+    amount: currency ? formatMoney(amountMinor!, currency, locale) : '',
     // Page authentifiée : le lien seul ne donne accès à rien.
-    url: new URL(`/${localeToRoute(locale)}/commandes/${orderId}`, appBaseUrl).href,
+    url: new URL(`/${localeToRoute(locale)}/${page}`, appBaseUrl).href,
   };
   return {
     kind: job.templateKey,

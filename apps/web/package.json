@@ -13,7 +13,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fanours/compliance": "workspace:*",
     "@fanours/contracts": "workspace:*",
+    "@fanours/domain": "workspace:*",
     "@fanours/i18n": "workspace:*",
     "@fanours/ui": "workspace:*",
     "lucide-react": "^1.96.0",

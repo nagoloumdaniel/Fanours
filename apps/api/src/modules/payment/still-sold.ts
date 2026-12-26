@@ -21,7 +21,10 @@ export async function isStillSold(
       quantity: line.qty,
     })),
     shippingMinor: (order.snapshot as { shippingMinor: number }).shippingMinor,
+    incoterm: order.incoterm,
+    salesMode: order.salesMode,
     correlationId,
   });
-  return status === 'confirmed';
+  // Un devis accepté peut porter des frais non chiffrés ; une vente interdite reste refusée.
+  return order.quoteId === null ? status === 'confirmed' : status !== 'blocked';
 }

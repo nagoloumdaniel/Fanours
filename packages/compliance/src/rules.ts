@@ -11,9 +11,11 @@ export const RULE_TYPES = [
   'vat',
   'duty',
   'flat_fee',
+  'brokerage',
   'prohibition',
   'license',
   'documentation',
+  'warning',
 ] as const;
 export type RuleType = (typeof RULE_TYPES)[number];
 
@@ -52,6 +54,10 @@ export interface TradeRuleVersion {
   readonly certainty: Certainty;
   readonly note: string | null;
   readonly reviewDueAt: Date | null;
+  /** Source officielle, conservée avec chaque estimation. */
+  readonly sourceUrl?: string;
+  readonly sourceAuthority?: string;
+  readonly sourceConsultedAt?: string;
 }
 
 export interface TradeRule {
@@ -64,11 +70,16 @@ export interface TradeRule {
   readonly ruleType: RuleType;
   readonly priority: number;
   readonly isActive: boolean;
+  /** `null` : tous les canaux, tous les Incoterms. */
+  readonly salesMode?: string | null;
+  readonly incoterm?: string | null;
   readonly versions: readonly TradeRuleVersion[];
 }
 
 export interface RuleTarget {
   readonly productId: string;
+  readonly salesMode?: string | null | undefined;
+  readonly incoterm?: string | null | undefined;
   /** La catégorie du produit puis son parent. */
   readonly categoryIds: readonly string[];
   /** Code HS validé par la conformité, jamais un code proposé. */
@@ -101,6 +112,9 @@ export function expiredAlert(rule: TradeRule): RuleAlert {
 }
 
 function matches(rule: TradeRule, target: RuleTarget): boolean {
+  // Une condition ne s'applique que si la demande la remplit : sinon la règle est écartée.
+  if (rule.salesMode && rule.salesMode !== target.salesMode) return false;
+  if (rule.incoterm && rule.incoterm !== target.incoterm) return false;
   if (rule.scope === 'product') return rule.productId === target.productId;
   if (rule.scope === 'category') return target.categoryIds.includes(rule.categoryId ?? '');
   if (rule.scope === 'hs_prefix') {
@@ -110,6 +124,9 @@ function matches(rule: TradeRule, target: RuleTarget): boolean {
 }
 
 const rank = (rule: TradeRule) => RULE_SCOPES.indexOf(rule.scope);
+const conditions = (rule: TradeRule) => Number(!!rule.salesMode) + Number(!!rule.incoterm);
+const since = (rule: TradeRule, date: Date) =>
+  rule.versions.find((v) => inForce(v, date))?.validFrom.getTime() ?? 0;
 
 /**
  * La règle la plus précise gagne. Si elle n'a que des versions terminées, on
@@ -130,8 +147,10 @@ export function resolveRule(
         rank(b) - rank(a) ||
         (b.hsPrefix?.length ?? 0) - (a.hsPrefix?.length ?? 0) ||
         b.priority - a.priority ||
+        conditions(b) - conditions(a) ||
         Number(b.versions.some((v) => inForce(v, date))) -
           Number(a.versions.some((v) => inForce(v, date))) ||
+        since(b, date) - since(a, date) ||
         a.id.localeCompare(b.id),
     );
 

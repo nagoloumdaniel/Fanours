@@ -26,6 +26,9 @@ const nextConfig = {
       { source: '/:path*', headers: securityHeaders },
       // Le navigateur doit revoir le service worker à chaque visite.
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
+      // L'espace d'équipe n'est gardé nulle part.
+      { source: '/:locale/admin/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/:locale/admin', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
       {
         source: '/:locale/(account|mfa|mfa/setup|verify-email|reset-password)',
         headers: [{ key: 'Cache-Control', value: 'no-store' }],

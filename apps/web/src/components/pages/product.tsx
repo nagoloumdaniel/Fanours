@@ -1,7 +1,16 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Input, Select, StatusPill, Table, buttonClass } from '@fanours/ui';
+import {
+  Button,
+  Input,
+  Select,
+  StatusPill,
+  Table,
+  buttonClass,
+  CostEstimatePanel,
+  type CostCertainty,
+} from '@fanours/ui';
 import { Check, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -67,30 +76,29 @@ function Estimate({
         ) : !data ? (
           <p className="m-0 text-muted">{t('common.loading')}</p>
         ) : (
-          <>
-            <p className="m-0 font-semibold">{t(`import.status.${data.status}`)}</p>
-            {data.status === 'confirmed' && (
-              <dl className="m-0 flex flex-col gap-1">
-                {data.components.map((part) => (
-                  <div key={part.type} className="flex flex-wrap justify-between gap-x-4">
-                    <dt className="text-muted">
-                      {t(`import.${part.type as 'duty' | 'vat' | 'flat_fee'}`)}
-                    </dt>
-                    <dd className="m-0 tabular-nums">{money(part.amountMinor ?? 0, REFERENCE)}</dd>
-                  </div>
-                ))}
-                <div className="flex flex-wrap justify-between gap-x-4 font-semibold">
-                  <dt>{t('import.total')}</dt>
-                  <dd className="m-0 tabular-nums">{money(data.totalMinor ?? 0, REFERENCE)}</dd>
-                </div>
-              </dl>
-            )}
-            {data.documents.length > 0 && (
-              <p className="m-0 text-muted">
-                {t('import.documents')} : {data.documents.join(', ')}
-              </p>
-            )}
-          </>
+          <CostEstimatePanel
+            certainty={data.certainty as CostCertainty}
+            certaintyLabel={t(`import.certainty.${data.certainty as CostCertainty}`)}
+            summary={t(`import.status.${data.status}`)}
+            {...(data.status === 'confirmed'
+              ? {
+                  rows: data.components.map((part) => ({
+                    label: t(`import.${part.type as 'duty' | 'vat' | 'flat_fee' | 'brokerage'}`),
+                    value: money(part.amountMinor ?? 0, REFERENCE),
+                  })),
+                  total: {
+                    label: t('import.total'),
+                    value: money(data.totalMinor ?? 0, REFERENCE),
+                  },
+                }
+              : {})}
+            notes={[
+              ...data.warnings,
+              ...(data.documents.length > 0
+                ? [`${t('import.documents')} : ${data.documents.join(', ')}`]
+                : []),
+            ]}
+          />
         )}
       </div>
     </section>

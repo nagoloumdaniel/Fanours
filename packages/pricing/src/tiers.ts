@@ -9,6 +9,8 @@ export interface PriceTier {
 
 /** Règle négociée. Un seul des deux champs de valeur est renseigné. */
 export interface CustomerRule {
+  /** Une règle de groupe cède devant toute règle propre au client. */
+  readonly group?: boolean;
   readonly priority: number;
   readonly minQty: number;
   readonly unitAmountMinor?: number | null;
@@ -52,7 +54,12 @@ export function resolveUnitPrice(
   if (tier === null) return null;
   const [rule] = rules
     .filter((r) => quantity >= r.minQty)
-    .sort((a, b) => a.priority - b.priority || b.minQty - a.minQty);
+    .sort(
+      (a, b) =>
+        Number(a.group ?? false) - Number(b.group ?? false) ||
+        a.priority - b.priority ||
+        b.minQty - a.minQty,
+    );
   if (rule !== undefined) {
     const amount = ruleAmount(rule, tier.unitAmountMinor);
     if (amount < tier.unitAmountMinor) {

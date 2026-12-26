@@ -23,6 +23,7 @@ import {
   type OrderRole,
   type OrderStatus,
 } from '@fanours/domain';
+import { createTranslator, formatMoney } from '@fanours/i18n';
 import { fromMinorUnits, numericToMinor } from '@fanours/pricing';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -33,6 +34,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { CartService, type CartLine, type CartRow } from '../cart/cart.service.js';
 import type { CatalogLocale } from '../catalog/contracts.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
+import type { Assessment } from '@fanours/compliance';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { FxService } from '../fx/fx.js';
 import { StockService } from '../stock/stock.service.js';
@@ -44,6 +46,7 @@ import {
   type QuoteRequestInput,
 } from './contracts.js';
 import { assertCanHold } from './hold-limits.js';
+import { effectiveStatus } from '../quote/status.js';
 
 export interface CancelActor {
   readonly userId: string;
@@ -59,7 +62,18 @@ export interface Buyer {
   readonly correlationId: string;
 }
 
-interface Priced {
+/** Commande née d'un devis accepté : prix et conditions viennent de l'offre. */
+export interface FromQuote {
+  readonly id: string;
+  readonly number: string;
+  readonly revisionId: string;
+  readonly revisionNo: number;
+  readonly paymentTerms: string;
+  /** Ce que l'acheteur a lu quand les frais à l'arrivée ne sont pas chiffrés. */
+  readonly chargeTexts: readonly string[];
+}
+
+export interface Priced {
   readonly cart: CartRow;
   readonly lines: readonly CartLine[];
   readonly quote: CheckoutQuote;
@@ -69,6 +83,7 @@ interface Priced {
     readonly versionId: string;
     readonly certainty: string;
     readonly amountMinor: number | null;
+    readonly source: Assessment['components'][number]['source'];
   }[];
 }
 
@@ -84,6 +99,20 @@ export function prorate(amount: number, weights: readonly number[]): number[] {
     left -= part;
     return part;
   });
+}
+
+/** Les mêmes messages et le même format que l'écran de commande. */
+function chargeTexts(quote: CheckoutQuote, locale: CatalogLocale): string[] {
+  const t = createTranslator(locale);
+  const money = (amount: number) => formatMoney(amount, quote.currency, locale);
+  if (quote.dueOnDeliveryMinor > 0) {
+    const amount = money(quote.dueOnDeliveryMinor);
+    return [t('checkout.dueOnDelivery', { amount }), t('checkout.ackCharges')];
+  }
+  if (quote.chargesCollectedMinor > 0) {
+    return [`${t('checkout.charges')} : ${money(quote.chargesCollectedMinor)}`];
+  }
+  return [];
 }
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
@@ -167,6 +196,8 @@ export class CheckoutService {
         quantity: line.quantity,
       })),
       shippingMinor,
+      incoterm: rate?.incoterm ?? null,
+      salesMode: row.salesMode,
       correlationId: buyer.correlationId,
     });
 
@@ -197,6 +228,7 @@ export class CheckoutService {
         versionId: c.versionId,
         certainty: c.certainty,
         amountMinor: c.amountMinor,
+        source: c.source,
       })),
       quote: {
         status,
@@ -228,6 +260,7 @@ export class CheckoutService {
           ? { currency: converted.display.currency, totalMinor: converted.display.amountMinor }
           : null,
         documents: [...result.documents],
+        warnings: [...result.warnings],
       },
     };
   }
@@ -290,12 +323,13 @@ export class CheckoutService {
     }
   }
 
-  private async write(
+  async write(
     tx: Transaction,
     buyer: Buyer,
     key: string,
-    input: OrderInput,
+    input: Omit<OrderInput, 'idempotencyKey' | 'acceptTerms' | 'expectedTotalMinor'>,
     priced: Priced,
+    from?: FromQuote,
   ) {
     const { quote, lines, cart: row, charges } = priced;
     const { currency } = quote;
@@ -308,7 +342,7 @@ export class CheckoutService {
           : sum(charges.filter((c) => types.includes(c.type)).map((c) => c.amountMinor ?? 0)),
         net,
       );
-    const taxes = share(['vat', 'flat_fee']);
+    const taxes = share(['vat', 'flat_fee', 'brokerage']);
     const duties = share(['duty']);
 
     const { rows } = await tx.execute<{ number: string; now: string }>(sql`
@@ -335,7 +369,14 @@ export class CheckoutService {
       delivery: { minDays: quote.shipping!.minDays, maxDays: quote.shipping!.maxDays },
       // Versions de règles : de quoi justifier chaque montant plus tard.
       charges,
+      // Ce que l'acheteur a lu sur les frais, et quand (cahier §11.4).
+      estimate: {
+        computedAt: now,
+        texts: [...chargeTexts(quote, buyer.locale), ...(from?.chargeTexts ?? [])],
+      },
+      ...(from ? { quote: { number: from.number, revision: from.revisionNo } } : {}),
       documents: quote.documents,
+      warnings: quote.warnings,
       holdExpiresAt: new Date(new Date(now).getTime() + ORDER_HOLD_SECONDS * 1000).toISOString(),
     };
     const [order] = await tx
@@ -351,6 +392,9 @@ export class CheckoutService {
         salesMode: row.salesMode,
         destinationCountry: input.shippingAddress.country,
         snapshot,
+        ...(from
+          ? { quoteId: from.id, quoteRevisionId: from.revisionId, paymentTerms: from.paymentTerms }
+          : {}),
         placedAt: sql`now()`,
       })
       .returning({ id: orders.id });
@@ -389,6 +433,8 @@ export class CheckoutService {
         idempotencyKey: `${orderId}:${line.variantId}`,
         correlationId: buyer.correlationId,
         ttlSeconds: ORDER_HOLD_SECONDS,
+        // Le panier d'un devis accepté naît clos.
+        ordered: from !== undefined,
       });
       if (!held.reserved) throw new ApiError('conflict');
     }
@@ -570,7 +616,12 @@ export class CheckoutService {
     const [same] = await find();
     if (same) return same;
     await rateLimit(this.deps.redis, `quote:${buyer.userId}`, RATE_LIMITS.quoteRequest);
-    const { quote, lines, charges } = await this.price(buyer, input.shippingAddress.country, null);
+    const {
+      quote,
+      lines,
+      charges,
+      cart: basket,
+    } = await this.price(buyer, input.shippingAddress.country, null);
     if (quote.status === 'blocked') throw new ApiError('conflict');
     const [created] = await this.deps.db
       .insert(quoteRequest)
@@ -586,6 +637,7 @@ export class CheckoutService {
           billingAddress: input.billingAddress ?? input.shippingAddress,
           note: input.note,
           currency: quote.currency,
+          salesMode: basket.salesMode,
           subtotalMinor: quote.subtotalMinor,
           reasons: quote.reasons,
           charges,
@@ -606,7 +658,13 @@ export class CheckoutService {
   /** `userId` absent : vue de l'équipe commerciale. */
   async quoteRequests(userId?: string) {
     const rows = await this.deps.db
-      .select()
+      .select({
+        id: quoteRequest.id,
+        number: quoteRequest.number,
+        status: effectiveStatus,
+        snapshot: quoteRequest.snapshot,
+        createdAt: quoteRequest.createdAt,
+      })
       .from(quoteRequest)
       .where(userId === undefined ? undefined : eq(quoteRequest.userId, userId))
       .orderBy(desc(quoteRequest.createdAt))
@@ -616,7 +674,7 @@ export class CheckoutService {
       return {
         id: row.id,
         number: row.number,
-        status: row.status as 'submitted' | 'closed',
+        status: row.status,
         country: kept.shippingAddress.country,
         createdAt: row.createdAt.toISOString(),
         items: kept.lines.length,

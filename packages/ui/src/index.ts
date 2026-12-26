@@ -17,3 +17,6 @@ export * from './components/Tabs.js';
 export * from './components/ThemeToggle.js';
 export type { Tone } from './components/primitives.js';
 export { THEME_SCRIPT, THEME_STORAGE_KEY, type ThemePreference } from './theme-script.js';
+export * from './components/CostEstimatePanel.js';
+export * from './components/QuoteRevisionDiff.js';
+export * from './components/TrackingTimeline.js';

@@ -160,7 +160,8 @@ export const priceTier = pgTable('price_tier', {
 
 export const customerPriceRule = pgTable('customer_price_rule', {
   id: uuid('id').primaryKey().defaultRandom(),
-  customerId: uuid('customer_id').notNull(),
+  customerId: uuid('customer_id'),
+  priceGroup: text('price_group'),
   productId: uuid('product_id').notNull(),
   variantId: uuid('variant_id'),
   minQty: integer('min_qty').notNull().default(1),
@@ -255,6 +256,9 @@ export const orders = pgTable('orders', {
   salesMode: text('sales_mode').notNull(),
   destinationCountry: char('destination_country', { length: 2 }).notNull(),
   snapshot: jsonb('snapshot').notNull(),
+  quoteId: uuid('quote_id'),
+  quoteRevisionId: uuid('quote_revision_id'),
+  paymentTerms: text('payment_terms'),
   placedAt: timestamp('placed_at', { withTimezone: true }),
   paidAt: timestamp('paid_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -469,6 +473,7 @@ export const quoteRequest = pgTable('quote_request', {
   snapshot: jsonb('snapshot').notNull(),
   idempotencyKey: text('idempotency_key').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const commerceTables = {

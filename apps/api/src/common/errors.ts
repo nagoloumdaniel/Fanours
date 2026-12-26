@@ -20,6 +20,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   pending_limit: 409,
   coupon_used: 409,
   payment_received: 409,
+  dispatch_blocked: 409,
   order_paused: 429,
   order_unavailable: 409,
   rate_limited: 429,
@@ -34,6 +35,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: ApiErrorCode,
     readonly retryAfterSeconds?: number,
+    /** Codes et identifiants seulement : jamais de donnée ni de détail technique. */
+    readonly details?: Record<string, string>,
   ) {
     super(code);
     this.status = STATUS[code];
@@ -100,7 +103,7 @@ export class ApiErrorFilter implements ExceptionFilter {
         ? Object.fromEntries(
             error.issues.map((issue) => [issue.path.join('.') || 'body', issue.code]),
           )
-        : undefined;
+        : apiError.details;
     const body: ApiErrorBody = {
       error: {
         code: apiError.code,
