@@ -2,18 +2,10 @@
 
 import { SHIPMENT_STATUSES, type OrderStatus } from '@fanours/domain';
 import { useI18n } from '@fanours/i18n';
-import {
-  Button,
-  Input,
-  Select,
-  StatusPill,
-  Textarea,
-  TrackingTimeline,
-  buttonClass,
-} from '@fanours/ui';
-import { Download } from 'lucide-react';
+import { Button, Input, Select, StatusPill, TrackingTimeline, buttonClass } from '@fanours/ui';
+import { Download, Upload } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, ApiFailure } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
 import { useSubmit } from '@/lib/forms';
@@ -25,6 +17,17 @@ import { Failed, Loading } from '../shop/states';
 import { ConfirmAction, PageTitle } from './common';
 import { useStaff } from './context';
 
+interface OrderDocument {
+  readonly id: string;
+  readonly name: string;
+  readonly reference: string;
+  readonly fileName: string;
+  readonly validated: boolean;
+}
+
+/** États où le dossier se complète encore. */
+const PREPARING: readonly OrderStatus[] = ['paid', 'awaiting_review', 'confirmed', 'processing'];
+
 interface Detail {
   readonly order: {
     readonly number: string;
@@ -33,6 +36,7 @@ interface Detail {
     readonly incoterm: string;
   };
   readonly lines: readonly OrderLineRef[];
+  readonly documents: readonly OrderDocument[];
   readonly shipment: (TrackedShipment & { readonly id: string }) | null;
 }
 
@@ -93,6 +97,13 @@ export function ShipmentPage({ id }: { readonly id: string }) {
             ) : (
               <p className="m-0 text-muted">{t('admin.shipment.confirm.role')}</p>
             ))}
+
+          <OrderDocuments
+            id={id}
+            documents={data.documents}
+            open={PREPARING.includes(data.order.status)}
+            onDone={found.reload}
+          />
 
           {(data.order.status === 'confirmed' || data.order.status === 'processing') &&
             (hasRole('logistics_operator') && can('order:update') ? (
@@ -222,6 +233,159 @@ function Simulate({
   );
 }
 
+const ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp';
+
+/** Un justificatif est un fichier, validé par une autre personne que son auteur. */
+function OrderDocuments({
+  id,
+  documents,
+  open,
+  onDone,
+}: {
+  readonly id: string;
+  readonly documents: readonly OrderDocument[];
+  readonly open: boolean;
+  readonly onDone: () => void;
+}) {
+  const { t } = useI18n();
+  const { can, csrfToken } = useStaff();
+  const [name, setName] = useState('');
+  const [reference, setReference] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const form = useSubmit({
+    conflict: 'admin.shipment.documents.conflict',
+    validation_failed: 'business.documents.invalid',
+    self_approval_forbidden: 'admin.shipment.documents.self',
+  });
+
+  const send = (file: File) =>
+    form.submit(async () => {
+      const query = new URLSearchParams({
+        name: name.trim(),
+        reference: reference.trim(),
+        fileName: file.name.slice(0, 200),
+      });
+      await api(`admin/orders/${id}/documents?${query.toString()}`, { file, csrf: csrfToken });
+      setName('');
+      setReference('');
+      onDone();
+    })();
+  const view = (document: string) =>
+    form.submit(async () => {
+      const { url } = await api<{ url: string }>(`admin/order-documents/${document}/link`, {
+        body: {},
+        csrf: csrfToken,
+      });
+      window.location.assign(`/api${url}`);
+    })();
+  const validate = (document: string) =>
+    form.submit(async () => {
+      await api(`admin/order-documents/${document}/validate`, { body: {}, csrf: csrfToken });
+      onDone();
+    })();
+
+  return (
+    <section aria-labelledby="order-documents-title" className="flex flex-col gap-3">
+      <h2 id="order-documents-title" className="m-0 text-xl">
+        {t('admin.shipment.documents')}
+      </h2>
+      <p className="m-0 text-sm text-muted">{t('admin.shipment.documents.hint')}</p>
+      {documents.length === 0 ? (
+        <p className="m-0 text-muted">{t('admin.shipment.documents.empty')}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {documents.map((document) => (
+            <li
+              key={document.id}
+              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+            >
+              <div>
+                <StatusPill
+                  tone={document.validated ? 'info' : 'warning'}
+                  label={t(
+                    document.validated
+                      ? 'admin.shipment.documents.validated'
+                      : 'admin.shipment.documents.pending',
+                  )}
+                />
+              </div>
+              <p className="m-0 font-semibold break-all">{document.name}</p>
+              <p className="m-0 text-sm break-all text-muted">
+                {document.reference} · {document.fileName}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {can('customs_document:read') && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    iconStart={<Download className="size-4" />}
+                    disabled={form.pending}
+                    onClick={() => void view(document.id)}
+                  >
+                    {t('invoices.download')}
+                  </Button>
+                )}
+                {open && !document.validated && can('customs_document:approve') && (
+                  <Button
+                    size="sm"
+                    disabled={form.pending}
+                    onClick={() => void validate(document.id)}
+                  >
+                    {t('admin.shipment.documents.validate')}
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && can('order:update') && (
+        <>
+          <Input
+            maxLength={200}
+            label={t('admin.shipment.documents.name')}
+            placeholder={t('admin.shipment.documents.name.placeholder')}
+            value={name}
+            onChange={setName}
+          />
+          <Input
+            maxLength={200}
+            label={t('admin.shipment.documents.reference')}
+            placeholder={t('admin.shipment.documents.reference.placeholder')}
+            value={reference}
+            onChange={setReference}
+          />
+          {/* Le champ natif reste caché : le bouton l'ouvre. */}
+          <input
+            ref={input}
+            type="file"
+            accept={ACCEPT}
+            className="sr-only"
+            tabIndex={-1}
+            aria-label={t('admin.shipment.documents.add')}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void send(file);
+            }}
+          />
+          <Button
+            variant="secondary"
+            className="self-start"
+            iconStart={<Upload className="size-4" />}
+            disabled={!name.trim() || !reference.trim() || form.pending}
+            aria-busy={form.pending || undefined}
+            onClick={() => input.current?.click()}
+          >
+            {t('admin.shipment.documents.add')}
+          </Button>
+        </>
+      )}
+      <FormError message={form.error} />
+    </section>
+  );
+}
+
 const REASONS = [
   'value_mismatch',
   'weight_incoherent',
@@ -260,15 +424,6 @@ const parcel = (key: number, lines: readonly OrderLineRef[]): Parcel => ({
   ),
 });
 
-const attestedOf = (text: string) =>
-  text
-    .split('\n')
-    .filter((line) => line.trim())
-    .map((line) => {
-      const [name = '', ...rest] = line.split(';');
-      return { name: name.trim(), reference: rest.join(';').trim() };
-    });
-
 function Dispatch({
   id,
   lines,
@@ -283,7 +438,6 @@ function Dispatch({
   const [exporter, setExporter] = useState(NOBODY);
   const [declarant, setDeclarant] = useState({ name: '', country: '' });
   const [parcels, setParcels] = useState<readonly Parcel[]>(() => [parcel(1, lines)]);
-  const [attested, setAttested] = useState('');
   const [invalid, setInvalid] = useState(false);
   const [blocked, setBlocked] = useState<Readonly<Record<string, unknown>> | null>(null);
   const form = useSubmit();
@@ -292,7 +446,6 @@ function Dispatch({
     setBlocked(null);
     const country = (value: string) => /^[A-Z]{2}$/.test(value.trim().toUpperCase());
     const positive = (value: string) => /^[1-9]\d*$/.test(value.trim());
-    const documents = attestedOf(attested);
     const packages = parcels.map((box) => ({
       weightG: Number(box.weightG),
       lengthMm: Number(box.lengthMm),
@@ -312,8 +465,7 @@ function Dispatch({
       !declarant.name.trim() ||
       !country(declarant.country) ||
       parcels.some((box) => SIZES.some((size) => !positive(box[size]))) ||
-      packages.some((box) => box.items.length === 0) ||
-      documents.some((document) => !document.name || !document.reference);
+      packages.some((box) => box.items.length === 0);
     setInvalid(wrong);
     if (wrong) return;
     try {
@@ -330,7 +482,6 @@ function Dispatch({
             country: declarant.country.trim().toUpperCase(),
           },
           packages,
-          attestedDocuments: documents,
         },
         csrf: csrfToken,
       });
@@ -433,13 +584,6 @@ function Dispatch({
       >
         {t('admin.shipment.parcel.add')}
       </Button>
-      <Textarea
-        rows={3}
-        label={t('admin.shipment.attested')}
-        placeholder={t('admin.shipment.attested.placeholder')}
-        value={attested}
-        onChange={setAttested}
-      />
       {invalid && <FormError message={t('admin.invalid')} />}
       <FormError message={blocked ? t('admin.shipment.blocked') : form.error} />
       {blocked && (

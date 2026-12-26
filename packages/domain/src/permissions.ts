@@ -101,6 +101,8 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     refund: ['read'],
   },
   compliance_manager: {
+    // Elle confirme des commandes et valide leurs justificatifs.
+    order: ['read'],
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     country: ['read', 'approve'],

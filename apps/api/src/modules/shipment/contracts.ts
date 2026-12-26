@@ -36,13 +36,15 @@ export const dispatchBody = z.strictObject({
     )
     .min(1)
     .max(50),
-  /** Documents réunis hors de l'application, attestés avec leur référence. */
-  attestedDocuments: z
-    .array(z.strictObject({ name: text(200), reference: text(200) }))
-    .max(50)
-    .default([]),
 });
 export type DispatchBody = z.infer<typeof dispatchBody>;
+
+/** Le fichier est le corps brut ; son nom d'exigence et sa référence l'accompagnent. */
+export const orderDocumentQuery = z.strictObject({
+  name: text(200),
+  reference: text(200),
+  fileName: text(200),
+});
 
 export const sandboxEvent = z.strictObject({
   status: z.enum(SHIPMENT_STATUSES),
@@ -97,6 +99,15 @@ export const adminShipment = z.strictObject({
       sku: z.string(),
       name: z.string(),
       quantity: z.number().int(),
+    }),
+  ),
+  documents: z.array(
+    z.strictObject({
+      id: z.uuid(),
+      name: z.string(),
+      reference: z.string(),
+      fileName: z.string(),
+      validated: z.boolean(),
     }),
   ),
   shipment: tracked.extend({ dossier: z.record(z.string(), z.unknown()) }).nullable(),

@@ -2,7 +2,7 @@
 import { expect } from 'vitest';
 import { dataOf, staff } from './catalog-support.js';
 import { offer, quoteWorld, requested, sendOffer } from './quote-support.js';
-import { CARRIER_SECRET, type Client, type Harness } from './support.js';
+import { CARRIER_SECRET, ORIGIN, type Client, type Harness } from './support.js';
 import { sign } from '../modules/payment/provider.js';
 
 export async function shippingWorld(h: Harness) {
@@ -85,7 +85,6 @@ export async function shipmentBody(world: ShippingWorld, orderId: string) {
         })),
       },
     ],
-    attestedDocuments: [] as { name: string; reference: string }[],
   };
 }
 
@@ -97,4 +96,31 @@ export const carrierMessage = (body: Record<string, unknown>, secret = CARRIER_S
 export async function deliver(client: Client, body: Record<string, unknown>) {
   const { signature } = carrierMessage(body);
   return client.post('/v1/webhooks/shipping', body, { 'x-shipping-signature': signature });
+}
+
+/** Justificatif d'une commande, envoyé comme le navigateur : le fichier en corps brut. */
+export async function uploadOrderDocument(
+  h: Harness,
+  by: Client,
+  orderId: string,
+  name: string,
+  content = `%PDF-1.7 ${name}`,
+) {
+  const query = new URLSearchParams({ name, reference: 'REF-1', fileName: 'piece.pdf' });
+  const response = await fetch(
+    `${h.url}/v1/admin/orders/${orderId}/documents?${query.toString()}`,
+    {
+      method: 'POST',
+      headers: {
+        origin: ORIGIN,
+        cookie: by.cookie,
+        'x-csrf-token': by.csrf,
+        'x-forwarded-for': by.ip,
+        'content-type': 'application/pdf',
+      },
+      body: content,
+    },
+  );
+  const body = (await response.json()) as { data?: { id: string } };
+  return { status: response.status, id: body.data?.id ?? '' };
 }

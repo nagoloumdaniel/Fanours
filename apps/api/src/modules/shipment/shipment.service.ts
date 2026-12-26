@@ -36,6 +36,7 @@ import type { Address } from '../checkout/contracts.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
 import { signedQuery, validLink } from '../payment/documents.js';
 import type { DispatchBody } from './contracts.js';
+import { OrderDocumentsService } from './order-documents.service.js';
 import { dispatchInput, packParcels, paidValues, type DossierLine } from './dossier.js';
 import {
   renderShipmentDocument,
@@ -93,7 +94,10 @@ const ref = (id: string, kind: ExportDocumentKind, locale: Locale) =>
 
 @Injectable()
 export class ShipmentService {
-  constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
+  constructor(
+    @Inject(DEPS) private readonly deps: AppDeps,
+    @Inject(OrderDocumentsService) private readonly documents: OrderDocumentsService,
+  ) {}
 
   /** Une commande payée est revue par une personne avant d'être préparée. */
   async confirm(actor: SessionContext, orderId: string, correlationId: string): Promise<void> {
@@ -227,6 +231,7 @@ export class ShipmentService {
       correlationId,
     });
     const paid = lines.reduce((sum, line) => sum + line.valueMinor, 0);
+    const provided = await this.documents.validated(tx, order.id);
     const required = [
       ...new Set([
         ...kept.documents,
@@ -239,7 +244,7 @@ export class ShipmentService {
       dispatchInput(lines, parcels, {
         thresholdMinor: await this.threshold(compliance, country, currency, paid),
         requiredDocuments: required,
-        providedDocuments: input.attestedDocuments.map((document) => document.name),
+        providedDocuments: provided.map((document) => document.name),
         prohibitedProductIds:
           assessed.status === 'blocked' ? lines.map((line) => line.productId) : [],
       }),
@@ -286,7 +291,7 @@ export class ShipmentService {
       shippingMinor: kept.shippingMinor,
       netWeightG: sum(lines.map((line) => line.netWeightG)),
       grossWeightG: sum(parcels.map((parcel) => parcel.weightG)),
-      attestedDocuments: input.attestedDocuments,
+      attestedDocuments: provided,
       ruleVersionIds: assessed.components.map((component) => component.versionId),
       declaredAt: new Date().toISOString(),
     };

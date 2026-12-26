@@ -1,6 +1,7 @@
 // Miroir typé des migrations d'expédition, qui restent la source de vérité.
 import {
   boolean,
+  char,
   date,
   integer,
   jsonb,
@@ -36,6 +37,23 @@ export const trackingEvent = pgTable('tracking_event', {
   occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
   location: text('location'),
   receivedAt: stamp('received_at'),
+});
+
+export const orderDocument = pgTable('order_document', {
+  id: id(),
+  orderId: uuid('order_id').notNull(),
+  name: text('name').notNull(),
+  reference: text('reference').notNull(),
+  fileName: text('file_name').notNull(),
+  contentType: text('content_type').notNull(),
+  sizeBytes: integer('size_bytes').notNull(),
+  sha256: char('sha256', { length: 64 }).notNull(),
+  storageKey: text('storage_key').notNull(),
+  scanStatus: text('scan_status').notNull(),
+  uploadedBy: uuid('uploaded_by').notNull(),
+  uploadedAt: stamp('uploaded_at'),
+  validatedBy: uuid('validated_by'),
+  validatedAt: timestamp('validated_at', { withTimezone: true }),
 });
 
 export const returnRequest = pgTable('return_request', {

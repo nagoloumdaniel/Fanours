@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   StreamableFile,
+  UseInterceptors,
   type RawBodyRequest,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -17,14 +18,17 @@ import { z } from 'zod';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { reply } from '../../common/http.js';
 import { authOf } from '../auth/auth.controller.js';
+import { UploadBody } from '../business/upload-body.js';
 import { Access } from '../auth/auth.guard.js';
 import { throttle } from '../catalog/catalog.controller.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
 import { RequirePermission, RequireStaff } from '../rbac/rbac.guard.js';
 import * as contract from './contracts.js';
+import { OrderDocumentsService } from './order-documents.service.js';
 import { CARRIER_SIGNATURE_HEADER } from './provider.js';
 import { ShipmentService } from './shipment.service.js';
 
+const signed = z.strictObject({ expires: z.coerce.number().int(), signature: z.string().max(128) });
 const done = z.strictObject({ done: z.boolean() });
 const ack = z.strictObject({ received: z.literal(true), duplicate: z.boolean() });
 
@@ -33,6 +37,7 @@ export class ShipmentController {
   constructor(
     @Inject(DEPS) private readonly deps: AppDeps,
     @Inject(ShipmentService) private readonly shipments: ShipmentService,
+    @Inject(OrderDocumentsService) private readonly documents: OrderDocumentsService,
   ) {}
 
   @Get('orders/:id/shipment')
@@ -70,9 +75,7 @@ export class ShipmentController {
     @Req() request: Request,
   ) {
     await throttle(this.deps, request);
-    const { expires, signature } = z
-      .strictObject({ expires: z.coerce.number().int(), signature: z.string().max(128) })
-      .parse(query);
+    const { expires, signature } = signed.parse(query);
     const { content, fileName } = await this.shipments.document(
       idParam.parse(key),
       contract.documentKind.parse(kind),
@@ -83,6 +86,19 @@ export class ShipmentController {
     return new StreamableFile(content, {
       type: 'application/pdf',
       disposition: `attachment; filename="${fileName}"`,
+    });
+  }
+
+  @Access('signed')
+  @Get('order-document-files/:id')
+  @Header('X-Robots-Tag', 'noindex')
+  async documentFile(@Param('id') key: string, @Query() query: unknown, @Req() request: Request) {
+    await throttle(this.deps, request);
+    const { expires, signature } = signed.parse(query);
+    const file = await this.documents.download(idParam.parse(key), expires, signature);
+    return new StreamableFile(file.content, {
+      type: file.type,
+      disposition: `attachment; filename="${file.fileName}"`,
     });
   }
 
@@ -103,7 +119,57 @@ export class ShipmentController {
 
 @Controller('v1/admin')
 export class ShipmentAdminController {
-  constructor(@Inject(ShipmentService) private readonly shipments: ShipmentService) {}
+  constructor(
+    @Inject(ShipmentService) private readonly shipments: ShipmentService,
+    @Inject(OrderDocumentsService) private readonly documents: OrderDocumentsService,
+  ) {}
+
+  /** Corps brut : le fichier lui-même, son type dans `Content-Type`. */
+  @RequirePermission('order', 'update')
+  @Post('orders/:id/documents')
+  @UseInterceptors(UploadBody)
+  async upload(
+    @Param('id') key: string,
+    @Body() body: unknown,
+    @Query() query: unknown,
+    @Req() request: Request,
+  ) {
+    const created = await this.documents.upload(
+      authOf(request).userId,
+      idParam.parse(key),
+      {
+        ...contract.orderDocumentQuery.parse(query),
+        type: request.get('content-type') ?? '',
+        content: body,
+      },
+      request.correlationId,
+    );
+    return reply(request, idOutput, created);
+  }
+
+  @RequirePermission('customs_document', 'read')
+  @Post('order-documents/:id/link')
+  @HttpCode(200)
+  async documentFileLink(@Param('id') key: string, @Req() request: Request) {
+    const url = await this.documents.link(
+      authOf(request).userId,
+      idParam.parse(key),
+      request.correlationId,
+    );
+    return reply(request, contract.link, url);
+  }
+
+  @RequirePermission('customs_document', 'approve')
+  @Post('order-documents/:id/validate')
+  @HttpCode(200)
+  async validate(@Param('id') key: string, @Req() request: Request) {
+    await this.documents.validate(
+      authOf(request).userId,
+      idParam.parse(key),
+      request.correlationId,
+    );
+    return reply(request, done, { done: true });
+  }
 
   /** Le rôle exact est jugé par la machine d'états (revue commerciale ou conformité). */
   @RequireStaff()
@@ -126,7 +192,11 @@ export class ShipmentAdminController {
     const id = idParam.parse(key);
     const found = await this.shipments.view(id);
     const order = await this.shipments.summary(id);
-    return reply(request, contract.adminShipment, { order, ...found });
+    return reply(request, contract.adminShipment, {
+      order,
+      ...found,
+      documents: await this.documents.list(id),
+    });
   }
 
   @RequirePermission('order', 'update')

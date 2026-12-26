@@ -48,6 +48,7 @@ import {
   ShipmentAdminController,
   ShipmentController,
 } from './modules/shipment/shipment.controller.js';
+import { OrderDocumentsService } from './modules/shipment/order-documents.service.js';
 import { ShipmentService } from './modules/shipment/shipment.service.js';
 import { ReturnsAdminController, ReturnsController } from './modules/returns/returns.controller.js';
 import { ReturnsService } from './modules/returns/returns.service.js';
@@ -123,6 +124,7 @@ export class AppModule {
         BusinessService,
         QuoteService,
         ShipmentService,
+        OrderDocumentsService,
         ReturnsService,
       ],
     };

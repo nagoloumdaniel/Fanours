@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dataOf } from './catalog-support.js';
+import { dataOf, staff } from './catalog-support.js';
 import {
   carrierMessage,
   classify,
@@ -9,6 +9,7 @@ import {
   shippingWorld,
   type ShipmentView,
   type ShippingWorld,
+  uploadOrderDocument,
 } from './shipment-support.js';
 import { startHarness, type Harness } from './support.js';
 
@@ -84,8 +85,39 @@ describe('expédition', () => {
     expect((await dispatch(id, body)).body.error).toMatchObject({
       details: { missing_required_document: 'certificat-essai' },
     });
-    body.attestedDocuments = [{ name: 'certificat-essai', reference: 'REF-1' }];
+    // Un nom et une référence tapés ne prouvent rien.
+    const typed = { attestedDocuments: [{ name: 'certificat-essai', reference: 'REF-1' }] };
+    expect((await dispatch(id, { ...body, ...typed })).status).toBe(400);
+
+    const bad = await uploadOrderDocument(h, world.logistics, id, 'certificat-essai', 'texte');
+    expect(bad.status).toBe(400);
+    const made = await uploadOrderDocument(h, world.logistics, id, 'certificat-essai');
+    expect(made.status).toBe(201);
+    // Déposé mais pas validé : toujours bloqué.
+    expect((await dispatch(id, body)).status).toBe(409);
+    const validate = `/v1/admin/order-documents/${made.id}/validate`;
+    expect((await world.logistics.post(validate)).status).toBe(403);
+    const own = await staff(h, 'auteur@example.test', 'super_admin');
+    const mine = await uploadOrderDocument(h, own, id, 'autre-piece');
+    expect((await own.post(`/v1/admin/order-documents/${mine.id}/validate`)).status).toBe(403);
+
+    const link = `/v1/admin/order-documents/${made.id}/link`;
+    expect((await world.logistics.post(link)).status).toBe(403);
+    const { url } = dataOf<{ url: string }>(await world.compliance.post(link));
+    const file = await fetch(`${h.url}${url}`);
+    expect(await file.text()).toBe('%PDF-1.7 certificat-essai');
+    expect((await world.compliance.post(validate)).status).toBe(200);
+    expect((await world.compliance.post(validate)).status).toBe(409);
     expect((await dispatch(id, body)).status).toBe(201);
+    const trail = await h.owner.query(
+      `SELECT action FROM audit_log WHERE object_id = $1 ORDER BY id`,
+      [made.id],
+    );
+    expect(trail.rows.map((row: { action: string }) => row.action)).toEqual([
+      'order_document.uploaded',
+      'order_document.read',
+      'order_document.validated',
+    ]);
     await h.owner.query(`UPDATE product_compliance SET required_documents = '{}'`);
   });
 
