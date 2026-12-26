@@ -494,7 +494,7 @@ function Images({ product, onSaved }: Part) {
   const add = (storageKey: string) =>
     form.submit(async () => {
       await api(`admin/products/${product.id}/media`, {
-        body: { storageKey, position: product.media.length },
+        body: { storageKey, position: product.media.length, alt: {} },
         csrf: csrfToken,
       });
       onSaved();

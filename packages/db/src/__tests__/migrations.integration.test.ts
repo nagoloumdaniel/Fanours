@@ -109,6 +109,8 @@ describe('migrations', () => {
       'session',
       'shipment',
       'shipping_rate',
+      'stock_count',
+      'stock_count_line',
       'stock_reservation',
       'tracking_event',
       'trade_country',

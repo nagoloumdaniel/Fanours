@@ -979,3 +979,12 @@ Conservation : aucune durée n'est décidée pour les justificatifs ni pour les 
 Migration 0033 : le déclencheur douanier compare aussi les conditions ajoutées par 0023 et 0024. Migration 0034 : `business_account.user_id` n'est plus modifiable par l'application.
 
 Conservation : aucune durée n'est décidée pour les dossiers d'export ni pour les litiges.
+
+# Phase 4, inventaire physique (migration 0038)
+
+`inventory_item.reorder_point` : seuil de réapprovisionnement, entier positif ou nul, `0` par défaut.
+
+| Table | Contenu | Règles principales | Suppression |
+|---|---|---|---|
+| `stock_count` | Inventaire d'un entrepôt : statut `open` ou `closed`, auteur et date d'ouverture et de clôture | Un seul inventaire ouvert par entrepôt ; clos = date de clôture obligatoire | `RESTRICT` |
+| `stock_count_line` | Article compté : quantité attendue et quantité comptée | Une ligne par article et par inventaire ; quantité comptée positive ou nulle | `CASCADE` avec l'inventaire, `RESTRICT` sur l'article |
