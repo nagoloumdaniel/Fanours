@@ -235,6 +235,24 @@ describe('revue humaine', () => {
     expect(await mine(client)).toMatchObject({ status: 'approved' });
   });
 
+  it('accepte une pièce d’un compte suspendu, la levée restant à deux', async () => {
+    const client = await buyer('suspendu-sans-piece');
+    await client.call('PUT', '/v1/business', profile);
+    const id = (await mine(client))!.id;
+    const path = `/v1/admin/business-accounts/${id}/decision`;
+    await reviewer.post(path, { decision: 'suspended', note: 'Contrôle en cours' });
+    const made = await upload(client, Buffer.from('%PDF-1.4\npièce tardive\n%%EOF'));
+    expect(made.status).toBe(201);
+    // Le dépôt ne lève rien, et une pièce ne se retire pas pendant la suspension.
+    expect(await mine(client)).toMatchObject({ status: 'suspended' });
+    expect((await client.call('DELETE', `/v1/business/documents/${idOf(made)}`)).status).toBe(409);
+    const approval = await approve(id, null);
+    expect((await reviewer.post(`${approval}/approve`)).status).toBe(403);
+    await second.post(`${approval}/approve`);
+    expect((await reviewer.post(`${approval}/execute`)).status).toBe(201);
+    expect(await mine(client)).toMatchObject({ status: 'approved' });
+  });
+
   it('motive les refus et les demandes de pièces, et suspend', async () => {
     const client = await buyer('refus');
     await client.call('PUT', '/v1/business', profile);

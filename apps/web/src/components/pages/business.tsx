@@ -97,19 +97,16 @@ export function BusinessPage() {
           </p>
         )}
       </header>
+      {/* Suspendu : le profil est figé, les justificatifs restent déposables. */}
       {account?.status !== 'suspended' && (
-        <>
-          <Profile
-            key={account?.updatedAt ?? 'new'}
-            account={account}
-            csrf={session.csrfToken}
-            onSaved={found.reload}
-          />
-          {account && (
-            <Documents account={account} csrf={session.csrfToken} onChange={found.reload} />
-          )}
-        </>
+        <Profile
+          key={account?.updatedAt ?? 'new'}
+          account={account}
+          csrf={session.csrfToken}
+          onSaved={found.reload}
+        />
       )}
+      {account && <Documents account={account} csrf={session.csrfToken} onChange={found.reload} />}
     </div>
   );
 }
@@ -257,14 +254,16 @@ function Documents({
                 <p className="m-0 font-semibold break-all">{document.fileName}</p>
                 <p className="m-0 text-sm text-muted">{t(`business.kind.${document.kind}`)}</p>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={form.pending}
-                onClick={() => void remove(document.id)}
-              >
-                {t('business.documents.remove')}
-              </Button>
+              {account.status !== 'suspended' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={form.pending}
+                  onClick={() => void remove(document.id)}
+                >
+                  {t('business.documents.remove')}
+                </Button>
+              )}
             </li>
           ))}
         </ul>

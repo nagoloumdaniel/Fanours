@@ -98,7 +98,8 @@ export class BusinessService {
     const store = this.store();
 
     return this.deps.db.transaction(async (tx) => {
-      const account = await this.editable(tx, userId);
+      // Ouvert aussi aux comptes suspendus : sans pièce, la levée à deux serait impossible.
+      const account = await this.owned(tx, userId);
       const kept = await tx
         .select({ sha256: businessDocument.sha256 })
         .from(businessDocument)
@@ -399,13 +400,18 @@ export class BusinessService {
   }
 
   private async editable(tx: Transaction, userId: string): Promise<Account> {
+    const row = await this.owned(tx, userId);
+    if (row.status === 'suspended') throw new ApiError('conflict');
+    return row;
+  }
+
+  private async owned(tx: Transaction, userId: string): Promise<Account> {
     const [row] = await tx
       .select()
       .from(businessAccount)
       .where(eq(businessAccount.userId, userId))
       .for('update');
     if (!row) throw new ApiError('not_found');
-    if (row.status === 'suspended') throw new ApiError('conflict');
     return row;
   }
 
