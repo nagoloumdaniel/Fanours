@@ -83,6 +83,11 @@ export function AccountPage() {
         </Link>
       </nav>
       <div className="flex flex-wrap gap-3">
+        {session.roles.length > 0 && (
+          <Link href={pathFor(locale, 'admin')} className={buttonClass('primary')}>
+            {t('admin.open')}
+          </Link>
+        )}
         {!mfaEnabled && (
           <Link href={pathFor(locale, 'mfa/setup')} className={buttonClass('primary')}>
             {t('account.mfa.enable')}
