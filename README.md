@@ -48,6 +48,18 @@ pnpm dev:local
 
 La commande crée les conteneurs PostgreSQL et Redis, applique les migrations, puis lance l'API (port 4000) et le site (http://localhost:3000). Aucun e-mail n'est envoyé : ils sont écrits dans `.local/mail/`.
 
+## Compte d'équipe local
+
+L'espace d'équipe (`/fr/admin`) demande un rôle et un second facteur. En local :
+
+1. Lancez `pnpm dev:local`.
+2. Créez un compte sur http://localhost:3000/fr/register, puis ouvrez le lien écrit dans `.local/mail/`.
+3. Lancez `pnpm admin:local <adresse> compliance_manager order_manager logistics_operator`.
+4. Connectez-vous. Saisissez le jeton affiché sur la page de second facteur, puis enregistrez la clé dans une application TOTP.
+5. Ouvrez http://localhost:3000/fr/admin.
+
+Les actions à deux personnes demandent un second compte. Refaites les étapes 2 à 4 avec `pnpm admin:local <autre adresse> compliance_manager`. Ces deux commandes refusent toute base distante.
+
 Jeton d'enrôlement d'un compte à rôle :
 
 ```bash

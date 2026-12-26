@@ -17,6 +17,7 @@
     "lint": "eslint src scripts",
     "migrate": "tsx scripts/migrate.ts",
     "mfa-token": "tsx --env-file-if-exists=../../.env scripts/mfa-token.ts",
+    "local-admin": "tsx --env-file-if-exists=../../.env scripts/local-admin.ts",
     "generate": "drizzle-kit generate",
     "seed": "tsx scripts/seed.ts",
     "test:integration": "vitest run --project integration",
