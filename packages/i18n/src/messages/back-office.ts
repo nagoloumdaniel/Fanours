@@ -1,5 +1,8 @@
 // Back-office de la phase 4 : une ligne par clé, les trois langues côte à côte.
+import { backOfficeOps } from './back-office-ops.js';
+
 export const backOffice = {
+  ...backOfficeOps,
   'bo.stepUp.open': ['Confirmer mon identité', 'Confirm my identity', '确认我的身份'],
   'bo.stepUp.title': ['Nouveau code requis', 'New code required', '需要新的验证码'],
   'bo.stepUp.description': [
