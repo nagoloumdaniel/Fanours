@@ -4,6 +4,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { orderDocument, orders, type Database, type Transaction } from '@fanours/db';
 import { writeAudit } from '../../common/audit.js';
+import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import {
@@ -140,7 +141,7 @@ export class OrderDocumentsService {
   private async open(tx: Transaction, actorId: string, orderId: string): Promise<void> {
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).for('update');
     if (!order) throw new ApiError('not_found');
-    if (order.userId === actorId) throw new ApiError('self_approval_forbidden');
+    assertNotOwn(actorId, order.userId);
     if (!OPEN.includes(order.status)) throw new ApiError('conflict');
   }
 

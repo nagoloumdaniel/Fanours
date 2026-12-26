@@ -60,7 +60,7 @@ export class ShipmentController {
       idParam.parse(key),
       contract.documentKind.parse(kind),
       locale,
-      authOf(request).userId,
+      { userId: authOf(request).userId, buyer: true, correlationId: request.correlationId },
     );
     return reply(request, contract.link, url);
   }
@@ -221,6 +221,7 @@ export class ShipmentAdminController {
       idParam.parse(key),
       contract.documentKind.parse(kind),
       locale,
+      { userId: authOf(request).userId, buyer: false, correlationId: request.correlationId },
     );
     return reply(request, contract.link, url);
   }
@@ -242,6 +243,7 @@ export class ShipmentAdminController {
   @HttpCode(200)
   async simulate(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     await this.shipments.simulate(
+      authOf(request).userId,
       idParam.parse(key),
       contract.sandboxEvent.parse(body),
       request.correlationId,

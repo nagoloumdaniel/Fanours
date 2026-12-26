@@ -24,6 +24,7 @@ import {
 import { numericToMinor } from '@fanours/pricing';
 import type { z } from 'zod';
 import { writeAudit } from '../../common/audit.js';
+import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import type { SessionContext } from '../auth/sessions.js';
@@ -97,6 +98,7 @@ export class ReturnsService {
         .where(eq(returnRequest.id, id))
         .for('update');
       if (!found) throw new ApiError('not_found');
+      await this.assertOthers(tx, actor.userId, found.orderId);
       if (!RETURN_TRANSITIONS[found.status as ReturnStatus].includes(input.status)) {
         throw new ApiError('conflict');
       }
@@ -155,6 +157,7 @@ export class ReturnsService {
     return this.deps.db.transaction(async (tx) => {
       const found = await this.find(tx, id);
       if (side === 'buyer') await this.owned(tx, found.orderId, authorId);
+      else await this.assertOthers(tx, authorId, found.orderId);
       const internal = side === 'team' && input.internal === true;
       if (found.status === 'closed' && !internal) throw new ApiError('conflict');
       const [written] = await tx
@@ -177,6 +180,7 @@ export class ReturnsService {
   ): Promise<void> {
     await this.deps.db.transaction(async (tx) => {
       const found = await this.find(tx, id);
+      await this.assertOthers(tx, actorId, found.orderId);
       if (found.status === 'closed') throw new ApiError('conflict');
       await tx
         .update(dispute)
@@ -342,6 +346,14 @@ export class ReturnsService {
     const [order] = await (lock ? query.for('update') : query);
     if (!order) throw new ApiError('not_found');
     return order;
+  }
+
+  private async assertOthers(tx: Transaction, actorId: string, orderId: string): Promise<void> {
+    const [order] = await tx
+      .select({ userId: orders.userId })
+      .from(orders)
+      .where(eq(orders.id, orderId));
+    assertNotOwn(actorId, order!.userId);
   }
 
   private async find(tx: Transaction, id: string) {

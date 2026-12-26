@@ -163,3 +163,58 @@ describe('litiges', () => {
     expect((await client.post(`/v1/disputes/${id}/messages`, { body: 'Et ?' })).status).toBe(409);
   });
 });
+
+describe('équipe', () => {
+  const giveTo = (order: string, email: string) =>
+    h.owner.query(
+      `UPDATE orders SET user_id = (SELECT id FROM "user" WHERE email_normalized = $2)
+        WHERE id = $1`,
+      [order, email],
+    );
+
+  it('ne traite ni sa commande, ni son retour, ni son litige', async () => {
+    const mine = await paidOrder(h, world, 'interne');
+    const confirm = `/v1/admin/orders/${mine.id}/confirm`;
+    await giveTo(mine.id, 'vente-b@example.test');
+    expect((await world.sender.post(confirm)).status).toBe(403);
+    await giveTo(mine.id, 'logistique@example.test');
+    expect((await world.sender.post(confirm)).status).toBe(200);
+    const shipment = `/v1/admin/orders/${mine.id}/shipment`;
+    const body = await shipmentBody(world, mine.id);
+    expect((await world.logistics.post(shipment, body)).status).toBe(403);
+
+    const other = await paidOrder(h, world, 'interne-retour');
+    const path = `/v1/orders/${other.id}/disputes`;
+    const opened = await other.client.post(path, { category: 'delay', body: 'En retard' });
+    const dispute = `/v1/admin/disputes/${dataOf<{ id: string }>(opened).id}`;
+    await giveTo(other.id, 'vente-b@example.test');
+    for (const [action, sent] of [
+      ['messages', { body: 'Réglé', internal: false }],
+      ['escalate', { team: 'finance' }],
+      ['close', { reason: 'Réglé' }],
+    ] as const) {
+      expect((await world.sender.post(`${dispute}/${action}`, sent)).status).toBe(403);
+    }
+    await giveTo(orderId, 'vente-b@example.test');
+    const [first] = dataOf<{ id: string; orderId: string }[]>(
+      await world.sender.get('/v1/admin/returns'),
+    );
+    const move = await world.sender.post(`/v1/admin/returns/${first!.id}/status`, {
+      status: 'authorized',
+    });
+    expect(move.status).toBe(403);
+  });
+
+  it('laisse une trace des événements simulés et des liens de documents', async () => {
+    const { rows } = await h.owner.query<{ action: string }>(
+      `SELECT action FROM audit_log WHERE action = 'shipment.simulated'`,
+    );
+    expect(rows).toHaveLength(1);
+    const link = `/v1/admin/orders/${orderId}/shipment/documents/packing_list`;
+    expect((await world.logistics.post(link, {})).status).toBe(200);
+    const made = await h.owner.query(
+      `SELECT 1 FROM audit_log WHERE action = 'shipment_document.link_created'`,
+    );
+    expect(made.rowCount).toBe(1);
+  });
+});

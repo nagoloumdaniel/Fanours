@@ -29,6 +29,7 @@ import {
 import { numericToMinor } from '@fanours/pricing';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '@fanours/i18n';
 import { writeAudit } from '../../common/audit.js';
+import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import type { SessionContext } from '../auth/sessions.js';
@@ -107,6 +108,7 @@ export class ShipmentService {
     if (!role) throw new ApiError('forbidden');
     await this.deps.db.transaction(async (tx) => {
       let order = await this.lock(tx, orderId);
+      assertNotOwn(actor.userId, order.userId);
       if (order.status === 'paid')
         order = await this.move(tx, order, 'T06', 'system', correlationId);
       if (order.status !== 'awaiting_review') throw new ApiError('conflict');
@@ -132,6 +134,7 @@ export class ShipmentService {
     try {
       return await this.deps.db.transaction(async (tx) => {
         let order = await this.lock(tx, orderId);
+        assertNotOwn(actor.userId, order.userId);
         if (order.status !== 'confirmed' && order.status !== 'processing') {
           throw new ApiError('conflict');
         }
@@ -486,14 +489,20 @@ export class ShipmentService {
 
   /** Bac à sable : l'équipe joue le transporteur, par le même chemin qu'un message. */
   async simulate(
+    actorId: string,
     shipmentId: string,
     input: { status: ShipmentStatus; location?: string | undefined },
     correlationId: string,
   ): Promise<void> {
     const provider = this.provider();
     if (!provider.isSandbox) throw new ApiError('not_found');
-    const [found] = await this.deps.db.select().from(shipment).where(eq(shipment.id, shipmentId));
+    const [found] = await this.deps.db
+      .select({ trackingNumber: shipment.trackingNumber, buyerId: orders.userId })
+      .from(shipment)
+      .innerJoin(orders, eq(orders.id, shipment.orderId))
+      .where(eq(shipment.id, shipmentId));
     if (!found) throw new ApiError('not_found');
+    assertNotOwn(actorId, found.buyerId);
     await this.apply(
       provider,
       {
@@ -505,6 +514,14 @@ export class ShipmentService {
       },
       correlationId,
     );
+    await writeAudit(this.deps.db, {
+      action: 'shipment.simulated',
+      objectType: 'shipment',
+      objectId: shipmentId,
+      actorId,
+      correlationId,
+      metadata: { status: input.status },
+    });
   }
 
   /** Commandes à préparer ou en route, les plus anciennes en tête. */
@@ -573,16 +590,24 @@ export class ShipmentService {
     orderId: string,
     kind: ExportDocumentKind,
     locale: Locale | undefined,
-    userId?: string,
+    actor: { userId: string; buyer: boolean; correlationId: string },
   ): Promise<{ url: string }> {
     const [found] = await this.deps.db
       .select({ id: shipment.id, snapshot: orders.snapshot })
       .from(shipment)
       .innerJoin(orders, eq(orders.id, shipment.orderId))
       .where(
-        and(eq(orders.id, orderId), userId === undefined ? undefined : eq(orders.userId, userId)),
+        and(eq(orders.id, orderId), actor.buyer ? eq(orders.userId, actor.userId) : undefined),
       );
     if (!found) throw new ApiError('not_found');
+    await writeAudit(this.deps.db, {
+      action: 'shipment_document.link_created',
+      objectType: 'shipment',
+      objectId: found.id,
+      actorId: actor.userId,
+      correlationId: actor.correlationId,
+      metadata: { kind },
+    });
     const kept = (found.snapshot as { locale: string }).locale;
     const language = locale ?? (isLocale(kept) ? kept : DEFAULT_LOCALE);
     const signed = signedQuery(this.deps.config.sessionSecret, ref(found.id, kind, language));
