@@ -4,14 +4,17 @@ import { useI18n } from '@fanours/i18n';
 import { CategoryCard, ProductCard } from '@fanours/ui';
 import Link from 'next/link';
 import { pathFor } from '@/lib/locale';
+import { mediaUrl } from '@/lib/media';
 import { useFormats } from '@/lib/shop';
 import type { Category, SearchItem } from '@/lib/shop-types';
 
 export function ProductTile({ item }: { readonly item: SearchItem }) {
   const { locale, t } = useI18n();
   const { money } = useFormats();
+  const image = mediaUrl(item.imageKey);
   return (
     <ProductCard
+      {...(image ? { imageUrl: image } : {})}
       href={pathFor(locale, `produits/${encodeURIComponent(item.slug)}`)}
       linkAs={Link}
       name={item.name}
@@ -51,6 +54,7 @@ export function CategoryGrid({ categories }: { readonly categories: readonly Cat
       {categories.map((category) => (
         <li key={category.id} className="grid min-w-0">
           <CategoryCard
+            {...(mediaUrl(category.imageKey) ? { imageUrl: mediaUrl(category.imageKey)! } : {})}
             href={`${pathFor(locale, 'catalogue')}?category=${encodeURIComponent(category.slug)}`}
             linkAs={Link}
             name={category.name}

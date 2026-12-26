@@ -9,6 +9,7 @@ export interface Category {
   readonly name: string;
   readonly slug: string;
   readonly description: string;
+  readonly imageKey: string | null;
 }
 
 export interface Slide {
@@ -16,6 +17,7 @@ export interface Slide {
   readonly title: string;
   readonly ctaLabel: string;
   readonly linkPath: string;
+  readonly imageKey: string;
 }
 
 export interface SearchItem {
@@ -27,6 +29,7 @@ export interface SearchItem {
   readonly channel: SalesMode;
   readonly unitAmountMinor: number | null;
   readonly currency: string;
+  readonly imageKey: string | null;
 }
 
 export interface SearchResult {
@@ -65,6 +68,7 @@ export interface Product {
   readonly prepDelayDays: { min: number; max: number };
   readonly slugs: Readonly<Partial<Record<'fr-FR' | 'en' | 'zh-CN', string>>>;
   readonly variants: readonly Variant[];
+  readonly media: readonly { storageKey: string; alt: string }[];
   readonly related: readonly { slug: string; name: string }[];
 }
 

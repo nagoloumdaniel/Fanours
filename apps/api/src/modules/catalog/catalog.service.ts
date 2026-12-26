@@ -207,6 +207,7 @@ export class CatalogService {
       translations: translations.map((row) => ({ ...row, searchVector: undefined })),
       variants,
       media,
+      transitions: TRANSITIONS[item.status as ProductStatus],
       tiers: tiers.map((tier) => ({
         variantId: tier.variantId,
         channel: tier.channel,
