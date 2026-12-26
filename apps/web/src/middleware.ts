@@ -7,10 +7,11 @@ import {
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy } from './lib/csp';
 import { isPrivatePath } from './lib/private-routes';
+import { redirectFor } from './lib/redirects';
 import { pageRetryAfter, visitorOf } from './lib/visitor-limit';
 
 /** Ajoute la langue du navigateur aux adresses qui n'en ont pas. Jamais d'après l'IP. */
-export function middleware(request: NextRequest): NextResponse {
+export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
   const routed = routeToLocale(pathname.split('/')[1] ?? '');
   const locale = routed ?? detectLocaleFromAcceptLanguage(request.headers.get('accept-language'));
@@ -26,7 +27,13 @@ export function middleware(request: NextRequest): NextResponse {
       headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': String(retryAfter) },
     });
   }
-  if (routed !== null) return page(request, pathname);
+  if (routed !== null) {
+    const target = await redirectFor(pathname);
+    if (target === null) return page(request, pathname);
+    const moved = request.nextUrl.clone();
+    moved.pathname = target;
+    return NextResponse.redirect(moved, 301);
+  }
 
   const url = request.nextUrl.clone();
   url.pathname = `/${localeToRoute(locale)}${pathname === '/' ? '' : pathname}`;

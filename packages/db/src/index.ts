@@ -4,6 +4,7 @@ export * from './schema-commerce.js';
 export * from './schema-compliance.js';
 export * from './schema-business.js';
 export * from './schema-logistics.js';
+export * from './schema-content.js';
 export * from './compliance-alerts.js';
 export * from './client.js';
 export * from './migrate-core.js';

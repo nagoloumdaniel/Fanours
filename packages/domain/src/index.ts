@@ -6,3 +6,4 @@ export * from './notifications.js';
 export * from './shipment.js';
 export * from './returns.js';
 export * from './csv.js';
+export * from './content.js';

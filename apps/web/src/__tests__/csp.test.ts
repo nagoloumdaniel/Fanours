@@ -4,7 +4,8 @@ import { contentSecurityPolicy } from '../lib/csp';
 import { middleware } from '../middleware';
 
 const visit = (path: string) => middleware(new NextRequest(`https://shop.test${path}`));
-const policyOf = (path: string) => visit(path).headers.get('content-security-policy') ?? '';
+const policyOf = async (path: string) =>
+  (await visit(path)).headers.get('content-security-policy') ?? '';
 
 describe('CSP', () => {
   it('interdit tout script en ligne sans nonce et tout encadrement', () => {
@@ -14,14 +15,14 @@ describe('CSP', () => {
     expect(policy).toContain("frame-ancestors 'none'");
   });
 
-  it('tire un nonce par requête', () => {
-    expect(policyOf('/fr')).not.toBe(policyOf('/fr'));
-    expect(policyOf('/fr')).toContain('upgrade-insecure-requests');
+  it('tire un nonce par requête', async () => {
+    expect(await policyOf('/fr')).not.toBe(await policyOf('/fr'));
+    expect(await policyOf('/fr')).toContain('upgrade-insecure-requests');
   });
 
-  it('sort les pages privées de l index, pas les pages publiques', () => {
-    expect(visit('/en/panier').headers.get('x-robots-tag')).toBe('noindex, nofollow');
-    expect(visit('/fr/commandes/1').headers.get('x-robots-tag')).toBe('noindex, nofollow');
-    expect(visit('/fr/catalogue').headers.get('x-robots-tag')).toBeNull();
+  it('sort les pages privées de l index, pas les pages publiques', async () => {
+    expect((await visit('/en/panier')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect((await visit('/fr/commandes/1')).headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect((await visit('/fr/catalogue')).headers.get('x-robots-tag')).toBeNull();
   });
 });

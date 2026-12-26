@@ -29,6 +29,8 @@ export const RESOURCES = [
   'business_account',
   'customs_document',
   'stock',
+  'content_page',
+  'support_ticket',
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -75,6 +77,8 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read', 'create', 'update', 'delete', 'approve'],
     customs_document: ['read', 'create', 'update', 'delete', 'approve'],
     stock: ['read', 'update'],
+    content_page: ['read', 'create', 'update', 'delete'],
+    support_ticket: ['read', 'update'],
   },
   catalog_manager: {
     product: ['read', 'create', 'update', 'delete', 'export'],
@@ -82,6 +86,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     stock: ['read', 'update'],
   },
   order_manager: {
+    support_ticket: ['read', 'update'],
     order_confidential: ['read'],
     order: ['read', 'create', 'update', 'export'],
     business_account: ['read'],
@@ -93,6 +98,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read'],
   },
   finance_manager: {
+    support_ticket: ['read'],
     audit_log: ['read', 'export'],
     order: ['read', 'export'],
     export: ['read', 'export'],
@@ -101,6 +107,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     price_tier: ['read'],
   },
   support_agent: {
+    support_ticket: ['read', 'update'],
     order: ['read'],
     business_account: ['read'],
     // Cahier §16.12 : le support ne rembourse pas. Pas d'action « demander » distincte.
@@ -119,10 +126,12 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read', 'update', 'approve'],
   },
   marketing_manager: {
+    content_page: ['read', 'create', 'update', 'delete'],
     product: ['read', 'update'],
     business_account: ['read'],
   },
   analyst_readonly: {
+    content_page: ['read'],
     order: ['read'],
     product: ['read'],
     audit_log: ['read'],
