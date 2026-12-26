@@ -4,6 +4,9 @@ import { z } from 'zod';
 const text = z.string().trim().min(3).max(2000);
 const message = z.string().trim().min(1).max(2000);
 
+export const listQuery = z.strictObject({
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
 export const returnBody = z.strictObject({
   reason: text,
   items: z

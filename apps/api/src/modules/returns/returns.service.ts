@@ -1,6 +1,6 @@
 // Retours et litiges d'une commande. Le périmètre de l'acheteur est dans la requête.
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, ne, not, sql } from 'drizzle-orm';
 import {
   appendOutboxEvent,
   dispute,
@@ -33,6 +33,10 @@ import { paidValues } from '../shipment/dossier.js';
 import type * as contract from './contracts.js';
 
 const RETURNABLE = ['delivered', 'completed', 'disputed'];
+/** Aussi le plafond par commande : la vue d'une commande n'est jamais tronquée. */
+const PAGE_SIZE = 50;
+/** Par côté : un acheteur bavard n'empêche pas l'équipe de répondre. */
+const MAX_MESSAGES = 100;
 
 @Injectable()
 export class ReturnsService {
@@ -51,6 +55,8 @@ export class ReturnsService {
       // Verrou : deux demandes simultanées ne dépassent pas la quantité commandée.
       const order = await this.owned(tx, orderId, userId, true);
       if (!RETURNABLE.includes(order.status)) throw new ApiError('conflict');
+      const asked = await tx.$count(returnRequest, eq(returnRequest.orderId, orderId));
+      if (asked >= PAGE_SIZE) throw new ApiError('conflict');
       const lines = await tx.select().from(orderLine).where(eq(orderLine.orderId, orderId));
       const taken = await tx
         .select({
@@ -132,7 +138,9 @@ export class ReturnsService {
     correlationId: string,
   ): Promise<{ id: string }> {
     return this.deps.db.transaction(async (tx) => {
-      await this.owned(tx, orderId, userId);
+      await this.owned(tx, orderId, userId, true);
+      const opened = await tx.$count(dispute, eq(dispute.orderId, orderId));
+      if (opened >= PAGE_SIZE) throw new ApiError('conflict');
       const [created] = await tx
         .insert(dispute)
         .values({ orderId, category: input.category })
@@ -160,6 +168,16 @@ export class ReturnsService {
       else await this.assertOthers(tx, authorId, found.orderId);
       const internal = side === 'team' && input.internal === true;
       if (found.status === 'closed' && !internal) throw new ApiError('conflict');
+      const [order] = await tx
+        .select({ buyerId: orders.userId })
+        .from(orders)
+        .where(eq(orders.id, found.orderId));
+      const fromBuyer = eq(disputeMessage.authorId, order!.buyerId);
+      const count = await tx.$count(
+        disputeMessage,
+        and(eq(disputeMessage.disputeId, id), side === 'buyer' ? fromBuyer : not(fromBuyer)),
+      );
+      if (count >= MAX_MESSAGES) throw new ApiError('conflict');
       const [written] = await tx
         .insert(disputeMessage)
         .values({ disputeId: id, authorId, body: input.body, internal })
@@ -222,13 +240,14 @@ export class ReturnsService {
     };
   }
 
-  async returns(where?: ReturnType<typeof eq>) {
+  async returns(where?: ReturnType<typeof eq>, page = 1) {
     const rows = await this.deps.db
       .select()
       .from(returnRequest)
       .where(where)
-      .orderBy(desc(returnRequest.createdAt))
-      .limit(200);
+      .orderBy(desc(returnRequest.createdAt), asc(returnRequest.id))
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE);
     if (rows.length === 0) return [];
     const items = await this.deps.db
       .select()
@@ -253,14 +272,18 @@ export class ReturnsService {
   }
 
   /** Sans `internal`, les notes internes sont écartées dans la requête. */
-  async disputes({ internal }: { internal: boolean }, where?: ReturnType<typeof eq>) {
+  async disputes(
+    { internal, page = 1 }: { internal: boolean; page?: number },
+    where?: ReturnType<typeof eq>,
+  ) {
     const rows = await this.deps.db
       .select({ dispute, buyer: orders.userId })
       .from(dispute)
       .innerJoin(orders, eq(orders.id, dispute.orderId))
       .where(where)
-      .orderBy(desc(dispute.createdAt))
-      .limit(200);
+      .orderBy(desc(dispute.createdAt), asc(dispute.id))
+      .limit(PAGE_SIZE)
+      .offset((page - 1) * PAGE_SIZE);
     if (rows.length === 0) return [];
     const messages = await this.deps.db
       .select()

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -71,8 +71,10 @@ export class ReturnsAdminController {
 
   @RequirePermission('order', 'read')
   @Get('returns')
-  async list(@Req() request: Request) {
-    return reply(request, z.array(contract.returnView), await this.returns.returns());
+  async list(@Query() query: unknown, @Req() request: Request) {
+    const { page } = contract.listQuery.parse(query);
+    const found = await this.returns.returns(undefined, page);
+    return reply(request, z.array(contract.returnView), found);
   }
 
   /** La finance n'a pas `order:update` : le droit se juge selon l'étape. */
@@ -91,9 +93,14 @@ export class ReturnsAdminController {
 
   @RequirePermission('order', 'read')
   @Get('disputes')
-  async disputes(@Req() request: Request) {
+  async disputes(@Query() query: unknown, @Req() request: Request) {
+    const { page } = contract.listQuery.parse(query);
     const internal = await this.rbac.seesConfidential(authOf(request));
-    return reply(request, z.array(contract.disputeView), await this.returns.disputes({ internal }));
+    return reply(
+      request,
+      z.array(contract.disputeView),
+      await this.returns.disputes({ internal, page }),
+    );
   }
 
   @RequirePermission('order', 'update')

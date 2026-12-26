@@ -218,3 +218,36 @@ describe('équipe', () => {
     expect(made.rowCount).toBe(1);
   });
 });
+
+describe('volumes', () => {
+  it('borne les messages et les demandes, et pagine les listes', async () => {
+    const made = await paidOrder(h, world, 'bavarde');
+    const disputes = `/v1/orders/${made.id}/disputes`;
+    const opened = await made.client.post(disputes, { category: 'delay', body: 'En retard' });
+    const { id } = dataOf<{ id: string }>(opened);
+    await h.owner.query(
+      `INSERT INTO dispute_message (dispute_id, author_id, body)
+       SELECT $1, o.user_id, 'relance' FROM orders o, generate_series(1, 99) WHERE o.id = $2`,
+      [id, made.id],
+    );
+    const more = await made.client.post(`/v1/disputes/${id}/messages`, { body: 'Encore' });
+    expect(more.status).toBe(409);
+    // L'équipe répond toujours.
+    const reply = await world.sender.post(`/v1/admin/disputes/${id}/messages`, { body: 'Vu' });
+    expect(reply.status).toBe(201);
+
+    await h.owner.query(
+      `INSERT INTO dispute (order_id, category, status, closing_reason)
+       SELECT $1, 'other', 'closed', 'ancien' FROM generate_series(1, 49)`,
+      [made.id],
+    );
+    const extra = await made.client.post(disputes, { category: 'damage', body: 'Cassé' });
+    expect(extra.status).toBe(409);
+
+    const page = async (path: string) => dataOf<unknown[]>(await world.sender.get(path));
+    expect(await page('/v1/admin/disputes')).toHaveLength(50);
+    expect((await page('/v1/admin/disputes?page=2')).length).toBeGreaterThan(0);
+    expect(await page('/v1/admin/returns?page=2')).toEqual([]);
+    expect((await world.sender.get('/v1/admin/returns?page=0')).status).toBe(400);
+  });
+});
