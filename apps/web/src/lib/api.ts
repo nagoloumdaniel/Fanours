@@ -3,7 +3,10 @@ import type { ApiEnvelope, ApiErrorBody, ApiErrorCode } from '@fanours/contracts
 export type FailureCode = ApiErrorCode | 'network';
 
 export class ApiFailure extends Error {
-  constructor(readonly code: FailureCode) {
+  constructor(
+    readonly code: FailureCode,
+    readonly details?: Readonly<Record<string, unknown>>,
+  ) {
     super(code);
   }
 }
@@ -57,7 +60,8 @@ export async function api<T>(
     throw new ApiFailure('network');
   }
   if (!response.ok) {
-    throw new ApiFailure((payload as Partial<ApiErrorBody>).error?.code ?? 'network');
+    const failure = (payload as Partial<ApiErrorBody>).error;
+    throw new ApiFailure(failure?.code ?? 'network', failure?.details);
   }
   return (payload as ApiEnvelope<T>).data;
 }

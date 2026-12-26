@@ -952,6 +952,16 @@ export const frFR = {
   'admin.history.rejected': 'Refusé',
   'admin.history.needs_information': 'Pièce demandée',
   'admin.history.suspended': 'Suspendu',
+  'admin.shipment.reason.value_mismatch':
+    'Les colis ne reprennent pas exactement les quantités payées.',
+  'admin.shipment.reason.weight_incoherent':
+    'Le poids des colis est inférieur au poids net des produits.',
+  'admin.shipment.reason.split_shipment_suspected':
+    'Ce découpage ramène chaque colis sous le seuil d’exonération.',
+  'admin.shipment.reason.missing_required_document': 'Document exigé manquant',
+  'admin.shipment.reason.hs_not_confirmed': 'Le code SH d’un produit n’est pas confirmé.',
+  'admin.shipment.reason.prohibited_product': 'Un produit est interdit vers ce pays.',
+  'admin.shipment.reason.importer_tax_id_missing': 'L’identifiant fiscal de l’importateur manque.',
 };
 
 export type MessageKey = keyof typeof frFR;

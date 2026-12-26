@@ -913,4 +913,11 @@ export const zhCN: Messages = {
   'admin.history.rejected': '已拒绝',
   'admin.history.needs_information': '要求补充材料',
   'admin.history.suspended': '已暂停',
+  'admin.shipment.reason.value_mismatch': '包裹数量与已付款数量不一致。',
+  'admin.shipment.reason.weight_incoherent': '包裹重量低于产品净重。',
+  'admin.shipment.reason.split_shipment_suspected': '这种拆分使每个包裹都低于免税门槛。',
+  'admin.shipment.reason.missing_required_document': '缺少必需单据',
+  'admin.shipment.reason.hs_not_confirmed': '有产品的海关编码尚未确认。',
+  'admin.shipment.reason.prohibited_product': '有产品禁止发往该国家。',
+  'admin.shipment.reason.importer_tax_id_missing': '缺少进口商税号。',
 };

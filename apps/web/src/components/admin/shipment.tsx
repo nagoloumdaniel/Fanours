@@ -222,6 +222,16 @@ function Simulate({
   );
 }
 
+const REASONS = [
+  'value_mismatch',
+  'weight_incoherent',
+  'split_shipment_suspected',
+  'missing_required_document',
+  'hs_not_confirmed',
+  'prohibited_product',
+  'importer_tax_id_missing',
+] as const;
+
 const PARTY = ['name', 'address', 'country', 'taxId'] as const;
 const SIZES = ['weightG', 'lengthMm', 'widthMm', 'heightMm'] as const;
 const SIZE_LABEL = {
@@ -275,11 +285,11 @@ function Dispatch({
   const [parcels, setParcels] = useState<readonly Parcel[]>(() => [parcel(1, lines)]);
   const [attested, setAttested] = useState('');
   const [invalid, setInvalid] = useState(false);
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState<Readonly<Record<string, unknown>> | null>(null);
   const form = useSubmit();
 
   const send = form.submit(async () => {
-    setBlocked(false);
+    setBlocked(null);
     const country = (value: string) => /^[A-Z]{2}$/.test(value.trim().toUpperCase());
     const positive = (value: string) => /^[1-9]\d*$/.test(value.trim());
     const documents = attestedOf(attested);
@@ -325,7 +335,9 @@ function Dispatch({
         csrf: csrfToken,
       });
     } catch (error) {
-      if (error instanceof ApiFailure && error.code === 'dispatch_blocked') setBlocked(true);
+      if (error instanceof ApiFailure && error.code === 'dispatch_blocked') {
+        setBlocked(error.details ?? {});
+      }
       throw error;
     }
     onDone();
@@ -430,6 +442,16 @@ function Dispatch({
       />
       {invalid && <FormError message={t('admin.invalid')} />}
       <FormError message={blocked ? t('admin.shipment.blocked') : form.error} />
+      {blocked && (
+        <ul className="m-0 pl-5 text-sm text-error">
+          {REASONS.filter((code) => code in blocked).map((code) => (
+            <li key={code} className="break-words">
+              {t(`admin.shipment.reason.${code}`)}
+              {code === 'missing_required_document' ? ` : ${String(blocked[code])}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
       <Button type="submit" className="self-start" disabled={form.pending}>
         {t('admin.shipment.dispatch')}
       </Button>

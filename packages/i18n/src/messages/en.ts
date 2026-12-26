@@ -936,4 +936,13 @@ export const en: Messages = {
   'admin.history.rejected': 'Rejected',
   'admin.history.needs_information': 'Document requested',
   'admin.history.suspended': 'Suspended',
+  'admin.shipment.reason.value_mismatch': 'Parcels do not match the paid quantities exactly.',
+  'admin.shipment.reason.weight_incoherent':
+    'Parcel weight is lower than the net weight of the products.',
+  'admin.shipment.reason.split_shipment_suspected':
+    'This split brings every parcel under the exemption threshold.',
+  'admin.shipment.reason.missing_required_document': 'Required document missing',
+  'admin.shipment.reason.hs_not_confirmed': 'The HS code of a product is not confirmed.',
+  'admin.shipment.reason.prohibited_product': 'A product is prohibited for this country.',
+  'admin.shipment.reason.importer_tax_id_missing': 'The importer tax identifier is missing.',
 };
