@@ -12,6 +12,7 @@ import {
   Query,
   Req,
   StreamableFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -26,6 +27,7 @@ import { ApprovalService } from '../rbac/approval.service.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 import { BusinessService } from './business.service.js';
 import * as contract from './contracts.js';
+import { UploadBody } from './upload-body.js';
 
 const done = z.strictObject({ done: z.boolean() });
 
@@ -53,6 +55,7 @@ export class BusinessController {
 
   /** Corps brut : le fichier lui-même, son type dans `Content-Type`. */
   @Post('business/documents')
+  @UseInterceptors(UploadBody)
   async upload(@Body() body: unknown, @Query() query: unknown, @Req() request: Request) {
     const { kind, name } = contract.uploadQuery.parse(query);
     const type = request.get('content-type') ?? '';

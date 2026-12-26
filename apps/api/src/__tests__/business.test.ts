@@ -130,6 +130,22 @@ describe('dépôt des justificatifs', () => {
   });
 });
 
+describe('corps de 10 Mo', () => {
+  it('n’est lu qu’après la session, l’origine et le jeton', async () => {
+    const big = Buffer.alloc(10 * 1024 * 1024 + 1);
+    const anonymous = await fetch(`${h.url}/v1/business/documents?kind=company_registration`, {
+      method: 'POST',
+      headers: { origin: ORIGIN, 'content-type': 'application/pdf' },
+      body: new Uint8Array(big),
+    });
+    expect(anonymous.status).toBe(401);
+    const client = await buyer('lourd');
+    expect(
+      (await upload(client, big, 'application/pdf', { origin: 'https://evil.test' })).status,
+    ).toBe(403);
+  });
+});
+
 describe('revue humaine', () => {
   const approve = async (accountId: string, priceGroup: string | null) => {
     const asked = await reviewer.post(`/v1/admin/business-accounts/${accountId}/approval`, {

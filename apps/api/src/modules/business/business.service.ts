@@ -12,7 +12,6 @@ import {
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
-import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { signedQuery, storeFor, validLink } from '../payment/documents.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import type { SessionContext } from '../auth/sessions.js';
@@ -89,7 +88,6 @@ export class BusinessService {
     input: { kind: string; name: string; type: string; content: unknown },
     correlationId: string,
   ): Promise<{ id: string }> {
-    await rateLimit(this.deps.redis, `upload:${userId}`, RATE_LIMITS.upload);
     const { content } = input;
     if (!Buffer.isBuffer(content) || content.length === 0) throw new ApiError('validation_failed');
     if (content.length > MAX_UPLOAD_BYTES) throw new ApiError('payload_too_large');
