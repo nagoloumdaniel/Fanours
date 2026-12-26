@@ -1,6 +1,9 @@
--- Une demande de suppression dÈsigne le compte, pas seulement une adresse qui peut changer.
+-- Une demande de suppression d√©signe le compte, pas seulement une adresse qui peut changer.
+SET lock_timeout = '3s';
+SET statement_timeout = '30s';
+
 ALTER TABLE dispute ADD COLUMN account_id uuid REFERENCES "user" (id) ON DELETE SET NULL;
--- Demandes dÈj‡ ouvertes : rattachÈes ‡ l'adresse qui les a crÈÈes.
+-- Demandes d√©j√† ouvertes : rattach√©es √† l'adresse qui les a cr√©√©es.
 UPDATE dispute d SET account_id = u.id FROM "user" u
  WHERE d.source = 'account_deletion' AND u.email_normalized = d.contact_email;
 CREATE INDEX ix_dispute_account ON dispute (account_id) WHERE account_id IS NOT NULL;

@@ -65,6 +65,7 @@ describe('accès aux routes d’administration', () => {
     const me = await analyst.client.get('/v1/admin/session');
     expect(me.status).toBe(200);
     expect(me.body.data.permissions).toEqual([
+      'analytics:read',
       'audit_log:read',
       'content_page:read',
       'order:read',
