@@ -1,20 +1,12 @@
 // Recette visuelle : chaque écran, trois langues, deux thèmes, mobile et bureau.
 // Aucune capture de référence : des invariants vérifiables sans approbation humaine.
-import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { addMug, buyer, payOrder, placeOrder } from './shop-support';
-import { expectStillOnHover, newEmail, watchErrors } from './support';
+import { axe, expectStillOnHover, newEmail, watchErrors } from './support';
 
-const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const LOCALES = ['fr', 'en', 'zh-cn'];
 const THEMES = ['light', 'dark'];
 const WIDTHS = [360, 768, 1024, 1440];
-
-interface Violation {
-  id: string;
-  impact: string;
-  nodes: { target: string[] }[];
-}
 
 async function setTheme(page: Page, theme: string) {
   await page.evaluate((mode) => document.documentElement.setAttribute('data-theme', mode), theme);
@@ -25,21 +17,6 @@ async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-}
-
-async function axe(page: Page, label: string): Promise<string[]> {
-  await page.addScriptTag({ path: AXE });
-  const found = await page.evaluate(async () => {
-    const run = (window as unknown as { axe: { run: (c: unknown, o: unknown) => unknown } }).axe
-      .run;
-    const result = (await run(document, {
-      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
-    })) as { violations: Violation[] };
-    return result.violations;
-  });
-  return found.map(
-    (v) => `${label} : ${v.id} (${v.impact}) ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
-  );
 }
 
 /** Part de l'écran peinte dans la couleur primaire : elle reste un accent. */

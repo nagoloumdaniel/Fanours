@@ -1,6 +1,7 @@
 import { execFileSync, execSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
@@ -11,7 +12,7 @@ interface State {
   readonly mailDir: string;
   readonly ownerUrl: string;
 }
-const state = () =>
+export const state = () =>
   JSON.parse(readFileSync(join(process.cwd(), '.local', 'e2e', 'state.json'), 'utf8')) as State;
 
 interface Mail {
@@ -57,8 +58,14 @@ export async function typeCode(page: Page, code: string) {
 
 /** Ce que fait l'exploitant : attribuer un rôle puis remettre un jeton d'enrôlement. */
 export function grantRole(email: string, role: string) {
-  const sql = `INSERT INTO user_role (user_id, role_code, is_bootstrap) SELECT id, '${role}', true FROM "user" WHERE email_normalized = '${email}'`;
-  execFileSync('docker', [
+  sql(
+    `INSERT INTO user_role (user_id, role_code, is_bootstrap) SELECT id, '${role}', true FROM "user" WHERE email_normalized = '${email}'`,
+  );
+}
+
+/** Requête sur la base jetable, avec son propriétaire. */
+export function sql(query: string): string {
+  return execFileSync('docker', [
     'exec',
     'fanours-e2e-postgres',
     'psql',
@@ -68,9 +75,11 @@ export function grantRole(email: string, role: string) {
     'fanours',
     '-v',
     'ON_ERROR_STOP=1',
-    '-c',
-    sql,
-  ]);
+    '-tAc',
+    query,
+  ])
+    .toString()
+    .trim();
 }
 
 export function operatorToken(email: string): string {
@@ -212,4 +221,28 @@ export async function staff(
   const get = async (path: string) =>
     ((await (await api.get(`/api/v1/${path}`)).json()) as { data: Record<string, unknown> }).data;
   return { api, post, get };
+}
+
+const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+
+interface Violation {
+  id: string;
+  impact: string;
+  nodes: { target: string[] }[];
+}
+
+/** Violations WCAG A et AA de la page, une ligne par règle. */
+export async function axe(page: Page, label: string): Promise<string[]> {
+  await page.addScriptTag({ path: AXE });
+  const found = await page.evaluate(async () => {
+    const run = (window as unknown as { axe: { run: (c: unknown, o: unknown) => unknown } }).axe
+      .run;
+    const result = (await run(document, {
+      runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'],
+    })) as { violations: Violation[] };
+    return result.violations;
+  });
+  return found.map(
+    (v) => `${label} : ${v.id} (${v.impact}) ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+  );
 }
