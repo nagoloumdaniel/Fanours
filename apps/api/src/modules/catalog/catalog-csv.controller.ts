@@ -98,7 +98,7 @@ export class CatalogCsvController {
   @RequirePermission('product', 'export')
   @Get('export')
   async export(@Req() request: Request) {
-    const csv = await this.csv.export();
+    const file = await this.csv.export();
     await writeAudit(this.deps.db, {
       action: 'catalog.exported',
       objectType: 'product',
@@ -106,6 +106,6 @@ export class CatalogCsvController {
       actorId: authOf(request).userId,
       correlationId: request.correlationId,
     });
-    return reply(request, z.strictObject({ csv: z.string() }), { csv });
+    return reply(request, z.strictObject({ csv: z.string(), truncated: z.boolean() }), file);
   }
 }

@@ -249,7 +249,10 @@ export class OrdersAdminService {
       .from(orders)
       .where(where(filters))
       .orderBy(desc(orders.createdAt))
-      .limit(EXPORT_LIMIT);
+      .limit(EXPORT_LIMIT + 1);
+    // Une ligne de plus que la limite prouve que le fichier est incomplet.
+    const truncated = rows.length > EXPORT_LIMIT;
+    if (truncated) rows.pop();
     await writeAudit(this.deps.db, {
       action: 'order.exported',
       objectType: 'order',
@@ -258,11 +261,12 @@ export class OrdersAdminService {
       metadata: { filters, rows: rows.length },
       correlationId,
     });
-    return toCsv([
+    const csv = toCsv([
       ['number', 'created_at', 'status', 'country', 'currency', 'total_minor'],
       ...rows
         .map(summary)
         .map((o) => [o.number, o.createdAt, o.status, o.country, o.currency, o.totalMinor]),
     ]);
+    return { csv, truncated };
   }
 }

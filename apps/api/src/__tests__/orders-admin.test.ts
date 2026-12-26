@@ -95,5 +95,15 @@ describe('back-office des commandes', () => {
     expect(csv.split('\r\n')[0]).toBe('number,created_at,status,country,currency,total_minor');
     expect(csv).toContain('FO-2026-900001');
     expect((await support.post('/v1/admin/orders/export', {})).status).toBe(403);
+    expect(dataOf<{ truncated: boolean }>(reply).truncated).toBe(false);
+    await h.owner.query(
+      `INSERT INTO orders (number, user_id, status, currency, total_amount, idempotency_key,
+         incoterm, sales_mode, destination_country, snapshot)
+       SELECT 'FO-BULK-' || n, $1, 'paid', 'EUR', 1, gen_random_uuid(), 'DAP', 'wholesale', 'FR',
+         '{}' FROM generate_series(1, 5000) n`,
+      [buyerId],
+    );
+    const cut = await manager.post('/v1/admin/orders/export', {});
+    expect(dataOf<{ truncated: boolean }>(cut).truncated).toBe(true);
   });
 });

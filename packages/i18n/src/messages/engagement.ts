@@ -288,4 +288,9 @@ export const engagement = {
     'Confirm your second factor to see the documents.',
     '请验证第二重身份以查看证明文件。',
   ],
+  'bo.export.truncated': [
+    'Fichier coupé à 5 000 lignes. Affinez les filtres.',
+    'File cut at 5,000 rows. Narrow the filters.',
+    '文件已在 5000 行处截断，请缩小筛选范围。',
+  ],
 } as const satisfies Record<string, readonly [string, string, string]>;

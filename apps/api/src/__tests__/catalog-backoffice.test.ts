@@ -75,6 +75,21 @@ describe('import et export du catalogue', () => {
     expect(dataOf<{ csv: string }>(reply).csv).toContain('"\'=Tasse, bleue"');
   });
 
+  it('signale un export coupé', async () => {
+    const whole = await manager.get('/v1/admin/catalog/export');
+    expect(dataOf<{ truncated: boolean }>(whole).truncated).toBe(false);
+    await h.owner.query(
+      `INSERT INTO product (sku, sales_modes, moq, order_multiple, origin_country, net_weight_g,
+         gross_weight_g, length_mm, width_mm, height_mm)
+       SELECT 'ZZ-' || n, sales_modes, moq, order_multiple, origin_country, net_weight_g,
+         gross_weight_g, length_mm, width_mm, height_mm
+       FROM product, generate_series(1, 5000) n WHERE sku = 'OLD-1'`,
+    );
+    const cut = await manager.get('/v1/admin/catalog/export');
+    expect(dataOf<{ truncated: boolean }>(cut).truncated).toBe(true);
+    await h.owner.query(`DELETE FROM product WHERE sku LIKE 'ZZ-%'`);
+  });
+
   it('cherche un produit par début de SKU ou par nom', async () => {
     const found = dataOf<{ sku: string }[]>(await manager.get('/v1/admin/products?q=tasse'));
     expect(found.map((p) => p.sku)).toEqual(['IMP-1']);
@@ -83,7 +98,10 @@ describe('import et export du catalogue', () => {
 });
 
 describe('images publiques', () => {
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
 
   it('accepte une image reconnue à son contenu et la sert sans session', async () => {
     const sent = await send(manager, '/v1/admin/media', png, 'image/png');
@@ -92,7 +110,12 @@ describe('images publiques', () => {
     const read = await fetch(`${h.url}/v1/${storageKey}`);
     expect(read.status).toBe(200);
     expect(read.headers.get('content-type')).toBe('image/png');
-    expect(new Uint8Array(await read.arrayBuffer())).toEqual(png);
+    // Réencodée : même format, pas les mêmes octets.
+    expect(
+      Buffer.from(await read.arrayBuffer())
+        .subarray(1, 4)
+        .toString(),
+    ).toBe('PNG');
   });
 
   it('refuse un PDF, un faux type et tout chemin hors du dossier public', async () => {

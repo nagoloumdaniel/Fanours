@@ -89,13 +89,16 @@ export function OrdersPage() {
     setNext(found.next);
   };
 
+  const [truncated, setTruncated] = useState(false);
   const download = async () => {
     const body = selected.size > 0 ? { ids: [...selected] } : filters;
-    const found = await api<{ csv: string }>('admin/orders/export', {
+    const found = await api<{ csv: string; truncated: boolean }>('admin/orders/export', {
       body,
       csrf: csrfToken,
     }).catch(failed);
-    if (found) downloadCsv('commandes.csv', found.csv);
+    if (!found) return;
+    downloadCsv('commandes.csv', found.csv);
+    setTruncated(found.truncated);
   };
 
   const toggle = (id: string, checked: boolean) =>
@@ -110,6 +113,11 @@ export function OrdersPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t('bo.nav.orders')} />
+      {truncated && (
+        <p role="alert" className="m-0 font-semibold text-warning">
+          {t('bo.export.truncated')}
+        </p>
+      )}
       <FilterBar search={search} onSearch={setSearch}>
         <Select
           emptyLabel={t('common.noOptions')}

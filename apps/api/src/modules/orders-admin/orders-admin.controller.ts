@@ -40,8 +40,8 @@ export class OrdersAdminController {
   @HttpCode(200)
   async export(@Body() body: unknown, @Req() request: Request) {
     const filters = contract.exportInput.parse(body);
-    const csv = await this.orders.export(authOf(request), filters, request.correlationId);
-    return reply(request, z.strictObject({ csv: z.string() }), { csv });
+    const file = await this.orders.export(authOf(request), filters, request.correlationId);
+    return reply(request, z.strictObject({ csv: z.string(), truncated: z.boolean() }), file);
   }
 
   /** Écrire une note demande aussi le droit de les lire. */

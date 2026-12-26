@@ -74,6 +74,8 @@ interface Parsed {
 }
 
 /** Import : création seulement. Un SKU déjà connu n'est ni modifié ni remplacé. */
+const EXPORT_LIMIT = 5000;
+
 @Injectable()
 export class CatalogCsvService {
   constructor(
@@ -191,16 +193,23 @@ export class CatalogCsvService {
     });
   }
 
-  async export(): Promise<string> {
+  async export(): Promise<{ csv: string; truncated: boolean }> {
     const { db } = this.deps;
     const [products, translations, categories] = await Promise.all([
-      db.select().from(product).orderBy(asc(product.sku)).limit(5000),
+      // Une ligne de plus que la limite prouve que le fichier est incomplet.
+      db
+        .select()
+        .from(product)
+        .orderBy(asc(product.sku))
+        .limit(EXPORT_LIMIT + 1),
       db.select().from(productTranslation),
       db.select().from(categoryTranslation).where(eq(categoryTranslation.locale, 'fr-FR')),
     ]);
     const titles = new Map(translations.map((t) => [`${t.productId}:${t.locale}`, t.name]));
     const slugs = new Map(categories.map((c) => [c.categoryId, c.slug]));
-    return toCsv([
+    const truncated = products.length > EXPORT_LIMIT;
+    if (truncated) products.pop();
+    const csv = toCsv([
       [...COLUMNS, 'status'],
       ...products.map((p) => [
         p.sku,
@@ -221,5 +230,6 @@ export class CatalogCsvService {
         p.status,
       ]),
     ]);
+    return { csv, truncated };
   }
 }

@@ -48,10 +48,12 @@ export function ProductsAdminPage() {
     })}`,
   );
   const rows = found.data ?? [];
+  const [truncated, setTruncated] = useState(false);
 
   const download = async () => {
-    const file = await api<{ csv: string }>('admin/catalog/export');
+    const file = await api<{ csv: string; truncated: boolean }>('admin/catalog/export');
     downloadCsv('catalogue.csv', file.csv);
+    setTruncated(file.truncated);
   };
 
   return (
@@ -87,6 +89,11 @@ export function ProductsAdminPage() {
           )}
         </div>
       </PageTitle>
+      {truncated && (
+        <p role="alert" className="m-0 font-semibold text-warning">
+          {t('bo.export.truncated')}
+        </p>
+      )}
       <FilterBar
         search={search}
         onSearch={(value) => {
