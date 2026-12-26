@@ -172,6 +172,11 @@ describe('revue humaine', () => {
     expect((await reviewer.post(`${approval}/execute`)).status).toBe(201);
     expect(await mine(client)).toMatchObject({ status: 'approved', priceGroup: 'revendeurs' });
 
+    // Un dossier approuvé ne change pas de titulaire.
+    await expect(
+      h.appPool.query(`UPDATE business_account SET user_id = user_id WHERE id = $1`, [id]),
+    ).rejects.toMatchObject({ code: '42501' });
+
     // Changer l'identité de l'entreprise rouvre la revue.
     await client.call('PUT', '/v1/business', { ...profile, legalName: 'Autre raison sociale' });
     expect(await mine(client)).toMatchObject({ status: 'pending' });
