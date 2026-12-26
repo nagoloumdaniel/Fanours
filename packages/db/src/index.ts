@@ -17,3 +17,4 @@ export * from './demo-seed.js';
 export * from './notify.js';
 export * from './email-queue.js';
 export * from './finance.js';
+export * from './notification-sweeps.js';

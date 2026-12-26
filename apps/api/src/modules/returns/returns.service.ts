@@ -23,6 +23,7 @@ import {
 } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
 import type { z } from 'zod';
+import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -389,7 +390,7 @@ export class ReturnsService {
     return { ...found, orderId: found.orderId };
   }
 
-  private async tell(tx: Transaction, orderId: string, template: string, key: string) {
+  private async tell(tx: Transaction, orderId: string, template: TriggerId, key: string) {
     const [order] = await tx
       .select({ userId: orders.userId, number: orders.number })
       .from(orders)

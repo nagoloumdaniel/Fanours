@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, like, lt, sql, type SQL } from 'drizzle-orm';
-import { auditLog, orderLine, orderStatusEvent, orders, payment, user } from '@fanours/db';
+import { auditLog, notify, orderLine, orderStatusEvent, orders, payment, user } from '@fanours/db';
 import {
   findTransition,
   toCsv,
@@ -227,6 +227,15 @@ export class OrdersAdminService {
         metadata: { transitionId },
         correlationId,
       });
+      if (found.to === 'processing') {
+        await notify(
+          tx,
+          row,
+          'order_processing',
+          `order_processing:${id}`,
+          numericToMinor(row.totalAmount, row.currency),
+        );
+      }
       return true;
     });
     if (done) return;

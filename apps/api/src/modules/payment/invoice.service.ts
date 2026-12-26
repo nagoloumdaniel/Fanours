@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { invoice, invoiceCounter, orderLine, orders, type Transaction } from '@fanours/db';
+import { invoice, invoiceCounter, notify, orderLine, orders, type Transaction } from '@fanours/db';
 import { DEFAULT_LOCALE, isLocale } from '@fanours/i18n';
 import { numericToMinor, fromMinorUnits } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -53,6 +53,8 @@ export class InvoiceService {
       templateVersion: TEMPLATE_VERSION,
       snapshot: await this.snapshot(tx, order, type, amountMinor, test),
     });
+    const told = type === 'receipt' ? 'invoice_available' : 'credit_note_available';
+    await notify(tx, order, told, `${told}:${refundId ?? order.id}:${seq}`, amountMinor);
   }
 
   private async snapshot(

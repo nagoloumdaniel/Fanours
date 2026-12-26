@@ -385,6 +385,15 @@ export class AuthService {
     };
   }
 
+  /** Alerte de sécurité à l'adresse du compte : elle ne se coupe pas. */
+  async warn(userId: string, kind: 'mfa_changed'): Promise<void> {
+    const [found] = await this.deps.db
+      .select({ email: user.email, locale: user.locale })
+      .from(user)
+      .where(eq(user.id, userId));
+    if (found) this.send(kind, found.email, found.locale);
+  }
+
   /** Sans attente : l'envoi ne doit pas révéler par sa durée qu'un compte existe. */
   private send(
     kind: MailKind,

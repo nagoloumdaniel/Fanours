@@ -113,6 +113,13 @@ export class ShipmentService {
         order = await this.move(tx, order, 'T06', 'system', correlationId);
       if (order.status !== 'awaiting_review') throw new ApiError('conflict');
       await this.move(tx, order, 'T07', 'admin', correlationId, actor.userId);
+      await notify(
+        tx,
+        order,
+        'order_confirmed',
+        `order_confirmed:${orderId}`,
+        numericToMinor(order.totalAmount, order.currency),
+      );
       await writeAudit(tx, {
         action: 'order.confirmed',
         objectType: 'order',
@@ -465,16 +472,14 @@ export class ShipmentService {
           ? 'shipment_delivered'
           : TARGET[status] === 'customs_action_required'
             ? 'shipment_action_required'
-            : null;
-      if (told) {
-        await notify(
-          tx,
-          order,
-          told,
-          told === 'shipment_delivered' ? `${told}:${known.id}` : `${told}:${recorded.id}`,
-          numericToMinor(order.totalAmount, order.currency),
-        );
-      }
+            : 'shipment_updated';
+      await notify(
+        tx,
+        order,
+        told,
+        told === 'shipment_delivered' ? `${told}:${known.id}` : `${told}:${recorded.id}`,
+        numericToMinor(order.totalAmount, order.currency),
+      );
       await appendOutboxEvent(tx, {
         eventType: 'shipment.status_changed',
         aggregateType: 'shipment',

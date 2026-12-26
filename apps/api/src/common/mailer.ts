@@ -7,7 +7,8 @@ export type MailKind =
   | 'account_exists'
   | 'password_changed'
   | 'email_change'
-  | 'email_changed';
+  | 'email_changed'
+  | 'mfa_changed';
 
 export interface MailMessage {
   readonly kind: MailKind;
@@ -28,6 +29,7 @@ const KEYS = {
   password_changed: { name: 'changed', path: null },
   email_change: { name: 'emailChange', path: 'account/email' },
   email_changed: { name: 'emailChanged', path: null },
+  mfa_changed: { name: 'mfaChanged', path: null },
 } as const;
 
 export function composeMail(

@@ -32,10 +32,11 @@ const list = z.strictObject({
     z.strictObject({
       id: z.uuid(),
       type,
-      orderId: z.uuid(),
-      orderNumber: z.string(),
-      amountMinor: z.number().int(),
-      currency: z.string(),
+      /** Page à ouvrir, relative à la langue. */
+      path: z.string(),
+      reference: z.string(),
+      amountMinor: z.number().int().nullable(),
+      currency: z.string().nullable(),
       read: z.boolean(),
       createdAt: z.iso.datetime(),
     }),
@@ -47,15 +48,16 @@ const preference = z.strictObject({
   channel: z.enum(NOTIFICATION_CHANNELS),
   enabled: z.boolean(),
 });
-const preferences = z.strictObject({
-  preferences: z.array(preference.extend({ locked: z.boolean() })),
-});
+const preferences = z.strictObject({ preferences: z.array(preference) });
 
+/** Les anciennes lignes ne portent que la commande. */
 interface Payload {
-  readonly orderId: string;
-  readonly orderNumber: string;
-  readonly amountMinor: number;
-  readonly currency: string;
+  readonly path?: string;
+  readonly reference?: string;
+  readonly orderId?: string;
+  readonly orderNumber?: string;
+  readonly amountMinor?: number;
+  readonly currency?: string;
 }
 
 /** Toujours filtré par compte : la notification d'un autre n'existe pas. */
@@ -80,13 +82,19 @@ export class NotificationController {
     const [waiting] = await this.deps.db.select({ n: count() }).from(notification).where(unread);
     return reply(request, list, {
       unread: waiting!.n,
-      notifications: rows.map((row) => ({
-        ...(row.payload as Payload),
-        id: row.id,
-        type: row.type as 'payment_succeeded',
-        read: row.readAt !== null,
-        createdAt: row.createdAt.toISOString(),
-      })),
+      notifications: rows.map((row) => {
+        const payload = row.payload as Payload;
+        return {
+          id: row.id,
+          type: row.type as 'payment_succeeded',
+          path: payload.path ?? `commandes/${payload.orderId}`,
+          reference: payload.reference ?? payload.orderNumber ?? '',
+          amountMinor: payload.amountMinor ?? null,
+          currency: payload.currency ?? null,
+          read: row.readAt !== null,
+          createdAt: row.createdAt.toISOString(),
+        };
+      }),
     });
   }
 
@@ -120,17 +128,14 @@ export class NotificationController {
       .from(notificationPreference)
       .where(eq(notificationPreference.userId, authOf(request).userId));
     const off = new Set(rows.filter((r) => !r.enabled).map((r) => `${r.type}:${r.channel}`));
+    // Seuls les messages qui se coupent sont des réglages ; les autres partent toujours.
     return reply(request, preferences, {
-      preferences: NOTIFICATION_TYPES.flatMap((kind) =>
-        NOTIFICATION_CHANNELS.map((channel) => {
-          const locked = !OPTIONAL_NOTIFICATIONS.includes(kind);
-          return {
-            type: kind,
-            channel,
-            enabled: locked || !off.has(`${kind}:${channel}`),
-            locked,
-          };
-        }),
+      preferences: OPTIONAL_NOTIFICATIONS.flatMap((kind) =>
+        NOTIFICATION_CHANNELS.map((channel) => ({
+          type: kind,
+          channel,
+          enabled: !off.has(`${kind}:${channel}`),
+        })),
       ),
     });
   }
@@ -138,7 +143,7 @@ export class NotificationController {
   @Put('notification-preferences')
   async update(@Body() body: unknown, @Req() request: Request) {
     const input = preference.parse(body);
-    // Les messages liés à l'exécution d'une commande ne se coupent pas.
+    // Commande, compte et sécurité ne se coupent pas.
     if (!OPTIONAL_NOTIFICATIONS.includes(input.type)) throw new ApiError('validation_failed');
     await this.deps.db
       .insert(notificationPreference)

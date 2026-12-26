@@ -498,6 +498,8 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 
 ## `notification`
 
+Centre de notifications du compte. `type` est un déclencheur de `TRIGGERS` (packages/domain). `payload` : `path`, `reference`, et pour une commande `orderId`, `orderNumber`, `amountMinor`, `currency`. `dedupe_key` (unique) : un fait, une ligne.
+
 Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 
 | Colonne | Type | Obligatoire | Défaut | Clés |
@@ -510,6 +512,7 @@ Droits de `fanours_app` : INSERT, SELECT, UPDATE.
 | `locale` | text | oui | `'fr-FR'::text` |  |
 | `read_at` | timestamp with time zone | non | aucun |  |
 | `created_at` | timestamp with time zone | oui | `now()` |  |
+| `dedupe_key` | text | non | aucun | UNIQUE (dedupe_key) |
 
 ## `notification_preference`
 

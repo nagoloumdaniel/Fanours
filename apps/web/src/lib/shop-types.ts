@@ -1,3 +1,4 @@
+import type { NotificationType } from '@fanours/domain';
 // Formes renvoyées par l'API. Les montants sont des entiers d'unités mineures.
 import type { DisputeCategory, ReturnStatus, ShipmentStatus } from '@fanours/domain';
 
@@ -309,11 +310,11 @@ export interface Invoice {
 
 export interface Notice {
   readonly id: string;
-  readonly type: 'payment_succeeded' | 'payment_failed' | 'refund_succeeded' | 'order_expired';
-  readonly orderId: string;
-  readonly orderNumber: string;
-  readonly amountMinor: number;
-  readonly currency: string;
+  readonly type: NotificationType;
+  readonly path: string;
+  readonly reference: string;
+  readonly amountMinor: number | null;
+  readonly currency: string | null;
   readonly read: boolean;
   readonly createdAt: string;
 }

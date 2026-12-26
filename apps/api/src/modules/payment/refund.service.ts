@@ -10,6 +10,7 @@ import {
   refund,
   type Database,
   type Transaction,
+  notify,
 } from '@fanours/db';
 import { allowedTransitions, type OrderStatus } from '@fanours/domain';
 import { fromMinorUnits, numericToMinor } from '@fanours/pricing';
@@ -137,6 +138,7 @@ export class RefundService {
           idempotencyKey: found.id,
         });
         await this.markPending(tx, order, actor.userId, correlationId);
+        await notify(tx, order, 'refund_initiated', `refund_initiated:${id}`, change.amountMinor);
       },
     );
     await this.send(id, correlationId);

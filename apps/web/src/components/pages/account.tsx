@@ -16,6 +16,7 @@ export function AccountPage() {
   const { locale, t } = useI18n();
   const form = useSubmit();
   const { session, failed, retry } = useSession((found) => found.state === 'authenticated');
+  const inbox = useResource<{ unread: number }>(session ? 'notifications?filter=unread' : null);
 
   if (failed) {
     return (
@@ -92,6 +93,9 @@ export function AccountPage() {
         </Link>
         <Link href={pathFor(locale, 'notifications')} className={buttonClass('secondary')}>
           {t('account.notifications')}
+          {inbox.data && inbox.data.unread > 0
+            ? ` · ${t('notifications.count', { count: inbox.data.unread })}`
+            : ''}
         </Link>
       </nav>
       <div className="flex flex-wrap gap-3">

@@ -541,12 +541,17 @@ describe('notifications et e-mails', () => {
     const inbox = dataOf<{ unread: number; notifications: { id: string; type: string }[] }>(
       await client.get('/v1/notifications'),
     );
-    expect(inbox).toMatchObject({ unread: 1, notifications: [{ type: 'payment_succeeded' }] });
+    expect(inbox.unread).toBe(3);
+    expect(inbox.notifications.map((entry) => entry.type).sort()).toEqual([
+      'invoice_available',
+      'order_created',
+      'payment_succeeded',
+    ]);
     const id = inbox.notifications[0]!.id;
     const other = await buyer('voisin');
     expect((await other.post(`/v1/notifications/${id}/read`, {})).status).toBe(404);
     expect((await client.post(`/v1/notifications/${id}/read`, {})).status).toBe(200);
-    expect(dataOf<{ unread: number }>(await client.get('/v1/notifications')).unread).toBe(0);
+    expect(dataOf<{ unread: number }>(await client.get('/v1/notifications')).unread).toBe(2);
     const locked = await client.call('PUT', '/v1/notification-preferences', {
       type: 'payment_succeeded',
       channel: 'email',
@@ -561,7 +566,8 @@ describe('notifications et e-mails', () => {
       await deliverEmails(db, down, 100);
     }
     const dead = await h.owner.query<{ id: string }>(
-      `SELECT id FROM email_delivery WHERE status = 'dead' AND to_email = 'avis@example.test'`,
+      `SELECT id FROM email_delivery WHERE status = 'dead' AND to_email = 'avis@example.test'
+         AND template_key = 'payment_succeeded'`,
     );
     expect(dead.rows).toHaveLength(1);
     const staffer = await staff(h, 'commandes@example.test', 'order_manager');
