@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Inject, Post, Query, Req } from '@nestjs/common';
-import { asc, eq } from 'drizzle-orm';
-import { inventoryItem, warehouse } from '@fanours/db';
+import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { inventoryItem, inventoryMovement, warehouse } from '@fanours/db';
 import { RECENT_MFA_MS } from '@fanours/domain';
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -16,6 +16,8 @@ import { StockService } from './stock.service.js';
 
 /** Au-delà, la correction est dite massive. Valeur à valider (décision propriétaire). */
 export const BULK_ADJUSTMENT_LIMIT = 1000;
+/** Les corrections d'un article s'additionnent sur cette durée : pas de découpage. */
+const BULK_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const stockQuery = z.strictObject({ variantId: z.uuid() });
 const warehouseInput = z.strictObject({
@@ -89,10 +91,6 @@ export class StockController {
   async adjust(@Body() body: unknown, @Req() request: Request) {
     const input = adjustment.parse(body);
     const age = Date.now() - (authOf(request).mfaVerifiedAt?.getTime() ?? 0);
-    // Correction massive : le second facteur doit être récent.
-    if (Math.abs(input.delta) > BULK_ADJUSTMENT_LIMIT && age > RECENT_MFA_MS) {
-      throw new ApiError('mfa_required');
-    }
     const metadata: Record<string, unknown> = { input };
     const result = await adminWrite(
       this.deps,
@@ -105,6 +103,21 @@ export class StockController {
           authOf(request).userId,
           request.correlationId,
         );
+        // Correction massive : le second facteur doit être récent. Compté après
+        // l'écriture, sous le verrou de l'article ; le refus annule tout.
+        if (age > RECENT_MFA_MS) {
+          const [recent] = await tx
+            .select({ total: sql<number>`coalesce(sum(abs(${inventoryMovement.qty})), 0)::int` })
+            .from(inventoryMovement)
+            .where(
+              and(
+                eq(inventoryMovement.itemId, done.id),
+                eq(inventoryMovement.kind, 'adjust'),
+                gt(inventoryMovement.occurredAt, new Date(Date.now() - BULK_WINDOW_MS)),
+              ),
+            );
+          if (recent!.total > BULK_ADJUSTMENT_LIMIT) throw new ApiError('mfa_required');
+        }
         // Lu par adminWrite après l'effet : avant et après dans le journal.
         metadata['before'] = done.before;
         metadata['after'] = done.after;

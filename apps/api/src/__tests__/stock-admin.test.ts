@@ -82,4 +82,10 @@ describe('back-office du stock', () => {
     expect((await adjust(1001)).status).toBe(403);
     expect((await adjust(5)).status).toBe(201);
   });
+
+  it('cumule les corrections d’un article avant de juger qu’elles sont massives', async () => {
+    expect((await adjust(600)).status).toBe(201);
+    expect((await adjust(-500)).status).toBe(403);
+    expect((await levels('?q=INV-1'))[0]!.onHand).toBe(615);
+  });
 });
