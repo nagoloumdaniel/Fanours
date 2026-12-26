@@ -13,7 +13,8 @@ import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
-import { signedQuery, storeFor, validLink } from '../payment/documents.js';
+import { storeFor } from '../../common/object-store.js';
+import { signedQuery, validLink } from '../payment/documents.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import type { SessionContext } from '../auth/sessions.js';
 import type { ProfileInput, approvalPayload } from './contracts.js';
@@ -172,7 +173,11 @@ export class BusinessService {
       });
       return removed.storageKey;
     });
-    await store.remove(key);
+    // La ligne est déjà supprimée : un stockage en panne laisse un fichier orphelin
+    // (journalisé, chiffré et injoignable), pas une erreur trompeuse.
+    await store.remove(key).catch(() => {
+      this.deps.logger.error({ event: 'storage.orphan', key }, 'fichier à effacer');
+    });
   }
 
   /** File d'attente : les dossiers en attente d'abord, les plus anciens en tête. */
@@ -431,7 +436,7 @@ export class BusinessService {
   }
 
   private store() {
-    const store = storeFor(this.deps.config);
+    const store = storeFor(this.deps);
     if (!store) throw new ApiError('upstream_unavailable');
     return store;
   }

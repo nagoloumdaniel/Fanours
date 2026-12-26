@@ -1,9 +1,12 @@
 import type { EmailJob } from '@fanours/db';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { composeOrderMail, mailerFor } from '../mail.js';
+
+const keys = { EMAIL_API_KEY: 're_test', EMAIL_FROM: 'no-reply@fanours.test' };
 
 const job = (locale: string) =>
   ({
+    id: 'job-1',
     templateKey: 'payment_succeeded',
     toEmail: 'a@example.test',
     locale,
@@ -24,10 +27,26 @@ describe('e-mails de commande', () => {
     }
   });
 
-  it('échoue hors local et test : rien n’est dit envoyé sans fournisseur', async () => {
+  it('sans dossier local, rien n’est dit envoyé', async () => {
     const mail = composeOrderMail(job('en'), 'https://shop.fanours.test');
-    for (const env of ['staging', 'production', 'local']) {
-      await expect(mailerFor(env, env === 'local' ? undefined : '/tmp/x')(mail)).rejects.toThrow();
+    for (const APP_ENV of ['local', 'test'] as const) {
+      await expect(mailerFor({ ...keys, APP_ENV }, undefined)(mail)).rejects.toThrow();
     }
   });
+
+  it.each(['staging', 'production'] as const)(
+    'en %s, passe par Resend, sans écrire de fichier ni reprendre en ligne',
+    async (APP_ENV) => {
+      const fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 500 }));
+      vi.stubGlobal('fetch', fetch);
+      const mail = composeOrderMail(job('en'), 'https://shop.fanours.test');
+      const send = mailerFor({ ...keys, APP_ENV }, '/tmp/jamais');
+      await expect(send(mail)).rejects.toMatchObject({ name: 'EmailSendFailed_500' });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.resend.com/emails');
+      expect(new Headers(init.headers).get('idempotency-key')).toBe('delivery/job-1');
+      vi.unstubAllGlobals();
+    },
+  );
 });

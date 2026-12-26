@@ -1,6 +1,7 @@
 // E-mails de commande : rendus ici, envoyés par le seul canal disponible.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Env } from '@fanours/config';
 import type { EmailJob } from '@fanours/db';
 import {
   createTranslator,
@@ -10,8 +11,11 @@ import {
   localeToRoute,
   type MessageKey,
 } from '@fanours/i18n';
+import { resendSender } from '@fanours/mail';
 
 export interface Mail {
+  /** Identifie la livraison : la même à chaque reprise, le fournisseur n'envoie qu'une fois. */
+  readonly key: string;
   readonly kind: string;
   readonly to: string;
   readonly locale: string;
@@ -44,6 +48,7 @@ export function composeOrderMail(job: EmailJob, appBaseUrl: string): Mail {
     url: new URL(`/${localeToRoute(locale)}/${page}`, appBaseUrl).href,
   };
   return {
+    key: `delivery/${job.id}`,
     kind: job.templateKey,
     to: job.toEmail,
     locale,
@@ -53,13 +58,19 @@ export function composeOrderMail(job: EmailJob, appBaseUrl: string): Mail {
 }
 
 /**
- * shortcut: aucun fournisseur d'e-mail branché. En local et en test, un fichier par
- * message ; ailleurs l'envoi échoue, le message finit en `dead` et se réémet.
+ * En staging et production, Resend. En local et en test, un fichier par message ;
+ * sans dossier, l'envoi échoue, le message finit en `dead` et se réémet.
  */
-export function mailerFor(appEnv: string, directory: string | undefined): Send {
-  if ((appEnv !== 'local' && appEnv !== 'test') || !directory) {
-    return () => Promise.reject(new Error('mailer_unconfigured'));
+export function mailerFor(
+  env: Pick<Env, 'APP_ENV' | 'EMAIL_API_KEY' | 'EMAIL_FROM'>,
+  directory: string | undefined,
+): Send {
+  if (env.APP_ENV === 'staging' || env.APP_ENV === 'production') {
+    // Un seul essai : la file porte les reprises, et la transaction reste courte.
+    const send = resendSender({ apiKey: env.EMAIL_API_KEY, from: env.EMAIL_FROM, attempts: 1 });
+    return (mail) => send(mail, mail.key);
   }
+  if (!directory) return () => Promise.reject(new Error('mailer_unconfigured'));
   return async (mail) => {
     await mkdir(directory, { recursive: true });
     const name = `${Date.now()}-${process.hrtime.bigint()}-${mail.kind}.json`;

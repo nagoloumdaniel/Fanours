@@ -9,6 +9,7 @@ import type { Pool } from 'pg';
 import { inject } from 'vitest';
 import { computeTotp } from '../common/totp.js';
 import { createApp } from '../create-app.js';
+import type { AppConfig } from '../common/config.js';
 import type { MailMessage } from '../common/mailer.js';
 import { TEMPLATE_DATABASE } from './global-setup.js';
 
@@ -32,7 +33,7 @@ export interface Harness {
 export const WEB_SERVER_KEY = randomBytes(32).toString('hex');
 
 /** Base neuve copiée du modèle et base Redis propre au processus de test. */
-export async function startHarness(): Promise<Harness> {
+export async function startHarness(overrides: Partial<AppConfig> = {}): Promise<Harness> {
   const stack = inject('stack');
   const database = `test_${randomUUID().replaceAll('-', '')}`;
   const admin = createPool(stack.ownerUrl);
@@ -67,6 +68,7 @@ export async function startHarness(): Promise<Harness> {
       shippingWebhookSecret: CARRIER_SECRET,
       webServerKey: WEB_SERVER_KEY,
       documentsDir: join(tmpdir(), `fanours-test-${database}`),
+      ...overrides,
     },
     db: createDb(appPool),
     redis,

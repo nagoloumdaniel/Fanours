@@ -1,8 +1,6 @@
 // Images publiques du catalogue. Elles vivent dans leur propre dossier : la route de
 // lecture ne peut atteindre aucun justificatif ni document privé.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import {
   Body,
   Controller,
@@ -21,6 +19,7 @@ import { z } from 'zod';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
+import { storeFor } from '../../common/object-store.js';
 import { reply } from '../../common/http.js';
 import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
@@ -52,14 +51,10 @@ const NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jp
 export class MediaController {
   constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
 
-  /**
-   * shortcut: disque local, comme les documents ; la production attend un stockage
-   * objet et son CDN.
-   */
-  private folder(): string {
-    const { appEnv, documentsDir } = this.deps.config;
-    if (appEnv !== 'local' && appEnv !== 'test') throw new ApiError('upstream_unavailable');
-    return join(documentsDir, 'public-media');
+  private store() {
+    const store = storeFor(this.deps, 'public');
+    if (!store) throw new ApiError('upstream_unavailable');
+    return store;
   }
 
   /** Corps brut : l'image elle-même. Le type vient du contenu, jamais de l'en-tête. */
@@ -72,9 +67,7 @@ export class MediaController {
     await rateLimit(this.deps.redis, `media:${authOf(request).userId}`, RATE_LIMITS.media);
     const image = await clean(body as Buffer, TYPES[type]);
     const name = `${randomUUID()}.${TYPES[type]}`;
-    const folder = this.folder();
-    await mkdir(folder, { recursive: true });
-    await writeFile(join(folder, name), image, { flag: 'wx' });
+    await this.store().put(name, image, type);
     await writeAudit(this.deps.db, {
       action: 'media.uploaded',
       objectType: 'media',
@@ -97,9 +90,8 @@ export class MediaController {
     await throttle(this.deps, request);
     const extension = NAME.exec(name)?.[1];
     if (!extension) throw new ApiError('not_found');
-    const content = await readFile(join(this.folder(), name)).catch(() => {
-      throw new ApiError('not_found');
-    });
+    const content = await this.store().get(name);
+    if (!content) throw new ApiError('not_found');
     // Nom tiré au sort et jamais réécrit : la réponse peut rester en cache.
     response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     return new StreamableFile(content, {

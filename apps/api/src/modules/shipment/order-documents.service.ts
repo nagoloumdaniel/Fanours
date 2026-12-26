@@ -14,7 +14,8 @@ import {
   MAX_UPLOAD_BYTES,
   scanDocument,
 } from '../business/files.js';
-import { signedQuery, storeFor, validLink } from '../payment/documents.js';
+import { storeFor } from '../../common/object-store.js';
+import { signedQuery, validLink } from '../payment/documents.js';
 
 const MAX_ORDER_DOCUMENTS = 20;
 /** Avant la remise au transporteur : ensuite, le dossier est figé. */
@@ -162,7 +163,7 @@ export class OrderDocumentsService {
   }
 
   private store() {
-    const store = storeFor(this.deps.config);
+    const store = storeFor(this.deps);
     if (!store) throw new ApiError('upstream_unavailable');
     return store;
   }

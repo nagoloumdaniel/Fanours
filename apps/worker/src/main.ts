@@ -14,12 +14,7 @@ redis.on('error', () => logger.error({}, 'redis.unavailable'));
 await new Promise<void>((resolve) => redis.once('ready', () => resolve()));
 
 const stop = startJobs(
-  createJobs(
-    createDb(pool),
-    redis,
-    mailerFor(env.APP_ENV, process.env['MAIL_DIR']),
-    env.APP_BASE_URL,
-  ),
+  createJobs(createDb(pool), redis, mailerFor(env, process.env['MAIL_DIR']), env.APP_BASE_URL),
   logger,
 );
 logger.info({}, 'worker.started');
