@@ -9,6 +9,7 @@ import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { reply } from '../../common/http.js';
 import { text } from '../../common/input.js';
+import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 import { RbacService } from '../rbac/rbac.service.js';
@@ -120,6 +121,8 @@ export class AuditController {
   @RequirePermission('audit_log', 'read')
   @Get('verify')
   async verify(@Req() request: Request) {
+    // Lecture de tout le journal : une limite commune à toute l'équipe.
+    await rateLimit(this.deps.redis, 'audit-verify', RATE_LIMITS.auditVerify);
     const found = await this.deps.db.transaction(async (tx) => {
       // Une lecture complète dépasse le délai ordinaire d'une requête.
       await tx.execute(sql`SET LOCAL statement_timeout = '60s'`);

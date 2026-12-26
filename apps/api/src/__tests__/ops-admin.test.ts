@@ -221,6 +221,16 @@ describe('clients', () => {
   });
 });
 
+describe('contrôle de chaîne', () => {
+  it('limite une lecture complète coûteuse', async () => {
+    const statuses = [];
+    for (let n = 0; n < 6; n += 1) {
+      statuses.push((await boss.get('/v1/admin/audit-log/verify')).status);
+    }
+    expect(statuses.at(-1)).toBe(429);
+  });
+});
+
 describe('second facteur ancien', () => {
   it('ne montre ni justificatifs ni détail du journal, et n’approuve pas un document', async () => {
     await h.owner.query(
