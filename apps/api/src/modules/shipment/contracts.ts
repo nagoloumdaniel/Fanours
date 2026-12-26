@@ -110,5 +110,5 @@ export const adminShipment = z.strictObject({
       validated: z.boolean(),
     }),
   ),
-  shipment: tracked.extend({ dossier: z.record(z.string(), z.unknown()) }).nullable(),
+  shipment: tracked.extend({ dossier: z.record(z.string(), z.unknown()).optional() }).nullable(),
 });

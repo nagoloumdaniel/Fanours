@@ -214,7 +214,7 @@ export class ReturnsService {
         quantity: line.qty,
       })),
       returns: await this.returns(eq(returnRequest.orderId, orderId)),
-      disputes: await this.disputes(userId, eq(dispute.orderId, orderId)),
+      disputes: await this.disputes({ internal: false }, eq(dispute.orderId, orderId)),
     };
   }
 
@@ -248,8 +248,8 @@ export class ReturnsService {
     }));
   }
 
-  /** `buyerId` présent : les notes internes sont écartées dans la requête. */
-  async disputes(buyerId?: string, where?: ReturnType<typeof eq>) {
+  /** Sans `internal`, les notes internes sont écartées dans la requête. */
+  async disputes({ internal }: { internal: boolean }, where?: ReturnType<typeof eq>) {
     const rows = await this.deps.db
       .select({ dispute, buyer: orders.userId })
       .from(dispute)
@@ -267,7 +267,7 @@ export class ReturnsService {
             disputeMessage.disputeId,
             rows.map((row) => row.dispute.id),
           ),
-          buyerId === undefined ? undefined : eq(disputeMessage.internal, false),
+          internal ? undefined : eq(disputeMessage.internal, false),
         ),
       )
       .orderBy(asc(disputeMessage.createdAt));

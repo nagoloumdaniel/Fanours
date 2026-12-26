@@ -7,6 +7,7 @@ import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
 import { RequirePermission, RequireStaff } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 import * as contract from './contracts.js';
 import { ReturnsService } from './returns.service.js';
 
@@ -63,7 +64,10 @@ export class ReturnsController {
 
 @Controller('v1/admin')
 export class ReturnsAdminController {
-  constructor(@Inject(ReturnsService) private readonly returns: ReturnsService) {}
+  constructor(
+    @Inject(ReturnsService) private readonly returns: ReturnsService,
+    @Inject(RbacService) private readonly rbac: RbacService,
+  ) {}
 
   @RequirePermission('order', 'read')
   @Get('returns')
@@ -88,7 +92,8 @@ export class ReturnsAdminController {
   @RequirePermission('order', 'read')
   @Get('disputes')
   async disputes(@Req() request: Request) {
-    return reply(request, z.array(contract.disputeView), await this.returns.disputes());
+    const internal = await this.rbac.seesConfidential(authOf(request));
+    return reply(request, z.array(contract.disputeView), await this.returns.disputes({ internal }));
   }
 
   @RequirePermission('order', 'update')

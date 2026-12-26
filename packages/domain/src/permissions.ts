@@ -14,6 +14,8 @@ export type Role = (typeof ROLES)[number];
 
 export const RESOURCES = [
   'order',
+  /** Adresses, identifiant fiscal et notes internes : lire une commande ne suffit pas. */
+  'order_confidential',
   'product',
   'price_tier',
   'export',
@@ -58,6 +60,7 @@ function deepFreeze<T extends object>(value: T): Readonly<T> {
 
 export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   super_admin: {
+    order_confidential: ['read'],
     order: ['read', 'create', 'update', 'delete', 'export'],
     product: ['read', 'create', 'update', 'delete', 'export'],
     price_tier: ['read', 'create', 'update', 'delete', 'export', 'approve'],
@@ -79,10 +82,12 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     stock: ['read', 'update'],
   },
   order_manager: {
+    order_confidential: ['read'],
     order: ['read', 'create', 'update', 'export'],
     business_account: ['read'],
   },
   logistics_operator: {
+    order_confidential: ['read'],
     order: ['read', 'update'],
     stock: ['read', 'update'],
     business_account: ['read'],
@@ -101,6 +106,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     refund: ['read'],
   },
   compliance_manager: {
+    order_confidential: ['read'],
     // Elle confirme des commandes et valide leurs justificatifs.
     order: ['read'],
     customs_rule: ['read', 'create', 'update', 'delete', 'approve'],

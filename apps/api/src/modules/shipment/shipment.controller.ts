@@ -23,6 +23,7 @@ import { Access } from '../auth/auth.guard.js';
 import { throttle } from '../catalog/catalog.controller.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
 import { RequirePermission, RequireStaff } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 import * as contract from './contracts.js';
 import { OrderDocumentsService } from './order-documents.service.js';
 import { CARRIER_SIGNATURE_HEADER } from './provider.js';
@@ -122,6 +123,7 @@ export class ShipmentAdminController {
   constructor(
     @Inject(ShipmentService) private readonly shipments: ShipmentService,
     @Inject(OrderDocumentsService) private readonly documents: OrderDocumentsService,
+    @Inject(RbacService) private readonly rbac: RbacService,
   ) {}
 
   /** Corps brut : le fichier lui-même, son type dans `Content-Type`. */
@@ -192,9 +194,15 @@ export class ShipmentAdminController {
     const id = idParam.parse(key);
     const found = await this.shipments.view(id);
     const order = await this.shipments.summary(id);
+    // Le dossier d'export porte l'adresse et l'identifiant fiscal de l'importateur.
+    const confidential = await this.rbac.seesConfidential(authOf(request));
     return reply(request, contract.adminShipment, {
       order,
       ...found,
+      shipment:
+        found.shipment && !confidential
+          ? { ...found.shipment, dossier: undefined }
+          : found.shipment,
       documents: await this.documents.list(id),
     });
   }

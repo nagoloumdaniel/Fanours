@@ -7,6 +7,7 @@ import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { authOf } from '../auth/auth.controller.js';
 import { idParam } from '../catalog/contracts.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 import { created } from '../checkout/contracts.js';
 import * as contract from './contracts.js';
 import { QuoteService } from './quote.service.js';
@@ -67,12 +68,17 @@ export class QuoteController {
 /** Côté équipe commerciale : rédiger et envoyer sont deux personnes. */
 @Controller('v1/admin/quote-requests')
 export class QuoteAdminController {
-  constructor(@Inject(QuoteService) private readonly quotes: QuoteService) {}
+  constructor(
+    @Inject(QuoteService) private readonly quotes: QuoteService,
+    @Inject(RbacService) private readonly rbac: RbacService,
+  ) {}
 
   @RequirePermission('order', 'read')
   @Get(':id')
   async detail(@Param('id') key: string, @Req() request: Request) {
-    return reply(request, contract.detail, await this.quotes.detail(idParam.parse(key)));
+    const internal = await this.rbac.seesConfidential(authOf(request));
+    const found = await this.quotes.detail(idParam.parse(key), undefined, internal);
+    return reply(request, contract.detail, found);
   }
 
   @RequirePermission('order', 'create')

@@ -132,6 +132,31 @@ describe('litiges', () => {
     expect(JSON.stringify(seen)).not.toContain('Vu avec le dépôt');
     expect(JSON.stringify(await world.sender.get('/v1/admin/disputes'))).toBeDefined();
 
+    // Lire une commande ne donne ni les notes internes, ni l'adresse, ni l'identifiant fiscal.
+    const { rows } = await h.owner.query<{ id: string }>(
+      'SELECT quote_id AS id FROM orders WHERE id = $1',
+      [orderId],
+    );
+    const quote = `/v1/admin/quote-requests/${rows[0]!.id}`;
+    await world.sender.post(`${quote}/messages`, { body: 'Marge à revoir', internal: true });
+    for (const role of ['support_agent', 'analyst_readonly']) {
+      const reader = await staff(h, `${role}@example.test`, role);
+      const shipment = await reader.get(`/v1/admin/orders/${orderId}/shipment`);
+      expect(shipment.status).toBe(200);
+      expect(JSON.stringify(shipment.body)).not.toContain('1 rue Fictive');
+      expect(JSON.stringify(shipment.body)).not.toContain('dossier');
+      const disputes = await reader.get('/v1/admin/disputes');
+      expect(JSON.stringify(disputes.body)).not.toContain('Vu avec le dépôt');
+      expect(JSON.stringify((await reader.get(quote)).body)).not.toContain('Marge à revoir');
+    }
+    for (const [path, secret] of [
+      [`/v1/admin/orders/${orderId}/shipment`, '1 rue Fictive'],
+      ['/v1/admin/disputes', 'Vu avec le dépôt'],
+      [quote, 'Marge à revoir'],
+    ] as const) {
+      expect(JSON.stringify((await world.sender.get(path)).body)).toContain(secret);
+    }
+
     expect((await world.sender.post(`${admin}/close`, {})).status).toBe(400);
     const closed = await world.sender.post(`${admin}/close`, { reason: 'Remplacement envoyé' });
     expect(closed.status).toBe(200);

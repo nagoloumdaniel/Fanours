@@ -66,7 +66,7 @@ export class QuoteService {
   ) {}
 
   /** `ownerId` : la vue de l'acheteur, sans brouillon ni note interne. */
-  async detail(id: string, ownerId?: string) {
+  async detail(id: string, ownerId?: string, internal = ownerId === undefined) {
     const { db } = this.deps;
     const quote = await this.find(db, id, ownerId);
     const kept = quote.snapshot as RequestSnapshot;
@@ -82,7 +82,7 @@ export class QuoteService {
       .select()
       .from(quoteMessage)
       .where(
-        and(eq(quoteMessage.quoteId, id), buyer ? eq(quoteMessage.internal, false) : undefined),
+        and(eq(quoteMessage.quoteId, id), internal ? undefined : eq(quoteMessage.internal, false)),
       )
       .orderBy(asc(quoteMessage.createdAt));
     return {
