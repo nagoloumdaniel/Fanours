@@ -260,9 +260,7 @@ export class BusinessService {
   ) {
     const account = await this.find(this.deps.db, id);
     if (account.userId === actor.userId) throw new ApiError('self_approval_forbidden');
-    if (account.status === 'suspended' || account.status === 'rejected') {
-      throw new ApiError('conflict');
-    }
+    if (account.status === 'rejected') throw new ApiError('conflict');
     const created = await this.approvals.request(
       actor,
       {
@@ -315,6 +313,8 @@ export class BusinessService {
     await this.deps.db.transaction(async (tx) => {
       const account = await this.find(tx, id, true);
       if (account.userId === actorId) throw new ApiError('self_approval_forbidden');
+      // Une suspension ne se lève que par l'approbation, donc à deux personnes.
+      if (account.status === 'suspended') throw new ApiError('conflict');
       const needs = input.decision === 'needs_information';
       const stamp = new Date();
       await tx

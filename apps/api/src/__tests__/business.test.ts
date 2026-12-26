@@ -190,6 +190,23 @@ describe('revue humaine', () => {
     expect((await reviewer.post(`${approval}/execute`)).status).toBe(409);
   });
 
+  it('ne laisse pas une personne seule lever une suspension', async () => {
+    const client = await buyer('suspendu');
+    await client.call('PUT', '/v1/business', profile);
+    const id = (await mine(client))!.id;
+    const path = `/v1/admin/business-accounts/${id}/decision`;
+    await reviewer.post(path, { decision: 'suspended', note: 'Contrôle en cours' });
+    for (const decision of ['needs_information', 'rejected'] as const) {
+      expect((await reviewer.post(path, { decision, note: 'Levée' })).status).toBe(409);
+    }
+    expect(await mine(client)).toMatchObject({ status: 'suspended' });
+    // La levée passe par l'approbation, donc par deux personnes.
+    const approval = await approve(id, null);
+    await second.post(`${approval}/approve`);
+    expect((await reviewer.post(`${approval}/execute`)).status).toBe(201);
+    expect(await mine(client)).toMatchObject({ status: 'approved' });
+  });
+
   it('motive les refus et les demandes de pièces, et suspend', async () => {
     const client = await buyer('refus');
     await client.call('PUT', '/v1/business', profile);
