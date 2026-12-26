@@ -89,6 +89,27 @@ describe('devis accepté', () => {
     expect(await orderCount()).toBe(1);
   });
 
+  it('dispense des plafonds de montant, pas de la pause après des échecs', async () => {
+    const { client, id } = await offered('echecs', {
+      lines: [{ variantId: world.variantId, quantity: 48, unitAmountMinor: 100_000_000 }],
+    });
+    const order = dataOf<{ id: string }>(await accept(client, id));
+    expect(order.id).toBeDefined();
+    const again = await requested(h, 'echecs-bis', world.variantId);
+    await h.owner.query(
+      'UPDATE quote_request SET user_id = (SELECT user_id FROM orders WHERE id = $1) WHERE id = $2',
+      [order.id, again.id],
+    );
+    await sendOffer(world.author, world.sender, again.id, offer(world.variantId));
+    await h.owner.query(
+      `INSERT INTO order_status_event (order_id, from_status, to_status, actor_type, correlation_id)
+       SELECT $1, 'pending_payment', 'payment_failed', 'system', 'test' FROM generate_series(1, 5)`,
+      [order.id],
+    );
+    const refused = await accept(client, again.id);
+    expect(refused.body.error.code).toBe('order_paused');
+  });
+
   it('n’accepte pas pour une entreprise suspendue', async () => {
     const { client, id } = await offered('suspendue');
     await h.owner.query(

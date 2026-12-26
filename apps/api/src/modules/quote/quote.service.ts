@@ -19,6 +19,7 @@ import { resolvePurchaseRules, type SalesMode } from '@fanours/domain';
 import { createTranslator } from '@fanours/i18n';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
+import { assertCanHold } from '../checkout/hold-limits.js';
 import { ApiError } from '../../common/errors.js';
 import type { CartLine } from '../cart/cart.service.js';
 import type { CatalogLocale } from '../catalog/contracts.js';
@@ -256,6 +257,12 @@ export class QuoteService {
           and(eq(businessAccount.userId, buyer.userId), eq(businessAccount.status, 'suspended')),
         );
       if (suspended) throw new ApiError('conflict');
+      await assertCanHold(
+        tx,
+        buyer.userId,
+        { currency: quote.currency, totalMinor: quote.totalMinor ?? 0, units: 0 },
+        { newOrder: true, negotiated: true },
+      );
 
       // La réservation de stock passe par un panier : il naît clos, hors du panier en cours.
       const [basket] = await tx
