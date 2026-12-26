@@ -88,6 +88,7 @@ export const detail = z.strictObject({
   number: z.string(),
   status: z.enum(QUOTE_STATUSES),
   country: z.string(),
+  currency: z.string(),
   createdAt: z.iso.datetime(),
   salesMode: z.enum(SALES_MODES),
   note: z.string().nullable(),

@@ -65,6 +65,11 @@ import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
 import { RbacService } from './modules/rbac/rbac.service.js';
 
+import { AuditController } from './modules/audit/audit.controller.js';
+import { CustomersController } from './modules/customers/customers.controller.js';
+import { FinanceController } from './modules/finance/finance.controller.js';
+import { LogisticsController } from './modules/logistics/logistics.controller.js';
+
 @Module({})
 export class AppModule {
   static register(deps: AppDeps): DynamicModule {
@@ -107,6 +112,10 @@ export class AppModule {
         CatalogCsvController,
         MediaController,
         StockAdminController,
+        AuditController,
+        CustomersController,
+        FinanceController,
+        LogisticsController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },

@@ -91,6 +91,7 @@ export class QuoteService {
       number: quote.number,
       status: quote.effective,
       country: kept.shippingAddress.country,
+      currency: kept.currency,
       createdAt: quote.createdAt.toISOString(),
       salesMode: kept.salesMode ?? 'wholesale',
       note: kept.note,
