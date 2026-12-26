@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, ne, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ne, inArray } from 'drizzle-orm';
 import {
   businessAccount,
   businessDocument,
@@ -138,6 +138,21 @@ export class BusinessService {
     const store = this.store();
     const key = await this.deps.db.transaction(async (tx) => {
       const account = await this.editable(tx, userId);
+      // Une pièce déposée avant une approbation l'a justifiée : elle reste.
+      const [retained] = await tx
+        .select({ id: businessDocument.id })
+        .from(businessDocument)
+        .innerJoin(
+          businessReviewEvent,
+          and(
+            eq(businessReviewEvent.businessAccountId, businessDocument.businessAccountId),
+            eq(businessReviewEvent.action, 'approved'),
+            gte(businessReviewEvent.createdAt, businessDocument.uploadedAt),
+          ),
+        )
+        .where(and(eq(businessDocument.id, id), eq(businessDocument.businessAccountId, account.id)))
+        .limit(1);
+      if (retained) throw new ApiError('conflict');
       const [removed] = await tx
         .delete(businessDocument)
         .where(and(eq(businessDocument.id, id), eq(businessDocument.businessAccountId, account.id)))
@@ -261,6 +276,7 @@ export class BusinessService {
     const account = await this.find(this.deps.db, id);
     if (account.userId === actor.userId) throw new ApiError('self_approval_forbidden');
     if (account.status === 'rejected') throw new ApiError('conflict');
+    await this.assertProven(this.deps.db, id);
     const created = await this.approvals.request(
       actor,
       {
@@ -288,6 +304,7 @@ export class BusinessService {
     // Le dossier relu doit être celui que les deux personnes ont vu.
     if (account.updatedAt.toISOString() !== payload.revision) throw new ApiError('conflict');
     if (account.userId === context.actorId) throw new ApiError('self_approval_forbidden');
+    await this.assertProven(tx, account.id);
     await tx
       .update(businessAccount)
       .set({
@@ -336,6 +353,15 @@ export class BusinessService {
         correlationId,
       });
     });
+  }
+
+  private async assertProven(db: Database | Transaction, accountId: string): Promise<void> {
+    const [proof] = await db
+      .select({ id: businessDocument.id })
+      .from(businessDocument)
+      .where(eq(businessDocument.businessAccountId, accountId))
+      .limit(1);
+    if (!proof) throw new ApiError('conflict');
   }
 
   private tell(tx: Transaction, account: Account, template: string, key: string) {

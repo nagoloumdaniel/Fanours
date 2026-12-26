@@ -5,6 +5,7 @@ import {
   PASSWORD,
   registerVerified,
   startHarness,
+  uploadProof,
   type Client,
   type Harness,
 } from './support.js';
@@ -159,6 +160,7 @@ describe('revue humaine', () => {
   it('exige deux personnes pour approuver, et la base le garantit', async () => {
     const client = await buyer('quatre-yeux');
     await client.call('PUT', '/v1/business', profile);
+    await uploadProof(h, client);
     const id = (await mine(client))!.id;
     await expect(
       h.appPool.query(`UPDATE business_account SET status = 'approved' WHERE id = $1`, [id]),
@@ -180,9 +182,29 @@ describe('revue humaine', () => {
     expect(mail.rows.map((row) => row.template_key)).toContain('business_approved');
   });
 
+  it('exige un justificatif pour approuver, et le conserve ensuite', async () => {
+    const client = await buyer('preuve');
+    await client.call('PUT', '/v1/business', profile);
+    const id = (await mine(client))!.id;
+    const path = `/v1/admin/business-accounts/${id}/approval`;
+    expect((await reviewer.post(path, { priceGroup: null, note: 'Vu' })).status).toBe(409);
+    await uploadProof(h, client);
+    const approval = await approve(id, null);
+    await second.post(`${approval}/approve`);
+    expect((await reviewer.post(`${approval}/execute`)).status).toBe(201);
+    const document = (await mine(client))!.documents[0]!.id;
+    const remove = () => client.call('DELETE', `/v1/business/documents/${document}`);
+    expect((await remove()).status).toBe(409);
+    // Rouvrir la revue ne permet pas d'effacer la pièce déjà retenue.
+    await client.call('PUT', '/v1/business', { ...profile, taxId: 'FICTIF-002' });
+    expect((await remove()).status).toBe(409);
+    expect((await mine(client))!.documents).toHaveLength(1);
+  });
+
   it('refuse d’exécuter une approbation sur un dossier modifié depuis', async () => {
     const client = await buyer('modifie');
     await client.call('PUT', '/v1/business', profile);
+    await uploadProof(h, client);
     const id = (await mine(client))!.id;
     const approval = await approve(id, null);
     await second.post(`${approval}/approve`);
@@ -193,6 +215,7 @@ describe('revue humaine', () => {
   it('ne laisse pas une personne seule lever une suspension', async () => {
     const client = await buyer('suspendu');
     await client.call('PUT', '/v1/business', profile);
+    await uploadProof(h, client);
     const id = (await mine(client))!.id;
     const path = `/v1/admin/business-accounts/${id}/decision`;
     await reviewer.post(path, { decision: 'suspended', note: 'Contrôle en cours' });

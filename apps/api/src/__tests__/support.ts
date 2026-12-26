@@ -231,3 +231,22 @@ export async function enroll(harness: Harness, email: string) {
 /** Ce que fait l'exploitant avec `pnpm auth:mfa-token`, connexion propriétaire. */
 export const enrollmentToken = (harness: Harness, email: string) =>
   issueMfaEnrollmentToken(createDb(harness.owner), email);
+
+/** Justificatif fictif : sans pièce, aucun compte professionnel ne s'approuve. */
+export async function uploadProof(h: Harness, client: Client): Promise<void> {
+  const response = await fetch(
+    `${h.url}/v1/business/documents?kind=company_registration&name=k.pdf`,
+    {
+      method: 'POST',
+      headers: {
+        origin: ORIGIN,
+        cookie: client.cookie,
+        'x-csrf-token': client.csrf,
+        'x-forwarded-for': client.ip,
+        'content-type': 'application/pdf',
+      },
+      body: new TextEncoder().encode('%PDF-1.4\njustificatif fictif\n%%EOF'),
+    },
+  );
+  if (response.status !== 201) throw new Error(`upload ${response.status}`);
+}

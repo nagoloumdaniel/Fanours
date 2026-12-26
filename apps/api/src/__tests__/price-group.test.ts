@@ -4,6 +4,7 @@ import {
   PASSWORD,
   registerVerified,
   startHarness,
+  uploadProof,
   userIdOf,
   type Client,
   type Harness,
@@ -56,6 +57,7 @@ async function approve(client: Client, priceGroup: string): Promise<void> {
     phone: '+237 600 00 00 00',
     contactRole: 'Gérant',
   });
+  await uploadProof(h, client);
   const { account } = dataOf<{ account: { id: string } }>(await client.get('/v1/business'));
   const asked = await reviewer.post(`/v1/admin/business-accounts/${account.id}/approval`, {
     priceGroup,
