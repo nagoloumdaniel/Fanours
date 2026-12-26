@@ -15,7 +15,7 @@ import { StaffProvider, useStaff } from './context';
 import { ADMIN_SECTIONS } from './sections';
 
 const linkClass =
-  'flex min-h-11 items-center gap-3 rounded-control px-4 text-sm font-medium text-ink no-underline hover:bg-surface-secondary aria-[current]:bg-surface-secondary aria-[current]:text-primary';
+  'flex min-h-11 items-center gap-3 rounded-control px-4 text-sm font-medium text-ink no-underline hover:bg-surface-secondary aria-[current]:bg-surface-secondary aria-[current]:text-link';
 
 function Navigation() {
   const { locale, t } = useI18n();
