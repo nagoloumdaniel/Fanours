@@ -210,7 +210,18 @@ export class ReturnsService {
 
   async ofOrder(userId: string, orderId: string) {
     await this.owned(this.deps.db, orderId, userId);
+    const lines = await this.deps.db
+      .select()
+      .from(orderLine)
+      .where(eq(orderLine.orderId, orderId))
+      .orderBy(asc(orderLine.sku));
     return {
+      lines: lines.map((line) => ({
+        orderLineId: line.id,
+        sku: line.sku,
+        name: (line.snapshot as { name: string }).name,
+        quantity: line.qty,
+      })),
       returns: await this.returns(eq(returnRequest.orderId, orderId)),
       disputes: await this.disputes(userId, eq(dispute.orderId, orderId)),
     };

@@ -1,4 +1,6 @@
 // Formes renvoyées par l'API. Les montants sont des entiers d'unités mineures.
+import type { DisputeCategory, ReturnStatus, ShipmentStatus } from '@fanours/domain';
+
 export type SalesMode = 'wholesale' | 'retail';
 
 export interface Category {
@@ -337,4 +339,54 @@ export interface BusinessAccount {
     kind: 'company_registration' | 'tax_certificate' | 'import_license' | 'power_of_attorney';
     fileName: string;
   }[];
+}
+
+export interface TrackedShipment {
+  readonly carrier: string;
+  readonly trackingNumber: string;
+  readonly status: ShipmentStatus;
+  readonly sandbox: boolean;
+  readonly estimatedFrom: string;
+  readonly estimatedTo: string;
+  readonly events: readonly {
+    readonly status: ShipmentStatus;
+    readonly at: string;
+    readonly location: string | null;
+  }[];
+}
+
+export interface OrderLineRef {
+  readonly orderLineId: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly quantity: number;
+}
+
+export interface ReturnRequest {
+  readonly id: string;
+  readonly orderId: string;
+  readonly status: ReturnStatus;
+  readonly reason: string;
+  readonly note: string | null;
+  readonly createdAt: string;
+  readonly items: readonly { readonly orderLineId: string; readonly quantity: number }[];
+}
+
+export interface Dispute {
+  readonly id: string;
+  readonly category: DisputeCategory;
+  readonly status: 'open' | 'escalated' | 'closed';
+  readonly closingReason: string | null;
+  readonly createdAt: string;
+  readonly messages: readonly {
+    readonly fromBuyer: boolean;
+    readonly body: string;
+    readonly at: string;
+  }[];
+}
+
+export interface Aftersales {
+  readonly lines: readonly OrderLineRef[];
+  readonly returns: readonly ReturnRequest[];
+  readonly disputes: readonly Dispute[];
 }

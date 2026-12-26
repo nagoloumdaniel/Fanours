@@ -168,9 +168,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@fanours/compliance':
+        specifier: workspace:*
+        version: link:../../packages/compliance
       '@fanours/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@fanours/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@fanours/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

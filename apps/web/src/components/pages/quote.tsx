@@ -1,7 +1,14 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Checkbox, StatusPill, Textarea, buttonClass } from '@fanours/ui';
+import {
+  Button,
+  Checkbox,
+  QuoteRevisionDiff,
+  StatusPill,
+  Textarea,
+  buttonClass,
+} from '@fanours/ui';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -60,10 +67,10 @@ export function QuotePage({ id }: { readonly id: string }) {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <Link
-        href={pathFor(locale, 'commandes')}
+        href={pathFor(locale, 'devis')}
         className={buttonClass('secondary', 'md', 'self-start')}
       >
-        {t('orders.title')}
+        {t('quotes.title')}
       </Link>
       <header className="flex flex-col gap-2">
         <h1 className="m-0 text-3xl break-words">
@@ -97,6 +104,7 @@ export function QuotePage({ id }: { readonly id: string }) {
             {t('quote.offer', { number: latest.revisionNo })}
           </h2>
           <Offer offer={latest} />
+          {older[0] && <Changes previous={older[0]} current={latest} />}
           {older.length > 0 && (
             <details className="rounded-2xl border border-line bg-surface p-4">
               <summary className="min-h-11 cursor-pointer py-2 font-semibold">
@@ -207,6 +215,30 @@ function Offer({ offer }: { readonly offer: QuoteOffer }) {
         {t('quote.validUntil', { date: date(offer.validUntil) })}
       </p>
     </div>
+  );
+}
+
+function Changes({
+  previous,
+  current,
+}: {
+  readonly previous: QuoteOffer;
+  readonly current: QuoteOffer;
+}) {
+  const { t } = useI18n();
+  const { money } = useFormats();
+  return (
+    <QuoteRevisionDiff
+      previous={previous}
+      current={current}
+      formatMoney={(amount) => money(amount, current.currency)}
+      labels={{
+        title: t('quote.diff.title', { number: previous.revisionNo }),
+        total: t('quote.diff.total'),
+        absent: t('quote.diff.absent'),
+        unchanged: t('quote.diff.unchanged'),
+      }}
+    />
   );
 }
 

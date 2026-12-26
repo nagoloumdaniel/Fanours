@@ -22,6 +22,8 @@ import { InvoiceList } from '../shop/invoice-list';
 import { PayActions } from '../shop/pay-actions';
 import { LinkState } from './link-state';
 
+const FOLLOW = { tracking: 'suivi', documents: 'documents', aftersales: 'retours' } as const;
+
 const useCustomer = () => useSession((found) => found.state === 'authenticated');
 
 const toneOf = (status: string) =>
@@ -112,6 +114,12 @@ export function OrdersPage() {
           <h2 id="quotes-title" className="m-0 text-xl">
             {t('orders.quotes.title')}
           </h2>
+          <Link
+            href={pathFor(locale, 'devis')}
+            className={buttonClass('secondary', 'sm', 'self-start')}
+          >
+            {t('quotes.title')}
+          </Link>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {quotes.data.requests.map((request) => (
               <li
@@ -204,6 +212,19 @@ export function OrderPage({ id }: { readonly id: string }) {
         )}
         {payment.code && <Failed code={payment.code} onRetry={payment.reload} />}
       </header>
+
+      <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
+        {(['tracking', 'documents', 'aftersales'] as const).map((kind) => (
+          <li key={kind}>
+            <Link
+              href={pathFor(locale, `commandes/${id}/${FOLLOW[kind]}`)}
+              className={buttonClass('secondary')}
+            >
+              {t(`order.follow.${kind}`)}
+            </Link>
+          </li>
+        ))}
+      </ul>
 
       <ul className="m-0 flex list-none flex-col gap-3 p-0">
         {data.lines.map((line) => (

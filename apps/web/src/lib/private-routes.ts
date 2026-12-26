@@ -1,6 +1,7 @@
 /** Premiers segments (après la langue) des pages privées : ni indexées ni mises en cache. */
 export const PRIVATE_SEGMENTS = [
   'account',
+  'admin',
   'checkout',
   'commandes',
   'devis',

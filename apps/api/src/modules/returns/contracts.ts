@@ -49,6 +49,15 @@ export const disputeView = z.object({
   ),
 });
 export const aftersales = z.strictObject({
+  /** Lignes de la commande : une demande de retour les désigne. */
+  lines: z.array(
+    z.strictObject({
+      orderLineId: z.uuid(),
+      sku: z.string(),
+      name: z.string(),
+      quantity: z.number().int(),
+    }),
+  ),
   returns: z.array(returnView),
   disputes: z.array(disputeView),
 });
