@@ -10,6 +10,10 @@ const schema = { ...core, ...commerce, ...compliance };
 export type Database = NodePgDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+function isNeonPooler(connectionString: string): boolean {
+  return /@[^/?@]*-pooler\.[^/?@]*\.neon\.tech(?=[:/?]|$)/.test(connectionString);
+}
+
 export function createPool(connectionString: string): Pool {
   const pool = new Pool({
     connectionString,
@@ -17,7 +21,9 @@ export function createPool(connectionString: string): Pool {
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     // Une requête qui s'emballe rend sa connexion. Les migrations fixent leur propre borne.
-    statement_timeout: 10_000,
+    // Le pooler de Neon refuse ce paramètre de démarrage : la borne est alors posée
+    // sur le compte applicatif (ops/runbooks/mise-en-production.md).
+    ...(isNeonPooler(connectionString) ? {} : { statement_timeout: 10_000 }),
     application_name: 'fanours',
   });
   // Sans écouteur, une connexion inactive coupée (redémarrage de la base) arrête le processus.

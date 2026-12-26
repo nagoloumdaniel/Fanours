@@ -13,4 +13,13 @@ describe('createPool', () => {
     expect(pool.options.statement_timeout).toBe(10_000);
     await pool.end();
   });
+
+  it('ne l’envoie pas au pooler de Neon, qui refuserait la connexion', async () => {
+    const pooled = createPool('postgres://a:b@ep-x-pooler.eu-central-1.aws.neon.tech/db');
+    const direct = createPool('postgres://a:b@ep-x.eu-central-1.aws.neon.tech/db');
+    expect(pooled.options.statement_timeout).toBeUndefined();
+    expect(direct.options.statement_timeout).toBe(10_000);
+    await pooled.end();
+    await direct.end();
+  });
 });
