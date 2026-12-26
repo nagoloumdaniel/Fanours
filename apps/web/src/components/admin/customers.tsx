@@ -4,7 +4,7 @@ import { useI18n } from '@fanours/i18n';
 import { Button, Input, Select, StatusPill, Table } from '@fanours/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { api } from '@/lib/api';
+import { api, STEP_UP_EVENT } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
 import { pathFor } from '@/lib/locale';
 import { query, useFormats, useResource } from '@/lib/shop';
@@ -161,6 +161,7 @@ interface Sheet {
       }[]
     | null;
   readonly documents: readonly { id: string; fileName: string; uploadedAt: string }[] | null;
+  readonly documentsLocked: boolean;
   readonly prices:
     | readonly {
         id: string;
@@ -201,7 +202,7 @@ export function CustomerPage({ id }: { readonly id: string }) {
 
   if (found.code) return <Failed code={found.code} onRetry={found.reload} />;
   if (!found.data) return <Loading />;
-  const { customer, business, orders, payments, documents, prices } = found.data;
+  const { customer, business, orders, payments, documents, documentsLocked, prices } = found.data;
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <PageTitle title={customer.email}>
@@ -256,12 +257,25 @@ export function CustomerPage({ id }: { readonly id: string }) {
       </Section>
       {business && (
         <Section title={t('bo.customers.documents')}>
-          {list(documents, (row) => (
-            <>
-              <p className="m-0 font-semibold break-all">{row.fileName}</p>
-              <p className="m-0 text-sm text-muted">{date(row.uploadedAt)}</p>
-            </>
-          ))}
+          {documentsLocked ? (
+            <div className="flex flex-col items-start gap-2">
+              <p className="m-0 text-muted">{t('bo.customers.documentsLocked')}</p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => window.dispatchEvent(new Event(STEP_UP_EVENT))}
+              >
+                {t('bo.stepUp.confirm')}
+              </Button>
+            </div>
+          ) : (
+            list(documents, (row) => (
+              <>
+                <p className="m-0 font-semibold break-all">{row.fileName}</p>
+                <p className="m-0 text-sm text-muted">{date(row.uploadedAt)}</p>
+              </>
+            ))
+          )}
         </Section>
       )}
       <Section title={t('bo.customers.prices')}>

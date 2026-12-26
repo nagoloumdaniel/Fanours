@@ -2,7 +2,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
 import { and, desc, eq, gte, like, lt, sql, type SQL } from 'drizzle-orm';
 import { auditLog, verifyAuditChain } from '@fanours/db';
-import { toCsv } from '@fanours/domain';
+import { hasRecentMfa, toCsv } from '@fanours/domain';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { writeAudit } from '../../common/audit.js';
@@ -98,7 +98,10 @@ export class AuditController {
     const { before, limit, ...filter } = search.parse(query);
     const rows = await this.rows(where(filter, before), limit);
     // Le détail d'une entrée est réservé à qui peut aussi exporter le journal.
-    const detailed = (await this.rbac.permissionsOf(authOf(request))).has('audit_log:export');
+    const actor = authOf(request);
+    const detailed =
+      (await this.rbac.permissionsOf(actor)).has('audit_log:export') &&
+      hasRecentMfa(actor.mfaVerifiedAt);
     return reply(request, z.unknown(), {
       entries: rows.map((row) => ({
         id: row.id,

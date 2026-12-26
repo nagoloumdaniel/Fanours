@@ -13,6 +13,7 @@ import {
   user,
   userRole,
 } from '@fanours/db';
+import { hasRecentMfa } from '@fanours/domain';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { adminWrite } from '../../common/admin-write.js';
@@ -184,8 +185,10 @@ export class CustomersController {
             .limit(50)
         : null;
     // Métadonnées seules : le fichier s'ouvre par la fiche du compte professionnel.
+    // Les noms de justificatifs sont aussi sensibles que les fichiers.
+    const documentsLocked = sees('business_document:read') && !hasRecentMfa(actor.mfaVerifiedAt);
     const documents =
-      business && sees('business_document:read')
+      business && sees('business_document:read') && !documentsLocked
         ? await db
             .select({
               id: businessDocument.id,
@@ -231,6 +234,7 @@ export class CustomersController {
       orders: bought?.map((row) => ({ ...row, total: Number(row.total) })) ?? null,
       payments: paid?.map((row) => ({ ...row, amount: Number(row.amount) })) ?? null,
       documents,
+      documentsLocked: !!business && documentsLocked,
       prices:
         prices?.map((row) => ({
           ...row,

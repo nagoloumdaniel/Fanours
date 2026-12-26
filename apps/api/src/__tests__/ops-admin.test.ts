@@ -221,6 +221,31 @@ describe('clients', () => {
   });
 });
 
+describe('second facteur ancien', () => {
+  it('ne montre ni justificatifs ni détail du journal, et n’approuve pas un document', async () => {
+    await h.owner.query(
+      `INSERT INTO business_account (user_id, legal_name, country, address, phone, contact_role)
+       VALUES ($1, 'Essai SARL', 'FR', '1 rue de l’Essai', '+33600000000', 'gérant')`,
+      [buyerId],
+    );
+    const sheet = async () =>
+      dataOf<{ documents: unknown[] | null; documentsLocked: boolean }>(
+        await compliance.get(`/v1/admin/customers/${buyerId}`),
+      );
+    const entries = async () =>
+      JSON.stringify((await boss.get('/v1/admin/audit-log?action=finance.')).body);
+    expect(await sheet()).toMatchObject({ documents: [], documentsLocked: false });
+    expect(await entries()).toContain('metadata');
+    await h.owner.query(`UPDATE session SET mfa_verified_at = now() - interval '11 minutes'`);
+    expect(await sheet()).toMatchObject({ documents: null, documentsLocked: true });
+    expect(await entries()).not.toContain('metadata');
+    const approve = await compliance.post(`/v1/admin/product-changes/${randomUUID()}/approve`);
+    expect(approve.status).toBe(403);
+    expect(approve.body.error.code).toBe('mfa_required');
+    await h.owner.query(`UPDATE session SET mfa_verified_at = now()`);
+  });
+});
+
 describe('vues logistiques', () => {
   it('liste les commandes à expédier et les règles à revoir', async () => {
     const waiting = dataOf<{ number: string }[]>(await boss.get('/v1/admin/logistics/to-ship'));

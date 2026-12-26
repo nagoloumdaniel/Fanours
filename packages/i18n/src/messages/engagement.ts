@@ -283,4 +283,9 @@ export const engagement = {
   'bo.finance.state.pending_review': ['À approuver', 'Awaiting approval', '待审批'],
   'bo.finance.decision.approve': ['Approbation', 'Approval', '审批'],
   'bo.finance.approve': ['Approuver {reference}', 'Approve {reference}', '批准 {reference}'],
+  'bo.customers.documentsLocked': [
+    'Confirmez votre second facteur pour voir les justificatifs.',
+    'Confirm your second factor to see the documents.',
+    '请验证第二重身份以查看证明文件。',
+  ],
 } as const satisfies Record<string, readonly [string, string, string]>;

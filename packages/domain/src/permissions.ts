@@ -196,6 +196,10 @@ export function approversFor(requester: readonly Role[], kind: ApprovalKind): re
 /** Durée pendant laquelle un second facteur saisi vaut pour une action privilégiée. */
 export const RECENT_MFA_MS = 10 * 60 * 1000;
 
+/** Pour une lecture sensible servie par une route qui ne l'exige pas en entier. */
+export const hasRecentMfa = (verifiedAt: Date | null, now = Date.now()) =>
+  now - (verifiedAt?.getTime() ?? 0) <= RECENT_MFA_MS;
+
 /** Argent, rôles, règles et justificatifs : le second facteur doit être récent. */
 export const PRIVILEGED: readonly `${Resource}:${Action}`[] = deepFreeze([
   'admin_role:update',
@@ -217,5 +221,6 @@ export const PRIVILEGED: readonly `${Resource}:${Action}`[] = deepFreeze([
   'customs_rule:approve',
   'business_account:approve',
   'business_document:read',
+  'customs_document:approve',
   'audit_log:export',
 ]);
