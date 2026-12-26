@@ -85,7 +85,10 @@ export class CustomersController {
           isCustomer(db),
           start
             ? or(
-                like(user.emailNormalized, start),
+                // Adresse masquée : un préfixe la reconstruirait lettre par lettre.
+                contact
+                  ? like(user.emailNormalized, start)
+                  : eq(user.emailNormalized, q!.toLowerCase()),
                 sql`lower(${businessAccount.legalName}) LIKE ${start}`,
                 sql`${user.id}::text = ${q!.toLowerCase()}`,
               )

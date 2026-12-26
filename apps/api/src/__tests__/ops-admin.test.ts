@@ -9,6 +9,7 @@ let boss: Client;
 let finance: Client;
 let support: Client;
 let analyst: Client;
+let compliance: Client;
 let buyer: Client;
 let buyerId: string;
 
@@ -42,6 +43,7 @@ beforeAll(async () => {
   finance = await staff(h, 'fin@example.test', 'finance_manager');
   support = await staff(h, 'sup@example.test', 'support_agent');
   analyst = await staff(h, 'ana@example.test', 'analyst_readonly');
+  compliance = await staff(h, 'cmp@example.test', 'compliance_manager');
   buyer = await registerVerified(h, 'buyer@example.test');
   buyerId = await userIdOf(h, 'buyer@example.test');
   await paid('match', '10', 1000);
@@ -158,6 +160,17 @@ describe('journal', () => {
 });
 
 describe('clients', () => {
+  it('sans droit de contact, l’adresse ne se devine pas lettre par lettre', async () => {
+    const search = async (q: string) =>
+      dataOf<{ customers: { email: string }[] }>(
+        await compliance.get(`/v1/admin/customers?q=${encodeURIComponent(q)}`),
+      ).customers;
+    expect(await search('b')).toEqual([]);
+    expect(await search('buyer@')).toEqual([]);
+    expect(await search('buyer@example.test')).toMatchObject([{ email: 'b***@example.test' }]);
+    expect(await search(buyerId)).toHaveLength(1);
+  });
+
   it('cherche, masque l’adresse hors support et ferme les sessions', async () => {
     const list = async (client: Client) =>
       dataOf<{ customers: { email: string }[] }>(await client.get('/v1/admin/customers?q=buyer@'))
