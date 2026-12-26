@@ -1,16 +1,21 @@
 import { Body, Controller, Get, Inject, Post, Query, Req } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { inventoryItem, warehouse } from '@fanours/db';
+import { RECENT_MFA_MS } from '@fanours/domain';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { adminWrite } from '../../common/admin-write.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
+import { ApiError } from '../../common/errors.js';
 import { reply } from '../../common/http.js';
 import { text } from '../../common/input.js';
 import { authOf } from '../auth/auth.controller.js';
 import { idOutput } from '../catalog/contracts.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 import { StockService } from './stock.service.js';
+
+/** Au-delà, la correction est dite massive. Valeur à valider (décision propriétaire). */
+export const BULK_ADJUSTMENT_LIMIT = 1000;
 
 const stockQuery = z.strictObject({ variantId: z.uuid() });
 const warehouseInput = z.strictObject({
@@ -83,6 +88,11 @@ export class StockController {
   @Post('stock/adjustments')
   async adjust(@Body() body: unknown, @Req() request: Request) {
     const input = adjustment.parse(body);
+    const age = Date.now() - (authOf(request).mfaVerifiedAt?.getTime() ?? 0);
+    // Correction massive : le second facteur doit être récent.
+    if (Math.abs(input.delta) > BULK_ADJUSTMENT_LIMIT && age > RECENT_MFA_MS) {
+      throw new ApiError('mfa_required');
+    }
     const metadata: Record<string, unknown> = { input };
     const result = await adminWrite(
       this.deps,

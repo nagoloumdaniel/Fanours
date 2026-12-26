@@ -4,6 +4,7 @@ import {
   GalleryHorizontal,
   Package,
   Tags,
+  Warehouse,
   ScrollText,
   ShoppingBag,
   TriangleAlert,
@@ -29,6 +30,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     icon: GalleryHorizontal,
     permission: 'product:read',
   },
+  { path: 'admin/stock', label: 'bo.nav.stock', icon: Warehouse, permission: 'stock:read' },
   {
     path: 'admin/expeditions',
     label: 'admin.nav.shipments',

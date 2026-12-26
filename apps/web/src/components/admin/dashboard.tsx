@@ -2,7 +2,7 @@
 
 import { useI18n } from '@fanours/i18n';
 import { KpiCard } from '@fanours/ui';
-import { Building2, TriangleAlert, Truck } from 'lucide-react';
+import { Building2, ShoppingBag, TriangleAlert, Truck, Warehouse } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { pathFor } from '@/lib/locale';
@@ -20,11 +20,12 @@ export function DashboardPage() {
   const shipments = can('order:read');
   const alerts = can('customs_rule:read');
   const accounts = can('business_account:read');
+  const stock = can('stock:read');
 
   return (
     <div className="flex flex-col gap-8">
       <PageTitle title={t('admin.nav.dashboard')} />
-      {!shipments && !alerts && !accounts && (
+      {!shipments && !alerts && !accounts && !stock && (
         <p className="m-0 text-muted">{t('admin.dashboard.none')}</p>
       )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -35,6 +36,24 @@ export function DashboardPage() {
             label={t('admin.dashboard.toShip')}
             icon={<Truck className="size-5" />}
             count={(data) => data.orders.filter((row) => TO_PREPARE.includes(row.status)).length}
+          />
+        )}
+        {shipments && (
+          <Count<{ orders: unknown[]; next: string | null }>
+            resource="admin/orders?status=paid&limit=100"
+            href="admin/commandes"
+            label={t('bo.dashboard.orders')}
+            icon={<ShoppingBag className="size-5" />}
+            count={(data) => data.orders.length}
+          />
+        )}
+        {stock && (
+          <Count<{ items: unknown[] }>
+            resource="admin/stock/levels?low=true&limit=100"
+            href="admin/stock"
+            label={t('bo.dashboard.lowStock')}
+            icon={<Warehouse className="size-5" />}
+            count={(data) => data.items.length}
           />
         )}
         {alerts && (

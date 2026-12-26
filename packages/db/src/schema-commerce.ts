@@ -216,8 +216,30 @@ export const inventoryItem = pgTable('inventory_item', {
   inQualityControl: integer('in_quality_control').notNull().default(0),
   incoming: integer('incoming').notNull().default(0),
   safetyStock: integer('safety_stock').notNull().default(0),
+  reorderPoint: integer('reorder_point').notNull().default(0),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const stockCount = pgTable('stock_count', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  warehouseId: uuid('warehouse_id').notNull(),
+  status: text('status').notNull().default('open'),
+  startedBy: uuid('started_by').notNull(),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  closedBy: uuid('closed_by'),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+});
+
+export const stockCountLine = pgTable(
+  'stock_count_line',
+  {
+    countId: uuid('count_id').notNull(),
+    itemId: uuid('item_id').notNull(),
+    expected: integer('expected').notNull(),
+    counted: integer('counted').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.countId, t.itemId] })],
+);
 
 export const stockReservation = pgTable('stock_reservation', {
   id: uuid('id').primaryKey().defaultRandom(),

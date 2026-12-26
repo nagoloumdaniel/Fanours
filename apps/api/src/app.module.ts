@@ -59,6 +59,7 @@ import { OrdersAdminService } from './modules/orders-admin/orders-admin.service.
 import { CatalogCsvController } from './modules/catalog/catalog-csv.controller.js';
 import { CatalogCsvService } from './modules/catalog/catalog-csv.service.js';
 import { MediaController } from './modules/media/media.controller.js';
+import { StockAdminController } from './modules/stock/stock-admin.controller.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
@@ -105,6 +106,7 @@ export class AppModule {
         OrdersAdminController,
         CatalogCsvController,
         MediaController,
+        StockAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
