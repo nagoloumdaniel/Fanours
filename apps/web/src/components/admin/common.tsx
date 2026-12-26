@@ -115,6 +115,7 @@ export function FourEyes({
   canExecute,
   onDone,
   onExecuted,
+  executeLabel = 'admin.fourEyes.execute',
   title = 'admin.fourEyes.title',
 }: {
   readonly changes: readonly PendingChange[];
@@ -126,6 +127,7 @@ export function FourEyes({
   /** Réponse de l'exécution, quand elle en porte une (un fichier). */
   readonly onExecuted?: (result: unknown) => void;
   readonly title?: MessageKey;
+  readonly executeLabel?: MessageKey;
 }) {
   const { t } = useI18n();
   const { userId, csrfToken } = useStaff();
@@ -176,7 +178,7 @@ export function FourEyes({
                   {!pending && canExecute && (
                     <ConfirmAction
                       variant="primary"
-                      label={t('admin.fourEyes.execute')}
+                      label={t(executeLabel)}
                       description={change.title}
                       onConfirm={act(change.id, 'execute')}
                     />

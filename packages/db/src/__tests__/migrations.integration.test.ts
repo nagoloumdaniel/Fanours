@@ -90,6 +90,8 @@ describe('migrations', () => {
       'outbox_event',
       'payment',
       'payment_event',
+      'payment_reconciliation',
+      'payment_reconciliation_line',
       'permission',
       'price_tier',
       'product',

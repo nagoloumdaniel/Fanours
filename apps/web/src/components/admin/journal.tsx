@@ -24,7 +24,7 @@ interface Entry {
   readonly objectId: string;
   readonly result: (typeof RESULTS)[number];
   readonly correlationId: string;
-  readonly metadata: Record<string, unknown>;
+  readonly metadata?: Record<string, unknown>;
 }
 
 const EMPTY = {
@@ -168,7 +168,7 @@ export function JournalPage() {
               render: (row) => (
                 <span className="break-all">
                   {row.objectType} · {row.objectId}
-                  {Object.keys(row.metadata).length > 0 && (
+                  {row.metadata && Object.keys(row.metadata).length > 0 && (
                     <span className="block text-xs text-muted">{JSON.stringify(row.metadata)}</span>
                   )}
                 </span>

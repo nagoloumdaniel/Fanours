@@ -149,6 +149,7 @@ export const backOfficeOps = {
     '由另一人批准申请，随后您可下载一次文件。',
   ],
   'bo.finance.export.ask': ['Demander l’export', 'Request the export', '申请导出'],
+  'bo.finance.export.download': ['Télécharger le fichier', 'Download the file', '下载文件'],
   'bo.finance.export.title': ['Demandes d’export', 'Export requests', '导出申请'],
   'bo.logistics.toShip': ['À expédier', 'To ship', '待发货'],
   'bo.logistics.exceptions': ['Envois bloqués', 'Blocked shipments', '异常货件'],

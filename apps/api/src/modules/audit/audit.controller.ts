@@ -11,6 +11,7 @@ import { reply } from '../../common/http.js';
 import { text } from '../../common/input.js';
 import { authOf } from '../auth/auth.controller.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 
 const EXPORT_LIMIT = 10_000;
 
@@ -77,7 +78,10 @@ function where(filter: z.infer<typeof exportInput>, before?: number): SQL | unde
 
 @Controller('v1/admin/audit-log')
 export class AuditController {
-  constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
+  constructor(
+    @Inject(DEPS) private readonly deps: AppDeps,
+    @Inject(RbacService) private readonly rbac: RbacService,
+  ) {}
 
   private rows(condition: SQL | undefined, limit: number) {
     return this.deps.db
@@ -93,6 +97,8 @@ export class AuditController {
   async list(@Query() query: unknown, @Req() request: Request) {
     const { before, limit, ...filter } = search.parse(query);
     const rows = await this.rows(where(filter, before), limit);
+    // Le détail d'une entrée est réservé à qui peut aussi exporter le journal.
+    const detailed = (await this.rbac.permissionsOf(authOf(request))).has('audit_log:export');
     return reply(request, z.unknown(), {
       entries: rows.map((row) => ({
         id: row.id,
@@ -103,7 +109,7 @@ export class AuditController {
         objectId: row.objectId,
         result: row.result,
         correlationId: row.correlationId,
-        metadata: shown(row.metadata),
+        ...(detailed ? { metadata: shown(row.metadata) } : {}),
       })),
     });
   }

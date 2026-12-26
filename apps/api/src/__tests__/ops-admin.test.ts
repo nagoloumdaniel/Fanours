@@ -122,7 +122,15 @@ describe('journal', () => {
     expect(found.entries.length).toBeGreaterThan(1);
     expect(found.entries.every((e) => e.action.startsWith('finance.reconciliation.'))).toBe(true);
     expect((await support.get('/v1/admin/audit-log')).status).toBe(403);
-    expect((await analyst.get('/v1/admin/audit-log')).status).toBe(200);
+    const read = await analyst.get('/v1/admin/audit-log?action=coupon.');
+    expect(read.status).toBe(200);
+    const run = dataOf<Entries>(
+      await boss.get('/v1/admin/audit-log?action=finance.reconciliation.run'),
+    );
+    expect(run.entries[0]?.metadata).toMatchObject({ day: today });
+    expect(JSON.stringify((await analyst.get('/v1/admin/audit-log')).body)).not.toContain(
+      'metadata',
+    );
     expect((await analyst.post('/v1/admin/audit-log/export', {})).status).toBe(403);
     const file = await finance.post('/v1/admin/audit-log/export', { action: 'finance.' });
     expect(dataOf<{ csv: string }>(file).csv).toContain('finance.export.executed');

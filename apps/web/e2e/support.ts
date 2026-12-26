@@ -169,6 +169,8 @@ export async function expectStillOnHover(page: Page, label: string) {
         ].join(' ');
       });
     await page.mouse.move(0, 0);
+    // Le menu latéral défile : ce défilement n'est pas un effet du survol.
+    await target.scrollIntoViewIfNeeded();
     const before = await read();
     await target.hover({ force: true });
     await page.waitForTimeout(200);

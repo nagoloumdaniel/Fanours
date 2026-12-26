@@ -280,6 +280,7 @@ function Export({
       ) : (
         <FourEyes
           title="bo.finance.export.title"
+          executeLabel="bo.finance.export.download"
           path="admin/finance/exports"
           canApprove={can('export_financial:approve')}
           canExecute={can('export_financial:export')}
