@@ -5,8 +5,10 @@ import {
   expireOrders,
   expireReservations,
   purgeGuestCarts,
+  reconcileDay,
   relayOutbox,
   sweepTradeRules,
+  verifyAuditChain,
   type Database,
   type OutboxRecord,
 } from '@fanours/db';
@@ -86,6 +88,29 @@ export function createJobs(db: Database, redis: Redis, send: Send, appBaseUrl: s
     { name: 'orders', everyMs: 60_000, run: (id) => expireOrders(db, id) },
     { name: 'guest-carts', everyMs: 60 * 60_000, run: () => purgeGuestCarts(db) },
     { name: 'trade-rules', everyMs: 60 * 60_000, run: (id) => sweepTradeRules(db, id) },
+    // La veille, rejouable sans doublon. Renvoie le nombre d'écarts.
+    {
+      name: 'reconciliation',
+      everyMs: 60 * 60_000,
+      run: async () => {
+        const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+        return (await reconcileDay(db, day)).differences;
+      },
+    },
+    {
+      name: 'audit-chain',
+      everyMs: 24 * 60 * 60_000,
+      run: async () => {
+        const { brokenAtId } = await verifyAuditChain(db);
+        // Le nom de l'erreur est journalisé par la boucle : c'est l'alerte.
+        if (brokenAtId !== null) {
+          const broken = new Error('audit chain broken');
+          broken.name = 'AuditChainBroken';
+          throw broken;
+        }
+        return 0;
+      },
+    },
   ];
 }
 

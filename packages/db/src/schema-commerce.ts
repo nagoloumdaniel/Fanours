@@ -1,9 +1,11 @@
 // Miroir typé des migrations 0008 et suivantes, qui restent la source de vérité.
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   char,
   customType,
+  date,
   integer,
   jsonb,
   numeric,
@@ -534,3 +536,30 @@ export const commerceTables = {
   shippingRate,
   quoteRequest,
 };
+
+export const paymentReconciliation = pgTable('payment_reconciliation', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  day: date('day').notNull(),
+  provider: text('provider').notNull(),
+  startedBy: uuid('started_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  lastRunAt: timestamp('last_run_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const paymentReconciliationLine = pgTable('payment_reconciliation_line', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  runId: uuid('run_id').notNull(),
+  reference: text('reference').notNull(),
+  kind: text('kind').notNull(),
+  currency: char('currency', { length: 3 }).notNull(),
+  orderId: uuid('order_id'),
+  internalMinor: bigint('internal_minor', { mode: 'number' }),
+  providerMinor: bigint('provider_minor', { mode: 'number' }),
+  differenceMinor: bigint('difference_minor', { mode: 'number' }).notNull(),
+  status: text('status').notNull(),
+  state: text('state').notNull().default('open'),
+  note: text('note'),
+  ownerId: uuid('owner_id'),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  resolvedBy: uuid('resolved_by'),
+});

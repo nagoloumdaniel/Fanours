@@ -65,7 +65,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     product: ['read', 'create', 'update', 'delete', 'export'],
     price_tier: ['read', 'create', 'update', 'delete', 'export', 'approve'],
     export: ['read', 'export'],
-    export_financial: ['read', 'export', 'approve'],
+    export_financial: ['read', 'update', 'export', 'approve'],
     refund: ['read', 'create', 'refund', 'approve'],
     admin_role: ['read', 'update', 'manage_roles', 'approve'],
     audit_log: ['read', 'export'],
@@ -93,9 +93,10 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read'],
   },
   finance_manager: {
+    audit_log: ['read', 'export'],
     order: ['read', 'export'],
     export: ['read', 'export'],
-    export_financial: ['read', 'export', 'approve'],
+    export_financial: ['read', 'update', 'export', 'approve'],
     refund: ['read', 'create', 'refund', 'approve'],
     price_tier: ['read'],
   },
@@ -106,6 +107,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     refund: ['read'],
   },
   compliance_manager: {
+    audit_log: ['read', 'export'],
     order_confidential: ['read'],
     // Elle confirme des commandes et valide leurs justificatifs.
     order: ['read'],
@@ -205,4 +207,5 @@ export const PRIVILEGED: readonly `${Resource}:${Action}`[] = deepFreeze([
   'customs_rule:approve',
   'business_account:approve',
   'business_document:read',
+  'audit_log:export',
 ]);
