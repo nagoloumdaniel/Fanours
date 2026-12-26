@@ -22,6 +22,7 @@ export const RATE_LIMITS = {
   contactEmail: { limit: 3, windowSeconds: 3600 },
   contactAll: { limit: 300, windowSeconds: 3600 },
   upload: { limit: 20, windowSeconds: 3600 },
+  media: { limit: 200, windowSeconds: 86_400 },
   admin: { limit: 300, windowSeconds: 60 },
 } as const;
 
