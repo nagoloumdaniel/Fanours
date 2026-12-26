@@ -1,4 +1,4 @@
-import { SHIPMENT_STATUSES } from '@fanours/domain';
+import { ORDER_STATUSES, SHIPMENT_STATUSES } from '@fanours/domain';
 import { SUPPORTED_LOCALES } from '@fanours/i18n';
 import { z } from 'zod';
 import { EXPORT_DOCUMENT_KINDS } from './export-documents.js';
@@ -70,7 +70,27 @@ const tracked = z.strictObject({
 /** Schéma non strict : il écarte le dossier d'export, réservé à l'équipe. */
 export const buyerShipment = z.strictObject({ shipment: z.object(tracked.shape).nullable() });
 
+export const board = z.strictObject({
+  orders: z.array(
+    z.strictObject({
+      orderId: z.uuid(),
+      number: z.string(),
+      status: z.enum(ORDER_STATUSES),
+      country: z.string(),
+      createdAt: z.iso.datetime(),
+      trackingNumber: z.string().nullable(),
+      shipmentStatus: z.enum(SHIPMENT_STATUSES).nullable(),
+    }),
+  ),
+});
+
 export const adminShipment = z.strictObject({
+  order: z.strictObject({
+    number: z.string(),
+    status: z.enum(ORDER_STATUSES),
+    country: z.string(),
+    incoterm: z.string(),
+  }),
   lines: z.array(
     z.strictObject({
       orderLineId: z.uuid(),

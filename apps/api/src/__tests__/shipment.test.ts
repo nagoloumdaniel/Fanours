@@ -33,6 +33,16 @@ const orderStatus = async (id: string) =>
     .rows[0]!.status;
 
 describe('expédition', () => {
+  it('liste les commandes à traiter, pour l’équipe seulement', async () => {
+    const { id, client } = await paidOrder(h, world, 'tableau');
+    const found = dataOf<{ orders: { orderId: string; shipmentStatus: string | null }[] }>(
+      await world.logistics.get('/v1/admin/shipments'),
+    );
+    expect(found.orders.find((row) => row.orderId === id)).toMatchObject({ shipmentStatus: null });
+    expect((await client.get('/v1/admin/shipments')).status).toBe(403);
+    expect((await view(id)).order).toMatchObject({ incoterm: 'DAP' });
+  });
+
   it('reste bloquée tant que le dossier est incomplet, et ne crée rien', async () => {
     const { id } = await paidOrder(h, world, 'bloquee');
     const body = await shipmentBody(world, id);

@@ -55,6 +55,7 @@ export async function classify(h: Harness, world: ShippingWorld, hsCode: string)
 }
 
 export interface ShipmentView {
+  readonly order: { readonly incoterm: string };
   readonly lines: readonly { readonly orderLineId: string; readonly quantity: number }[];
   readonly shipment: {
     readonly id: string;

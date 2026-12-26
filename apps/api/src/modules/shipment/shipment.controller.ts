@@ -115,10 +115,18 @@ export class ShipmentAdminController {
   }
 
   @RequirePermission('order', 'read')
+  @Get('shipments')
+  async board(@Req() request: Request) {
+    return reply(request, contract.board, { orders: await this.shipments.board() });
+  }
+
+  @RequirePermission('order', 'read')
   @Get('orders/:id/shipment')
   async detail(@Param('id') key: string, @Req() request: Request) {
-    const found = await this.shipments.view(idParam.parse(key));
-    return reply(request, contract.adminShipment, found);
+    const id = idParam.parse(key);
+    const found = await this.shipments.view(id);
+    const order = await this.shipments.summary(id);
+    return reply(request, contract.adminShipment, { order, ...found });
   }
 
   @RequirePermission('order', 'update')

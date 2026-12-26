@@ -77,6 +77,17 @@ function nextStep(from: OrderStatus, to: OrderStatus): string | null {
   return null;
 }
 
+const FULFILMENT: readonly OrderStatus[] = [
+  'paid',
+  'awaiting_review',
+  'confirmed',
+  'processing',
+  'shipped',
+  'in_transit',
+  'customs_action_required',
+  'delivered',
+];
+
 const ref = (id: string, kind: ExportDocumentKind, locale: Locale) =>
   `shipment:${id}:${kind}:${locale}`;
 
@@ -489,6 +500,41 @@ export class ShipmentService {
       },
       correlationId,
     );
+  }
+
+  /** Commandes à préparer ou en route, les plus anciennes en tête. */
+  async board() {
+    const rows = await this.deps.db
+      .select({
+        orderId: orders.id,
+        number: orders.number,
+        status: orders.status,
+        country: orders.destinationCountry,
+        createdAt: orders.createdAt,
+        trackingNumber: shipment.trackingNumber,
+        shipmentStatus: shipment.status,
+      })
+      .from(orders)
+      .leftJoin(shipment, eq(shipment.orderId, orders.id))
+      .where(inArray(orders.status, [...FULFILMENT]))
+      .orderBy(asc(orders.createdAt))
+      .limit(200);
+    return rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      shipmentStatus: row.shipmentStatus as ShipmentStatus | null,
+    }));
+  }
+
+  async summary(orderId: string) {
+    const [order] = await this.deps.db.select().from(orders).where(eq(orders.id, orderId));
+    if (!order) throw new ApiError('not_found');
+    return {
+      number: order.number,
+      status: order.status as OrderStatus,
+      country: order.destinationCountry,
+      incoterm: order.incoterm,
+    };
   }
 
   /** `userId` présent : la commande doit être à cette personne. */
