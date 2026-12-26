@@ -1,5 +1,12 @@
 import type { MessageKey } from '@fanours/i18n';
-import { Building2, ScrollText, TriangleAlert, Truck, type LucideIcon } from 'lucide-react';
+import {
+  Building2,
+  ScrollText,
+  ShoppingBag,
+  TriangleAlert,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react';
 
 export interface AdminSection {
   readonly path: string;
@@ -10,6 +17,7 @@ export interface AdminSection {
 
 /** Une section de plus = une ligne ici et sa page : le menu et l'accueil suivent. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
+  { path: 'admin/commandes', label: 'bo.nav.orders', icon: ShoppingBag, permission: 'order:read' },
   {
     path: 'admin/expeditions',
     label: 'admin.nav.shipments',

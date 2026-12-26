@@ -29,7 +29,7 @@ const useCustomer = () => useSession((found) => found.state === 'authenticated')
 const toneOf = (status: string) =>
   status === 'pending_payment' ? 'warning' : status === 'payment_failed' ? 'error' : 'neutral';
 
-function OrderStatus({ status }: { readonly status: string }) {
+export function OrderStatusPill({ status }: { readonly status: string }) {
   const { t } = useI18n();
   return (
     <StatusPill tone={toneOf(status)} label={t(`order.status.${status as 'pending_payment'}`)} />
@@ -101,7 +101,7 @@ export function OrdersPage() {
                 </h2>
                 <p className="m-0 text-sm text-muted">{date(order.createdAt)}</p>
               </div>
-              <OrderStatus status={order.status} />
+              <OrderStatusPill status={order.status} />
               <p className="m-0 font-semibold tabular-nums">
                 {money(order.totalMinor, order.currency)}
               </p>
@@ -193,7 +193,7 @@ export function OrderPage({ id }: { readonly id: string }) {
         </h1>
         <p className="m-0 text-sm text-muted">{date(data.createdAt)}</p>
         <div>
-          <OrderStatus status={data.status} />
+          <OrderStatusPill status={data.status} />
         </div>
         {data.status === 'pending_payment' && (
           <p className="m-0 rounded-md bg-surface-secondary px-3 py-2 text-sm">

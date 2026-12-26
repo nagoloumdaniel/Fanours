@@ -54,6 +54,8 @@ import { ReturnsAdminController, ReturnsController } from './modules/returns/ret
 import { ReturnsService } from './modules/returns/returns.service.js';
 import { SearchController } from './modules/search/search.controller.js';
 import { SearchService } from './modules/search/search.service.js';
+import { OrdersAdminController } from './modules/orders-admin/orders-admin.controller.js';
+import { OrdersAdminService } from './modules/orders-admin/orders-admin.service.js';
 import { AdminController } from './modules/rbac/admin.controller.js';
 import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
@@ -97,6 +99,7 @@ export class AppModule {
         ShipmentAdminController,
         ReturnsController,
         ReturnsAdminController,
+        OrdersAdminController,
       ],
       providers: [
         { provide: DEPS, useValue: deps },
@@ -126,6 +129,7 @@ export class AppModule {
         ShipmentService,
         OrderDocumentsService,
         ReturnsService,
+        OrdersAdminService,
       ],
     };
   }
