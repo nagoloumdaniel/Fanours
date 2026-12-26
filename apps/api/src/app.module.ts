@@ -30,6 +30,7 @@ import { ContentAdminController, ContentController } from './modules/content/con
 import { CouponsAdminController, CouponsController } from './modules/coupons/coupons.controller.js';
 import { CouponsService } from './modules/coupons/coupons.service.js';
 import { FxAdminController, FxController, FxService } from './modules/fx/fx.js';
+import { AccountController } from './modules/account/account.controller.js';
 import { MfaController } from './modules/mfa/mfa.controller.js';
 import { MfaService } from './modules/mfa/mfa.service.js';
 import {
@@ -81,6 +82,7 @@ export class AppModule {
       controllers: [
         AuthController,
         MfaController,
+        AccountController,
         AdminController,
         CatalogController,
         CatalogAdminController,

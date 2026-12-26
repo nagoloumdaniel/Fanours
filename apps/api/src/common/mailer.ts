@@ -5,7 +5,9 @@ export type MailKind =
   | 'email_verification'
   | 'password_reset'
   | 'account_exists'
-  | 'password_changed';
+  | 'password_changed'
+  | 'email_change'
+  | 'email_changed';
 
 export interface MailMessage {
   readonly kind: MailKind;
@@ -24,6 +26,8 @@ const KEYS = {
   password_reset: { name: 'reset', path: 'reset-password' },
   account_exists: { name: 'exists', path: null },
   password_changed: { name: 'changed', path: null },
+  email_change: { name: 'emailChange', path: 'account/email' },
+  email_changed: { name: 'emailChanged', path: null },
 } as const;
 
 export function composeMail(

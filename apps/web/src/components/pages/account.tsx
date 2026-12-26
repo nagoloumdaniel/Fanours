@@ -8,6 +8,8 @@ import { api } from '@/lib/api';
 import { useSubmit } from '@/lib/forms';
 import { pathFor } from '@/lib/locale';
 import { useSession } from '@/lib/session';
+import { useResource } from '@/lib/shop';
+import { Failed, Loading } from '../shop/states';
 import { FormError } from '../auth/parts';
 
 export function AccountPage() {
@@ -65,7 +67,17 @@ export function AccountPage() {
           </dd>
         </div>
       </dl>
+      <Overview />
       <nav aria-label={t('account.title')} className="flex flex-wrap gap-3">
+        <Link href={pathFor(locale, 'account/security')} className={buttonClass('secondary')}>
+          {t('account.security')}
+        </Link>
+        <Link href={pathFor(locale, 'account/preferences')} className={buttonClass('secondary')}>
+          {t('account.preferences')}
+        </Link>
+        <Link href={pathFor(locale, 'account/data')} className={buttonClass('secondary')}>
+          {t('account.data')}
+        </Link>
         <Link href={pathFor(locale, 'commandes')} className={buttonClass('secondary')}>
           {t('orders.title')}
         </Link>
@@ -103,5 +115,25 @@ export function AccountPage() {
         </Button>
       </div>
     </div>
+  );
+}
+
+const COUNTS = ['openOrders', 'awaitingPayment', 'activeQuotes', 'invoices'] as const;
+
+function Overview() {
+  const { t } = useI18n();
+  const found = useResource<Record<(typeof COUNTS)[number], number>>('account/overview');
+  if (found.code) return <Failed code={found.code} onRetry={found.reload} />;
+  if (!found.data) return <Loading />;
+  const counts = found.data;
+  return (
+    <dl className="m-0 grid grid-cols-2 gap-3">
+      {COUNTS.map((key) => (
+        <div key={key} className="rounded-2xl border border-line bg-surface p-4">
+          <dt className="text-sm text-muted">{t(`account.count.${key}`)}</dt>
+          <dd className="m-0 text-2xl font-semibold tabular-nums">{counts[key]}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
