@@ -69,6 +69,7 @@ import { ApprovalService } from './modules/rbac/approval.service.js';
 import { RbacGuard } from './modules/rbac/rbac.guard.js';
 import { RbacService } from './modules/rbac/rbac.service.js';
 
+import { AnalyticsController } from './modules/analytics/analytics.controller.js';
 import { AuditController } from './modules/audit/audit.controller.js';
 import { CustomersController } from './modules/customers/customers.controller.js';
 import { FinanceController } from './modules/finance/finance.controller.js';
@@ -118,6 +119,7 @@ export class AppModule {
         MediaController,
         StockAdminController,
         AuditController,
+        AnalyticsController,
         CustomersController,
         FinanceController,
         LogisticsController,

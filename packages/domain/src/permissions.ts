@@ -31,6 +31,8 @@ export const RESOURCES = [
   'stock',
   'content_page',
   'support_ticket',
+  /** Agrégats de la vue globale, sans donnée personnelle. */
+  'analytics',
 ] as const;
 
 export type Resource = (typeof RESOURCES)[number];
@@ -62,6 +64,7 @@ function deepFreeze<T extends object>(value: T): Readonly<T> {
 
 export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
   super_admin: {
+    analytics: ['read'],
     order_confidential: ['read'],
     order: ['read', 'create', 'update', 'delete', 'export'],
     product: ['read', 'create', 'update', 'delete', 'export'],
@@ -86,6 +89,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     stock: ['read', 'update'],
   },
   order_manager: {
+    analytics: ['read'],
     support_ticket: ['read', 'update'],
     order_confidential: ['read'],
     order: ['read', 'create', 'update', 'export'],
@@ -98,6 +102,7 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read'],
   },
   finance_manager: {
+    analytics: ['read'],
     support_ticket: ['read'],
     audit_log: ['read', 'export'],
     order: ['read', 'export'],
@@ -126,11 +131,13 @@ export const PERMISSIONS: PermissionTable = deepFreeze<PermissionTable>({
     business_account: ['read', 'update', 'approve'],
   },
   marketing_manager: {
+    analytics: ['read'],
     content_page: ['read', 'create', 'update', 'delete'],
     product: ['read', 'update'],
     business_account: ['read'],
   },
   analyst_readonly: {
+    analytics: ['read'],
     content_page: ['read'],
     order: ['read'],
     product: ['read'],

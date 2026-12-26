@@ -2,6 +2,7 @@ import type { MessageKey } from '@fanours/i18n';
 import {
   Barcode,
   Building2,
+  ChartLine,
   FileText,
   Globe,
   History,
@@ -32,6 +33,7 @@ export interface AdminSection {
 
 /** Une section de plus = une ligne ici et sa page : le menu et l'accueil suivent. */
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
+  { path: 'admin/analytics', label: 'kpi.nav', icon: ChartLine, permission: 'analytics:read' },
   { path: 'admin/commandes', label: 'bo.nav.orders', icon: ShoppingBag, permission: 'order:read' },
   {
     path: 'admin/support',

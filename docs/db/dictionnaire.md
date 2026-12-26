@@ -168,7 +168,7 @@ Autorisation accordée à un rôle. Une ligne par triplet.
 |---|---|---|---|---|---|---|---|
 | `code` | text | oui | PK | aucun | seed | interne | `role_code:resource:action` |
 | `role_code` | text | oui | non | aucun | seed | interne | Rôle, clé étrangère vers `role` |
-| `resource` | text | oui | non | aucun | seed | interne | 1 des 13 ressources |
+| `resource` | text | oui | non | aucun | seed | interne | 1 des ressources de `RESOURCES` (dont `analytics`, lecture des indicateurs, migration 0043) |
 | `action` | text | oui | non | aucun | seed | interne | 1 des 8 actions |
 | `created_at` | timestamptz | oui | non | `now()` | base | interne | Date de création |
 

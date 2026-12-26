@@ -20,3 +20,4 @@ export { THEME_SCRIPT, THEME_STORAGE_KEY, type ThemePreference } from './theme-s
 export * from './components/CostEstimatePanel.js';
 export * from './components/QuoteRevisionDiff.js';
 export * from './components/TrackingTimeline.js';
+export * from './components/TrendChart.js';
