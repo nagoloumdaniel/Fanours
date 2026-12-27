@@ -36,8 +36,9 @@ describe('champs sensibles d’un produit', () => {
       expect(await patch(who, { salesModes: ['retail'] })).toBe(403);
       expect(await patch(who, { moq: 1 }, true)).toBe(403);
     }
-    expect(await patch(catalog, { moq: 12, orderMultiple: 6 })).toBe(200);
-    expect(await patch(catalog, { moq: 6 }, true)).toBe(200);
+    // Qui gère les prix ne change plus seul le minimum : voir minimum-order.test.ts.
+    expect(await patch(catalog, { moq: 12 })).toBe(409);
+    expect(await patch(catalog, { moq: 6, orderMultiple: 6 })).toBe(200);
   });
 
   it('laisse le code HS à la conformité et au catalogue, pas au marketing', async () => {

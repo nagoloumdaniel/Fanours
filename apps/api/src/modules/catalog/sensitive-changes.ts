@@ -17,8 +17,39 @@ const CUSTOMS_FIELDS = [
   'originCountry',
 ] as const;
 
-async function onSale(tx: Transaction, productId: string) {
+interface Minimum {
+  readonly moq: number;
+  readonly orderMultiple: number;
+}
+/** Valeurs propres d'une variante ; `null` = celle du produit. */
+interface Own {
+  readonly moq: number | null;
+  readonly orderMultiple: number | null;
+}
+const INHERITED: Own = { moq: null, orderMultiple: null };
+/** Champs reçus : absents, ils ne changent rien. */
+interface Next {
+  readonly moq?: number | null | undefined;
+  readonly orderMultiple?: number | null | undefined;
+}
+
+/**
+ * Le minimum enregistré et la première quantité réellement commandable : changer
+ * l'un ou l'autre demande une seconde personne, comme un prix.
+ */
+function minimum(base: Minimum, own: Own): string {
+  const moq = own.moq ?? base.moq;
+  const multiple = own.orderMultiple ?? base.orderMultiple;
+  return `${moq}:${Math.ceil(moq / multiple) * multiple}`;
+}
+
+async function lockProduct(tx: Transaction, productId: string) {
   const [item] = await tx.select().from(product).where(eq(product.id, productId)).for('update');
+  return item;
+}
+
+async function onSale(tx: Transaction, productId: string) {
+  const item = await lockProduct(tx, productId);
   if (!item) return null;
   const [tier] = await tx
     .select({ id: priceTier.id })
@@ -32,10 +63,38 @@ async function onSale(tx: Transaction, productId: string) {
 export async function assertFreeProductChange(
   tx: Transaction,
   productId: string,
-  input: Readonly<Record<string, unknown>>,
+  input: Readonly<Record<string, unknown>> & Next,
 ): Promise<void> {
   const item = await onSale(tx, productId);
   if (item && CUSTOMS_FIELDS.some((f) => input[f] !== undefined && input[f] !== item[f])) {
+    throw new ApiError('approval_required');
+  }
+  if (input.moq === undefined && input.orderMultiple === undefined) return;
+  const current = await lockProduct(tx, productId);
+  if (!current) return;
+  const next = {
+    moq: input.moq ?? current.moq,
+    orderMultiple: input.orderMultiple ?? current.orderMultiple,
+  };
+  const variants = await tx
+    .select()
+    .from(productVariant)
+    .where(eq(productVariant.productId, productId));
+  // Une variante qui hérite d'une des deux valeurs voit aussi son minimum changer.
+  if ([INHERITED, ...variants].some((own) => minimum(current, own) !== minimum(next, own))) {
+    throw new ApiError('approval_required');
+  }
+}
+
+/** Une variante neuve ne fixe pas seule un minimum différent de celui du produit. */
+export async function assertFreeNewVariant(
+  tx: Transaction,
+  productId: string,
+  input: Next,
+): Promise<void> {
+  const item = await lockProduct(tx, productId);
+  const own = { moq: input.moq ?? null, orderMultiple: input.orderMultiple ?? null };
+  if (item && minimum(item, INHERITED) !== minimum(item, own)) {
     throw new ApiError('approval_required');
   }
 }
@@ -44,14 +103,26 @@ export async function assertFreeVariantChange(
   tx: Transaction,
   productId: string,
   variantId: string,
-  input: { readonly weightG?: number | null | undefined },
+  input: { readonly weightG?: number | null | undefined } & Next,
 ): Promise<void> {
-  if (input.weightG === undefined || !(await onSale(tx, productId))) return;
+  const item = await lockProduct(tx, productId);
   const [variant] = await tx
-    .select({ weightG: productVariant.weightG })
+    .select()
     .from(productVariant)
     .where(and(eq(productVariant.id, variantId), eq(productVariant.productId, productId)));
-  if (variant && variant.weightG !== input.weightG) throw new ApiError('approval_required');
+  if (!item || !variant) return;
+  const next = {
+    moq: input.moq === undefined ? variant.moq : input.moq,
+    orderMultiple: input.orderMultiple === undefined ? variant.orderMultiple : input.orderMultiple,
+  };
+  if (minimum(item, variant) !== minimum(item, next)) throw new ApiError('approval_required');
+  if (
+    input.weightG !== undefined &&
+    variant.weightG !== input.weightG &&
+    (await onSale(tx, productId))
+  ) {
+    throw new ApiError('approval_required');
+  }
 }
 
 /** Saisir ou ajouter reste libre ; remplacer un code validé ou lever une restriction, non. */

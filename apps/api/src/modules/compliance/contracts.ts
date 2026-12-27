@@ -135,12 +135,17 @@ export const productChange = z.discriminatedUnion('target', [
     productId: z.uuid(),
     input: productComplianceInput,
   }),
-  z.strictObject({ target: z.literal('product'), productId: z.uuid(), input: productUpdate }),
+  // Minimum et multiple suivent le circuit des prix (`price-changes`), pas celui de la douane.
+  z.strictObject({
+    target: z.literal('product'),
+    productId: z.uuid(),
+    input: productUpdate.omit({ moq: true, orderMultiple: true }),
+  }),
   z.strictObject({
     target: z.literal('variant'),
     productId: z.uuid(),
     variantId: z.uuid(),
-    input: variantUpdate,
+    input: variantUpdate.omit({ moq: true, orderMultiple: true }),
   }),
 ]);
 

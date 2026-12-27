@@ -185,6 +185,28 @@ export class PricingService {
     return rows.map((row) => row.id).sort();
   }
 
+  /** Minimum et multiple enregistrés ; la ligne du produit reste verrouillée jusqu'au commit. */
+  async orderMinimum(
+    scope: { productId: string; variantId: string | null },
+    db: Database | Transaction = this.deps.db,
+  ): Promise<{ moq: number | null; orderMultiple: number | null }> {
+    const [item] = await db
+      .select({ moq: product.moq, orderMultiple: product.orderMultiple })
+      .from(product)
+      .where(eq(product.id, scope.productId))
+      .for('update');
+    if (!item) throw new ApiError('not_found');
+    if (scope.variantId === null) return item;
+    const [variant] = await db
+      .select({ moq: productVariant.moq, orderMultiple: productVariant.orderMultiple })
+      .from(productVariant)
+      .where(
+        and(eq(productVariant.id, scope.variantId), eq(productVariant.productId, scope.productId)),
+      );
+    if (!variant) throw new ApiError('not_found');
+    return variant;
+  }
+
   /** Ni le demandeur ni l'approbateur ne fixent leur propre prix. */
   private async assertNotBeneficiary(
     tx: Transaction,
@@ -230,6 +252,23 @@ export class PricingService {
         .returning({ productId: customerPriceRule.productId });
       if (!ended) throw new ApiError('not_found');
       productId = ended.productId;
+    } else if (change.action === 'set_order_minimum') {
+      productId = change.productId;
+      const now = await this.orderMinimum(change, tx);
+      const { expected, moq, orderMultiple, variantId } = change;
+      // Une valeur changée depuis la demande ne doit pas être écrasée.
+      if (now.moq !== expected?.moq || now.orderMultiple !== expected.orderMultiple) {
+        throw new ApiError('conflict');
+      }
+      before = now;
+      if (variantId === null) {
+        await this.catalog.updateProduct(tx, productId, {
+          moq: moq!,
+          orderMultiple: orderMultiple!,
+        });
+      } else {
+        await this.catalog.updateVariant(tx, productId, variantId, { moq, orderMultiple });
+      }
     } else if (change.action === 'customer_rule') {
       productId = change.productId;
       const code = change.currency;
@@ -295,7 +334,7 @@ export class PricingService {
       idempotencyKey: `price:${approvalId}`,
     });
     await writeAudit(tx, {
-      action: 'price.changed',
+      action: change.action === 'set_order_minimum' ? 'product.minimum_changed' : 'price.changed',
       objectType: 'product',
       objectId: productId,
       actorId: context.actorId,

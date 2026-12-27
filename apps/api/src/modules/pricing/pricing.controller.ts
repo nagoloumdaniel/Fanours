@@ -93,6 +93,8 @@ export class PriceChangeController {
     let change = contract.priceChange.parse(body);
     if (change.action === 'replace_tiers') {
       change = { ...change, expectedTierIds: await this.pricing.openTierIds(change) };
+    } else if (change.action === 'set_order_minimum') {
+      change = { ...change, expected: await this.pricing.orderMinimum(change) };
     }
     const created = await this.approvals.request(
       authOf(request),

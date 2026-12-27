@@ -423,11 +423,14 @@ export function PriceApprovals({ onDone }: { readonly onDone: () => void }) {
         found.reload();
         onDone();
       }}
-      changes={(found.data ?? []).map((entry) => ({
-        ...entry,
-        title: entry.change.code ?? t('bo.customers.prices'),
-        details: [entry.change.action],
-      }))}
+      // Un minimum de commande s'approuve sur la fiche produit, où ses valeurs sont lisibles.
+      changes={(found.data ?? [])
+        .filter((entry) => entry.change.action !== 'set_order_minimum')
+        .map((entry) => ({
+          ...entry,
+          title: entry.change.code ?? t('bo.customers.prices'),
+          details: [entry.change.action],
+        }))}
     />
   );
 }

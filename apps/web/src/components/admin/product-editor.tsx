@@ -109,6 +109,9 @@ export function ProductEditorPage({ id }: { readonly id: string }) {
   const found = useResource<Product>(`admin/products/${id}`);
   const data = found.data;
   const publish = useSave({ conflict: 'bo.product.publishHint' });
+  const pending = useResource<PendingRequest[]>(
+    can('price_tier:read') ? 'admin/price-changes' : null,
+  );
 
   if (found.code) return <Failed code={found.code} onRetry={found.reload} />;
   if (!data) return <Loading />;
@@ -157,11 +160,26 @@ export function ProductEditorPage({ id }: { readonly id: string }) {
         </Section>
       )}
 
-      <GeneralForm key={data.id} product={data} onSaved={found.reload} />
+      <GeneralForm
+        key={data.id}
+        product={data}
+        minimumPending={pending.data?.some(
+          (row) => row.change.productId === id && row.change.action === 'set_order_minimum',
+        )}
+        onSaved={() => {
+          found.reload();
+          pending.reload();
+        }}
+      />
       <Translations product={data} onSaved={found.reload} />
       <Variants product={data} onSaved={found.reload} />
       <Images product={data} onSaved={found.reload} />
-      <Prices product={data} onSaved={found.reload} />
+      <Prices
+        product={data}
+        pending={pending.data ?? []}
+        reloadPending={pending.reload}
+        onSaved={found.reload}
+      />
     </div>
   );
 }
@@ -174,9 +192,11 @@ interface Part {
 function GeneralForm({
   product,
   onSaved,
+  minimumPending,
 }: {
   readonly product?: Product;
   readonly onSaved?: () => void;
+  readonly minimumPending?: boolean | undefined;
 }) {
   const { locale, t } = useI18n();
   const router = useRouter();
@@ -222,11 +242,31 @@ function GeneralForm({
 
   const save = form.submit(async () => {
     if (product) {
+      const { moq, orderMultiple, ...rest } = payload();
       await api(`admin/products/${product.id}`, {
         method: 'PATCH',
-        body: payload(),
+        body: rest,
         csrf: csrfToken,
       });
+      // Le minimum part en demande : une seconde personne l'approuve, comme un prix.
+      if (moq !== undefined || orderMultiple !== undefined) {
+        await api('admin/price-changes', {
+          body: {
+            action: 'set_order_minimum',
+            productId: product.id,
+            variantId: null,
+            moq: moq ?? product.moq,
+            orderMultiple: orderMultiple ?? product.orderMultiple,
+          },
+          csrf: csrfToken,
+        });
+        // La fiche montre toujours la valeur en vigueur.
+        setValues((current) => ({
+          ...current,
+          moq: String(product.moq),
+          orderMultiple: String(product.orderMultiple),
+        }));
+      }
       onSaved?.();
       return;
     }
@@ -289,6 +329,11 @@ function GeneralForm({
             onChange={set('hsCode')}
           />
         </div>
+        {product && (
+          <p role="status" className="m-0 text-sm text-muted">
+            {t(minimumPending ? 'bo.product.minimumPending' : 'bo.product.minimumHint')}
+          </p>
+        )}
         <div className="flex flex-wrap gap-4">
           {(['wholesale', 'retail'] as const).map((mode) => (
             <Checkbox
@@ -546,26 +591,58 @@ interface PriceChange {
   readonly channel?: Channel;
   readonly currency?: string;
   readonly tiers?: readonly { minQty: number; unitAmountMinor: number }[];
+  readonly variantId?: string | null;
+  readonly moq?: number | null;
+  readonly orderMultiple?: number | null;
 }
 
-function Prices({ product, onSaved }: Part) {
+interface PendingRequest {
+  readonly id: string;
+  readonly status: string;
+  readonly requestedBy: string;
+  readonly change: PriceChange;
+}
+
+function Prices({
+  product,
+  onSaved,
+  pending,
+  reloadPending,
+}: Part & {
+  readonly pending: readonly PendingRequest[];
+  readonly reloadPending: () => void;
+}) {
   const { t } = useI18n();
   const { money } = useFormats();
   const { can } = useStaff();
   const readable = can('price_tier:read');
-  const pending = useResource<
-    { id: string; status: string; requestedBy: string; change: PriceChange }[]
-  >(readable ? 'admin/price-changes' : null);
-  const mine: PendingChange[] = (pending.data ?? [])
-    .filter((row) => row.change.productId === product.id && row.change.tiers)
+  const variantSku = (id: string | null | undefined) =>
+    product.variants.find((variant) => variant.id === id)?.sku ?? product.sku;
+  const value = (n: number | null | undefined) => n ?? '—';
+  const mine: PendingChange[] = pending
+    .filter(
+      (row) =>
+        row.change.productId === product.id &&
+        (row.change.tiers || row.change.action === 'set_order_minimum'),
+    )
     .map((row) => ({
       id: row.id,
       status: row.status,
       requestedBy: row.requestedBy,
-      title: `${t(`bo.product.${row.change.channel!}`)} · ${row.change.currency!}`,
-      details: row.change.tiers!.map(
-        (tier) => `≥ ${tier.minQty} : ${money(tier.unitAmountMinor, row.change.currency!)}`,
-      ),
+      ...(row.change.tiers
+        ? {
+            title: `${t(`bo.product.${row.change.channel!}`)} · ${row.change.currency!}`,
+            details: row.change.tiers.map(
+              (tier) => `≥ ${tier.minQty} : ${money(tier.unitAmountMinor, row.change.currency!)}`,
+            ),
+          }
+        : {
+            title: `${t('bo.product.moq')} · ${variantSku(row.change.variantId)}`,
+            details: [
+              `${t('bo.product.moq')} : ${value(row.change.moq)}`,
+              `${t('bo.product.multiple')} : ${value(row.change.orderMultiple)}`,
+            ],
+          }),
     }));
 
   return (
@@ -582,7 +659,7 @@ function Prices({ product, onSaved }: Part) {
           ))}
         </ul>
       )}
-      {can('price_tier:create') && <PriceForm product={product} onSaved={pending.reload} />}
+      {can('price_tier:create') && <PriceForm product={product} onSaved={reloadPending} />}
       {readable && (
         <FourEyes
           title="bo.product.priceApprovals"
@@ -591,7 +668,7 @@ function Prices({ product, onSaved }: Part) {
           canApprove={can('price_tier:approve')}
           canExecute={can('price_tier:update')}
           onDone={() => {
-            pending.reload();
+            reloadPending();
             onSaved();
           }}
         />
