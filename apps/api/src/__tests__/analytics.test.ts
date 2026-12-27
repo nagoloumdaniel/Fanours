@@ -93,6 +93,30 @@ describe('vue globale', () => {
     });
   });
 
+  it('donne au marketing les nombres et les taux, sans aucun montant', async () => {
+    const marketing = await staff(h, 'mkt-kpi@example.test', 'marketing_manager');
+    for (const extra of ['', '&currency=EUR', `&category=${randomUUID()}`]) {
+      const data = dataOf<Overview>(
+        await marketing.get(`/v1/admin/analytics/overview?from=${today}&to=${today}${extra}`),
+      );
+      const amounts = [
+        'gross_revenue',
+        'refunded_amount',
+        'net_revenue',
+        'cash_received',
+        'average_order_value',
+      ];
+      expect(data.values.filter((v) => amounts.includes(v.key))).toEqual([]);
+      expect(of(data, 'orders_created')).toHaveLength(1);
+    }
+    const reply = await marketing.get(`/v1/admin/analytics/series?from=${today}&to=${today}`);
+    expect(dataOf(reply)).toMatchObject({
+      grossRevenue: null,
+      cashReceived: null,
+      ordersCreated: [4],
+    });
+  });
+
   it('refuse un rôle sans le droit et une période de plus d’un an', async () => {
     const path = `/v1/admin/analytics/overview?from=${today}&to=${today}`;
     expect((await catalog.get(path)).status).toBe(403);
