@@ -49,7 +49,7 @@ Un fichier infecté laisse une entrée `upload.infected` dans le journal d'audit
 
 ### Mise en place
 
-1. Lancez l'image officielle `clamav/clamav:1.4` à côté de l'API.
+1. Lancez l'image officielle `clamav/clamav:1.4` à côté de l'API, avec `CLAMD_CONF_AlertExceedsMax=yes`. Sans ce réglage, `clamd` déclare sain un fichier analysé en partie seulement.
 2. Montez un volume persistant sur `/var/lib/clamav` (bases de signatures).
 3. Laissez une sortie réseau vers les miroirs ClamAV : `freshclam` met les bases à jour.
 4. Utilisez `clamdcheck.sh` comme sonde. Comptez plusieurs minutes avant le premier succès.

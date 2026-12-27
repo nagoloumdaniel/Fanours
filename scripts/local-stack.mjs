@@ -106,6 +106,8 @@ export function startAntivirus(name, port) {
   ensureContainer(name, 'clamav/clamav:1.4', {
     port,
     containerPort: 3310,
+    // Un fichier qui dépasse une limite d'analyse est signalé, pas déclaré sain.
+    env: { CLAMD_CONF_AlertExceedsMax: 'yes' },
     // Les bases de signatures survivent au conteneur.
     args: ['-v', `${name}:/var/lib/clamav`],
   });
