@@ -98,6 +98,19 @@ export async function startDatabases(prefix, env, ports) {
   return { postgresPort, redisPort };
 }
 
+/**
+ * Antivirus facultatif (environ 3 Gio de mémoire). Sans attente : tant que clamd
+ * charge ses bases, l'API refuse les dépôts.
+ */
+export function startAntivirus(name, port) {
+  ensureContainer(name, 'clamav/clamav:1.4', {
+    port,
+    containerPort: 3310,
+    // Les bases de signatures survivent au conteneur.
+    args: ['-v', `${name}:/var/lib/clamav`],
+  });
+}
+
 export function run(command, args, env) {
   return spawn(command, args, { cwd: root, env, stdio: 'inherit' });
 }
