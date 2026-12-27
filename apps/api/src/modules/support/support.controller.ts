@@ -151,7 +151,7 @@ export class SupportController {
       buyer === actor.userId ||
       ticket!.accountId === actor.userId ||
       ticket!.contactEmail === actor.email.toLowerCase();
-    const notes = !own && (!found.orderId || (await this.rbac.seesConfidential(actor)));
+    const notes = !own && (!found.orderId || (await this.rbac.seesCaseNotes(actor)));
     return reply(request, detail, {
       ...found,
       closingReason: ticket!.closingReason,
