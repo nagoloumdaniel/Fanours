@@ -89,7 +89,13 @@ export const priceChange = z.discriminatedUnion('action', [
       orderMultiple: quantity.nullable(),
       /** Valeurs à la demande : posées par le serveur, jamais reprises du navigateur. */
       expected: z
-        .strictObject({ moq: quantity.nullable(), orderMultiple: quantity.nullable() })
+        .strictObject({
+          moq: quantity.nullable(),
+          orderMultiple: quantity.nullable(),
+          /** Pour une variante : les valeurs du produit, dont elle hérite. */
+          productMoq: quantity.optional(),
+          productOrderMultiple: quantity.optional(),
+        })
         .optional(),
     })
     .refine((c) => c.variantId !== null || (c.moq !== null && c.orderMultiple !== null)),

@@ -86,4 +86,12 @@ describe('minimum de commande', () => {
     expect((await step(author, second, 'execute')).status).toBe(409);
     expect((await stored()).moq).toBe(30);
   });
+
+  it('refuse une variante dont le produit a changé depuis la demande', async () => {
+    const id = idOf(await ask(27, null, item.variantId));
+    await step(approver, id, 'approve');
+    // Libre car aucun minimum commandable ne bouge, mais la demande en dépend.
+    expect((await patch({ orderMultiple: 3 })).status).toBe(200);
+    expect((await step(author, id, 'execute')).status).toBe(409);
+  });
 });

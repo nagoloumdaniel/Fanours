@@ -189,7 +189,12 @@ export class PricingService {
   async orderMinimum(
     scope: { productId: string; variantId: string | null },
     db: Database | Transaction = this.deps.db,
-  ): Promise<{ moq: number | null; orderMultiple: number | null }> {
+  ): Promise<{
+    moq: number | null;
+    orderMultiple: number | null;
+    productMoq?: number;
+    productOrderMultiple?: number;
+  }> {
     const [item] = await db
       .select({ moq: product.moq, orderMultiple: product.orderMultiple })
       .from(product)
@@ -204,7 +209,7 @@ export class PricingService {
         and(eq(productVariant.id, scope.variantId), eq(productVariant.productId, scope.productId)),
       );
     if (!variant) throw new ApiError('not_found');
-    return variant;
+    return { ...variant, productMoq: item.moq, productOrderMultiple: item.orderMultiple };
   }
 
   /** Ni le demandeur ni l'approbateur ne fixent leur propre prix. */
@@ -257,10 +262,15 @@ export class PricingService {
       const now = await this.orderMinimum(change, tx);
       const { expected, moq, orderMultiple, variantId } = change;
       // Une valeur changée depuis la demande ne doit pas être écrasée.
-      if (now.moq !== expected?.moq || now.orderMultiple !== expected.orderMultiple) {
+      if (
+        now.moq !== expected?.moq ||
+        now.orderMultiple !== expected.orderMultiple ||
+        now.productMoq !== expected.productMoq ||
+        now.productOrderMultiple !== expected.productOrderMultiple
+      ) {
         throw new ApiError('conflict');
       }
-      before = now;
+      before = { moq: now.moq, orderMultiple: now.orderMultiple };
       if (variantId === null) {
         await this.catalog.updateProduct(tx, productId, {
           moq: moq!,
