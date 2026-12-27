@@ -185,9 +185,19 @@ export const backOffice = {
     '已提交，等待另一人审批。',
   ],
   'bo.product.priceApprovals': [
-    'Changements de prix en attente',
-    'Pending price changes',
-    '待审批的价格变更',
+    'Changements de prix et de minimum en attente',
+    'Pending price and minimum changes',
+    '待审批的价格和起订量变更',
+  ],
+  'bo.product.minimumHint': [
+    'Le minimum, le multiple et les canaux de vente changent après l’accord d’une seconde personne.',
+    'A second person approves changes to the minimum, the multiple and the sales channels.',
+    '起订量、订购倍数和销售渠道的变更需第二人审批。',
+  ],
+  'bo.product.minimumPending': [
+    'Un changement de minimum ou de canal attend une seconde personne.',
+    'A minimum or channel change awaits a second person.',
+    '起订量或销售渠道变更正在等待第二人审批。',
   ],
   'bo.image.choose': [
     'Image (JPEG, PNG ou WebP, 10 Mo au plus)',

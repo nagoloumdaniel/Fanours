@@ -12,11 +12,20 @@ import type { SessionContext } from '../auth/sessions.js';
 export class RbacService {
   constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
 
-  /** `ressource:action` présents en base pour ces rôles. */
   async seesConfidential(context: SessionContext): Promise<boolean> {
     return (await this.permissionsOf(context)).has('order_confidential:read');
   }
 
+  /**
+   * Notes internes d'un ticket ou d'un litige : qui traite les tickets les lit, sans
+   * recevoir les adresses, l'identifiant fiscal ni les notes de commande.
+   */
+  async seesCaseNotes(context: SessionContext): Promise<boolean> {
+    const held = await this.permissionsOf(context);
+    return held.has('order_confidential:read') || held.has('support_ticket:update');
+  }
+
+  /** `ressource:action` présents en base pour ces rôles. */
   async permissionsOf(context: SessionContext): Promise<Set<string>> {
     if (context.roles.length === 0) return new Set();
     const rows = await this.deps.db

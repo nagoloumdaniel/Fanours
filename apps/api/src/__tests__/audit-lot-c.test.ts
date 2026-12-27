@@ -65,14 +65,19 @@ const messagesSeenBy = async (who: Client) =>
   ).messages;
 
 describe('notes internes (M1) et réponses tracées (F6)', () => {
-  it('écrit la note, la cache sans le droit confidentiel, la montre avec', async () => {
+  it('écrit la note, la montre à qui traite les tickets, sans ouvrir le reste', async () => {
     const note = { body: 'Acheteur à surveiller', internal: true };
     expect((await agent.post(`/v1/admin/support/tickets/${ticket}/replies`, note)).status).toBe(
       200,
     );
     expect(await audits('dispute.replied')).toBe(1);
-    expect(await messagesSeenBy(agent)).toEqual([]);
+    expect(await messagesSeenBy(agent)).toHaveLength(1);
     expect(await messagesSeenBy(manager)).toHaveLength(1);
+    const listed = dataOf<{ messages: unknown[] }[]>(await agent.get('/v1/admin/disputes'));
+    expect(listed[0]!.messages).toHaveLength(1);
+    // Ni adresse, ni identifiant fiscal, ni notes de commande.
+    const order = dataOf<{ confidential: unknown }>(await agent.get(`/v1/admin/orders/${orderId}`));
+    expect(order.confidential).toBeNull();
   });
 
   it('la cache à un membre de l’équipe sur sa propre commande', async () => {
@@ -119,7 +124,7 @@ describe('son propre dossier après un changement d’adresse (M1)', () => {
 });
 
 describe('contact public (F1)', () => {
-  it('répond pareil au plafond, sans rien écrire', async () => {
+  it('écrit le message quel que soit le nombre de dossiers ouverts, et refuse à voix haute', async () => {
     const send = () =>
       new Client(h).post('/v1/contact', {
         email: 'cible@example.test',
@@ -135,8 +140,11 @@ describe('contact public (F1)', () => {
     const count = async () =>
       (await h.owner.query<{ n: number }>('SELECT count(*)::int AS n FROM dispute')).rows[0]!.n;
     const before = await count();
-    expect((await send()).status).toBe(202);
-    expect(await count()).toBe(before);
+    for (let sent = 0; sent < 3; sent += 1) expect((await send()).status).toBe(202);
+    expect(await count()).toBe(before + 3);
+    // Limite par e-mail : réponse visible, identique pour toute adresse.
+    expect((await send()).status).toBe(429);
+    expect(await count()).toBe(before + 3);
   });
 });
 

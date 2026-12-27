@@ -22,7 +22,11 @@ import { RequirePermission } from '../rbac/rbac.guard.js';
 import { RbacService } from '../rbac/rbac.service.js';
 import { CatalogService } from './catalog.service.js';
 import * as contract from './contracts.js';
-import { assertFreeProductChange, assertFreeVariantChange } from './sensitive-changes.js';
+import {
+  assertFreeNewVariant,
+  assertFreeProductChange,
+  assertFreeVariantChange,
+} from './sensitive-changes.js';
 
 const id = (value: string) => contract.idParam.parse(value);
 
@@ -171,9 +175,10 @@ export class CatalogAdminController {
   createVariant(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
     const productId = id(key);
     const input = contract.variantCreate.parse(body);
-    return this.write(request, 'variant.created', 'product_variant', input, (tx) =>
-      this.catalog.createVariant(tx, productId, input),
-    );
+    return this.write(request, 'variant.created', 'product_variant', input, async (tx) => {
+      await assertFreeNewVariant(tx, productId, input);
+      return this.catalog.createVariant(tx, productId, input);
+    });
   }
 
   @RequirePermission('product', 'update')

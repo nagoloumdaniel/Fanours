@@ -173,8 +173,8 @@ test('4. prix et quantité : deux personnes, une trace, puis publication', async
       sql(`SELECT count(*) FROM audit_log WHERE object_id = '${asked.data['id'] as string}'`),
     ).not.toBe('0');
   }
-  // La quantité minimale reste une modification directe : seul le prix passe à deux.
-  expect(await team.catalog.send('PATCH', `admin/products/${productId}`, { moq: 6 })).toBe(200);
+  // La quantité minimale passe aussi à deux.
+  expect(await team.catalog.send('PATCH', `admin/products/${productId}`, { moq: 12 })).toBe(409);
   const published = await team.catalog.post(`admin/products/${productId}/status`, {
     status: 'published',
   });
@@ -183,6 +183,31 @@ test('4. prix et quantité : deux personnes, une trace, puis publication', async
     const found = await (await newApi()).get(`/api/v1/products/${slug}?locale=${locale}`);
     expect(found.status(), locale).toBe(200);
   }
+});
+
+test('4 bis. minimum en attente à l’écran, marketing sans montants', async ({ browser }) => {
+  const editor = await open(browser, team.catalog);
+  await editor.page.goto(`/fr/admin/catalogue/${productId}`);
+  const minimum = editor.page.getByLabel('Quantité minimale (grossiste)');
+  await minimum.fill('12');
+  await editor.page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await expect(
+    editor.page.getByText('Un changement de minimum ou de canal attend une seconde personne.'),
+  ).toBeVisible();
+  // La fiche garde la valeur en vigueur.
+  await expect(minimum).toHaveValue('6');
+  await expect(editor.page.getByText('Quantité minimale (grossiste) : 12')).toBeVisible();
+  await editor.context.close();
+
+  const marketing = await open(browser, team.marketing);
+  await marketing.page.goto('/fr/admin/analytics');
+  await expect(marketing.page.getByTestId('kpi-orders_created')).toBeVisible();
+  await expect(marketing.page.locator('figcaption')).toHaveText(['Commandes créées par jour']);
+  await expect(marketing.page.getByTestId('kpi-gross_revenue')).toHaveCount(0);
+  await expect(
+    marketing.page.getByText(/Montants par jour|^Chiffre d’affaires (brut|net)$/),
+  ).toHaveCount(0);
+  await marketing.context.close();
 });
 
 test('5. un stock sous le seuil est signalé', async () => {

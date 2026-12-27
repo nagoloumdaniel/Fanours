@@ -101,7 +101,7 @@ export class ReturnsAdminController {
   @Get('disputes')
   async disputes(@Query() query: unknown, @Req() request: Request) {
     const { page } = contract.listQuery.parse(query);
-    const internal = await this.rbac.seesConfidential(authOf(request));
+    const internal = await this.rbac.seesCaseNotes(authOf(request));
     return reply(
       request,
       z.array(contract.disputeView),

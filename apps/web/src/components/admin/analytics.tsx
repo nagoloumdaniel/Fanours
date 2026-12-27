@@ -52,7 +52,7 @@ interface Overview {
 interface Series {
   readonly currency: string;
   readonly days: readonly string[];
-  readonly grossRevenue: readonly number[];
+  readonly grossRevenue: readonly number[] | null;
   readonly cashReceived: readonly number[] | null;
   readonly ordersCreated: readonly number[];
 }
@@ -95,6 +95,10 @@ export function AnalyticsPage() {
   );
   const series = useResource<Series>(valid ? `admin/analytics/series?${filter}` : null);
   const options = found.data?.options;
+  // Le serveur retire les montants à qui ne lit pas les commandes : l'écran suit.
+  const shownKeys = new Set(found.data?.values.map((v) => v.key));
+  const definitions = KPI_DEFINITIONS.filter((d) => d.unit !== 'money' || shownKeys.has(d.key));
+  const amounts = definitions.some((d) => d.unit === 'money');
 
   const select = (name: Choice, values: readonly { value: string; label: string }[]) => (
     <Select
@@ -140,7 +144,7 @@ export function AnalyticsPage() {
           )}
         </div>
         <p className="m-0 text-sm text-muted">
-          {t('kpi.scope.hint')} {t('kpi.currency.hint')}
+          {t('kpi.scope.hint')} {amounts && t('kpi.currency.hint')}
         </p>
         {!valid && (
           <p role="alert" className="m-0 text-sm text-error">
@@ -182,7 +186,7 @@ export function AnalyticsPage() {
           <Products title="kpi.products.declining" rows={found.data.decliningProducts} />
         </>
       )}
-      <Definitions />
+      <Definitions definitions={definitions} />
     </div>
   );
 }
@@ -248,18 +252,20 @@ function Trends({ data }: { readonly data: Series }) {
     points,
   });
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className={`grid gap-4 ${data.grossRevenue ? 'xl:grid-cols-2' : ''}`}>
       {/* Deux graphiques : montants et nombres ne partagent pas un axe. */}
-      <TrendChart
-        caption={t('kpi.chart.amounts', { currency: data.currency })}
-        days={data.days}
-        dayLabel={t('kpi.chart.day')}
-        series={[
-          serie('gross_revenue', data.grossRevenue),
-          ...(data.cashReceived ? [serie('cash_received', data.cashReceived)] : []),
-        ]}
-        format={(value) => money(value, data.currency)}
-      />
+      {data.grossRevenue && (
+        <TrendChart
+          caption={t('kpi.chart.amounts', { currency: data.currency })}
+          days={data.days}
+          dayLabel={t('kpi.chart.day')}
+          series={[
+            serie('gross_revenue', data.grossRevenue),
+            ...(data.cashReceived ? [serie('cash_received', data.cashReceived)] : []),
+          ]}
+          format={(value) => money(value, data.currency)}
+        />
+      )}
       <TrendChart
         caption={t('kpi.chart.orders')}
         days={data.days}
@@ -302,7 +308,7 @@ function Products({
   );
 }
 
-function Definitions() {
+function Definitions({ definitions }: { readonly definitions: readonly KpiDefinition[] }) {
   const { t } = useI18n();
   return (
     <details className={cardClass}>
@@ -310,7 +316,7 @@ function Definitions() {
         {t('kpi.definitions')}
       </summary>
       <dl className="m-0 flex flex-col gap-3">
-        {KPI_DEFINITIONS.map((definition) => (
+        {definitions.map((definition) => (
           <div key={definition.key}>
             <dt className="font-semibold">{t(`kpi.${definition.key}` as MessageKey)}</dt>
             <dd className="m-0 text-sm break-words">

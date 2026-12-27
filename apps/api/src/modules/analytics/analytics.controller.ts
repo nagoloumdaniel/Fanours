@@ -11,6 +11,7 @@ import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { effectiveStatus } from '../quote/status.js';
 import { authOf } from '../auth/auth.controller.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
+import { RbacService } from '../rbac/rbac.service.js';
 
 const DAY_MS = 86_400_000;
 const LOCALES = ['fr-FR', 'en', 'zh-CN'] as const;
@@ -66,7 +67,8 @@ const overview = z.strictObject({
 const series = z.strictObject({
   currency: z.string(),
   days: z.array(z.string()),
-  grossRevenue: z.array(z.number().int()),
+  /** Montants absents sans le droit de lire les commandes. */
+  grossRevenue: z.array(z.number().int()).nullable(),
   /** Absente quand le filtre ne peut pas s'y appliquer. */
   cashReceived: z.array(z.number().int()).nullable(),
   ordersCreated: z.array(z.number().int()),
@@ -115,7 +117,15 @@ interface Money {
 
 @Controller('v1/admin/analytics')
 export class AnalyticsController {
-  constructor(@Inject(DEPS) private readonly deps: AppDeps) {}
+  constructor(
+    @Inject(DEPS) private readonly deps: AppDeps,
+    @Inject(RbacService) private readonly rbac: RbacService,
+  ) {}
+
+  /** `analytics:read` seul donne des nombres et des taux, jamais de montants. */
+  private async seesAmounts(request: Request): Promise<boolean> {
+    return (await this.rbac.permissionsOf(authOf(request))).has('order:read');
+  }
 
   private async throttle(request: Request): Promise<void> {
     const key = `analytics:${authOf(request).userId}`;
@@ -144,11 +154,11 @@ export class AnalyticsController {
       this.options(f.locale),
     ]);
     const counted = { ...orders, ...operations };
+    const money = await this.seesAmounts(request);
+    const definitions = KPI_DEFINITIONS.filter((d) => money || d.unit !== 'money');
     return reply(request, overview, {
       computedAt: new Date().toISOString(),
-      values: KPI_DEFINITIONS.flatMap((definition) =>
-        this.valuesOf(definition, counted, amounts, f),
-      ),
+      values: definitions.flatMap((definition) => this.valuesOf(definition, counted, amounts, f)),
       ...products,
       options,
     });
@@ -386,6 +396,7 @@ export class AnalyticsController {
     await this.throttle(request);
     // Une courbe porte une seule devise ; l'euro est la devise de référence.
     const currency = f.currency ?? 'EUR';
+    const money = await this.seesAmounts(request);
     const only = { ...f, currency };
     const daily = (select: SQL) => sql`
       SELECT to_char(d, 'YYYY-MM-DD') AS day, coalesce(x.n, 0)::bigint AS n
@@ -417,8 +428,8 @@ export class AnalyticsController {
     return reply(request, series, {
       currency,
       days: gross.map((r) => r.day),
-      grossRevenue: gross.map((r) => Number(r.n)),
-      cashReceived: cash?.map((r) => Number(r.n)) ?? null,
+      grossRevenue: money ? gross.map((r) => Number(r.n)) : null,
+      cashReceived: money ? (cash?.map((r) => Number(r.n)) ?? null) : null,
       ordersCreated: created.map((r) => Number(r.n)),
     });
   }

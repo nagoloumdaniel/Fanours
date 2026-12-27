@@ -145,8 +145,9 @@ describe('litiges', () => {
       expect(shipment.status).toBe(200);
       expect(JSON.stringify(shipment.body)).not.toContain('1 rue Fictive');
       expect(JSON.stringify(shipment.body)).not.toContain('dossier');
-      const disputes = await reader.get('/v1/admin/disputes');
-      expect(JSON.stringify(disputes.body)).not.toContain('Vu avec le dépôt');
+      // Le support traite les tickets : il lit les notes de litige, et rien d'autre.
+      const disputes = JSON.stringify((await reader.get('/v1/admin/disputes')).body);
+      expect(disputes.includes('Vu avec le dépôt')).toBe(role === 'support_agent');
       expect(JSON.stringify((await reader.get(quote)).body)).not.toContain('Marge à revoir');
     }
     for (const [path, secret] of [

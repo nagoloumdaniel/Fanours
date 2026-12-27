@@ -80,6 +80,29 @@ export const priceChange = z.discriminatedUnion('action', [
     .refine((rule) => (rule.unitAmountMinor === null) !== (rule.discountBps === null))
     .refine((rule) => (rule.customerId === null) !== (rule.priceGroup === null)),
   z.strictObject({ action: z.literal('end_customer_rule'), ruleId: z.uuid() }),
+  z
+    .strictObject({
+      action: z.literal('set_order_minimum'),
+      ...scope,
+      /** `null` sur une variante : elle reprend la valeur du produit. */
+      moq: quantity.nullable(),
+      orderMultiple: quantity.nullable(),
+      /** Produit seulement : la vente au détail contourne le minimum. */
+      salesModes: z.array(z.enum(SALES_MODES)).min(1).max(2).optional(),
+      /** Valeurs à la demande : posées par le serveur, jamais reprises du navigateur. */
+      expected: z
+        .strictObject({
+          moq: quantity.nullable(),
+          orderMultiple: quantity.nullable(),
+          /** Pour une variante : les valeurs du produit, dont elle hérite. */
+          productMoq: quantity.optional(),
+          productOrderMultiple: quantity.optional(),
+          salesModes: z.array(z.string()).optional(),
+        })
+        .optional(),
+    })
+    .refine((c) => c.variantId !== null || (c.moq !== null && c.orderMultiple !== null))
+    .refine((c) => c.variantId === null || c.salesModes === undefined),
   ...couponChanges,
 ]);
 export type PriceChange = z.infer<typeof priceChange>;
