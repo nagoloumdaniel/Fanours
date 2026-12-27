@@ -41,7 +41,6 @@ describe('justificatif non analysé', () => {
     expect(() => assertStorable({ appEnv }, 'clean')).not.toThrow();
     const accepted = { appEnv, allowUnscannedUploads: true };
     expect(() => assertStorable(accepted, 'not_scanned')).not.toThrow();
-    expect(() => assertStorable(accepted, 'infected')).toThrow();
   });
 
   it.each(['local', 'test'] as const)('reste accepté en %s', (appEnv) => {

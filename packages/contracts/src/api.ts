@@ -19,6 +19,7 @@ export const API_ERROR_CODES = [
   'order_unavailable',
   'rate_limited',
   'payload_too_large',
+  'file_infected',
   'upstream_unavailable',
   'internal_error',
 ] as const;

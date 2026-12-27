@@ -97,6 +97,7 @@ export const en: Messages = {
     'Your payment for this order has been received. Do not pay again. Contact us with the order number.',
   'error.rate_limited': 'Too many attempts. Try again later.',
   'error.payload_too_large': 'The content sent is too large.',
+  'error.file_infected': 'This file was refused: the antivirus found a threat in it.',
   'error.upstream_unavailable': 'An external service is unavailable. Try again later.',
   'error.internal_error': 'Something went wrong. Try again later.',
   'auth.signout': 'Sign out',

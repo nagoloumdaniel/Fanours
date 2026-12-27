@@ -244,3 +244,23 @@ describe('ALLOW_UNSCANNED_UPLOADS', () => {
     }
   });
 });
+
+describe('antivirus', () => {
+  it('est facultatif, sur le port de clamd par défaut', () => {
+    expect(parseEnv(validEnv)).toMatchObject({ CLAMAV_HOST: '', CLAMAV_PORT: 3310 });
+    expect(parseEnv({ ...validEnv, CLAMAV_HOST: '', CLAMAV_PORT: '' }).CLAMAV_PORT).toBe(3310);
+    expect(parseEnv({ ...validEnv, CLAMAV_HOST: 'clamav', CLAMAV_PORT: '3311' })).toMatchObject({
+      CLAMAV_HOST: 'clamav',
+      CLAMAV_PORT: 3311,
+    });
+  });
+
+  it.each([
+    ['CLAMAV_PORT', '0'],
+    ['CLAMAV_PORT', '70000'],
+    ['CLAMAV_PORT', 'clamd'],
+    ['CLAMAV_HOST', 'tcp://clamav:3310'],
+  ])('refuse %s = « %s »', (name, value) => {
+    expect(() => parseEnv({ ...validEnv, [name]: value })).toThrow(new RegExp(name));
+  });
+});

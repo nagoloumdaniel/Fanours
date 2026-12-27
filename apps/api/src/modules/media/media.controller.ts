@@ -16,6 +16,7 @@ import {
 import type { Request, Response } from 'express';
 import sharp from 'sharp';
 import { z } from 'zod';
+import { screenUpload } from '../../common/antivirus.js';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
@@ -65,6 +66,13 @@ export class MediaController {
     const type = Buffer.isBuffer(body) ? detectType(body) : null;
     if (type === null || type === 'application/pdf') throw new ApiError('validation_failed');
     await rateLimit(this.deps.redis, `media:${authOf(request).userId}`, RATE_LIMITS.media);
+    // Le fichier reçu est analysé, avant que le moindre décodeur d'image le lise.
+    await screenUpload(this.deps, {
+      content: body as Buffer,
+      target: 'media',
+      actorId: authOf(request).userId,
+      correlationId: request.correlationId,
+    });
     const image = await clean(body as Buffer, TYPES[type]);
     const name = `${randomUUID()}.${TYPES[type]}`;
     await this.store().put(name, image, type);
