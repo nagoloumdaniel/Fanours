@@ -192,7 +192,7 @@ test('4 bis. minimum en attente à l’écran, marketing sans montants', async (
   await minimum.fill('12');
   await editor.page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(
-    editor.page.getByText('Un changement de minimum attend une seconde personne.'),
+    editor.page.getByText('Un changement de minimum ou de canal attend une seconde personne.'),
   ).toBeVisible();
   // La fiche garde la valeur en vigueur.
   await expect(minimum).toHaveValue('6');

@@ -43,6 +43,8 @@ function minimum(base: Minimum, own: Own): string {
   return `${moq}:${Math.ceil(moq / multiple) * multiple}`;
 }
 
+const sameModes = (modes: readonly string[]) => [...new Set(modes)].sort().join();
+
 async function lockProduct(tx: Transaction, productId: string) {
   const [item] = await tx.select().from(product).where(eq(product.id, productId)).for('update');
   return item;
@@ -63,15 +65,21 @@ async function onSale(tx: Transaction, productId: string) {
 export async function assertFreeProductChange(
   tx: Transaction,
   productId: string,
-  input: Readonly<Record<string, unknown>> & Next,
+  input: Readonly<Record<string, unknown>> &
+    Next & { readonly salesModes?: readonly string[] | undefined },
 ): Promise<void> {
   const item = await onSale(tx, productId);
   if (item && CUSTOMS_FIELDS.some((f) => input[f] !== undefined && input[f] !== item[f])) {
     throw new ApiError('approval_required');
   }
-  if (input.moq === undefined && input.orderMultiple === undefined) return;
+  const { moq, orderMultiple, salesModes } = input;
+  if (moq === undefined && orderMultiple === undefined && salesModes === undefined) return;
   const current = await lockProduct(tx, productId);
   if (!current) return;
+  // Ouvrir la vente au détail ramène le minimum à une unité.
+  if (salesModes && sameModes(salesModes) !== sameModes(current.salesModes)) {
+    throw new ApiError('approval_required');
+  }
   const next = {
     moq: input.moq ?? current.moq,
     orderMultiple: input.orderMultiple ?? current.orderMultiple,

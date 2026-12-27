@@ -87,6 +87,8 @@ export const priceChange = z.discriminatedUnion('action', [
       /** `null` sur une variante : elle reprend la valeur du produit. */
       moq: quantity.nullable(),
       orderMultiple: quantity.nullable(),
+      /** Produit seulement : la vente au détail contourne le minimum. */
+      salesModes: z.array(z.enum(SALES_MODES)).min(1).max(2).optional(),
       /** Valeurs à la demande : posées par le serveur, jamais reprises du navigateur. */
       expected: z
         .strictObject({
@@ -95,10 +97,12 @@ export const priceChange = z.discriminatedUnion('action', [
           /** Pour une variante : les valeurs du produit, dont elle hérite. */
           productMoq: quantity.optional(),
           productOrderMultiple: quantity.optional(),
+          salesModes: z.array(z.string()).optional(),
         })
         .optional(),
     })
-    .refine((c) => c.variantId !== null || (c.moq !== null && c.orderMultiple !== null)),
+    .refine((c) => c.variantId !== null || (c.moq !== null && c.orderMultiple !== null))
+    .refine((c) => c.variantId === null || c.salesModes === undefined),
   ...couponChanges,
 ]);
 export type PriceChange = z.infer<typeof priceChange>;

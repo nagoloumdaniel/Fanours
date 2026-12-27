@@ -242,14 +242,14 @@ function GeneralForm({
 
   const save = form.submit(async () => {
     if (product) {
-      const { moq, orderMultiple, ...rest } = payload();
+      const { moq, orderMultiple, salesModes, ...rest } = payload();
       await api(`admin/products/${product.id}`, {
         method: 'PATCH',
         body: rest,
         csrf: csrfToken,
       });
-      // Le minimum part en demande : une seconde personne l'approuve, comme un prix.
-      if (moq !== undefined || orderMultiple !== undefined) {
+      // Minimum et canaux partent en demande : une seconde personne les approuve.
+      if (moq !== undefined || orderMultiple !== undefined || salesModes !== undefined) {
         await api('admin/price-changes', {
           body: {
             action: 'set_order_minimum',
@@ -257,6 +257,7 @@ function GeneralForm({
             variantId: null,
             moq: moq ?? product.moq,
             orderMultiple: orderMultiple ?? product.orderMultiple,
+            salesModes,
           },
           csrf: csrfToken,
         });
@@ -266,6 +267,7 @@ function GeneralForm({
           moq: String(product.moq),
           orderMultiple: String(product.orderMultiple),
         }));
+        setModes(product.salesModes);
       }
       onSaved?.();
       return;
@@ -594,6 +596,7 @@ interface PriceChange {
   readonly variantId?: string | null;
   readonly moq?: number | null;
   readonly orderMultiple?: number | null;
+  readonly salesModes?: readonly Channel[];
 }
 
 interface PendingRequest {
@@ -641,6 +644,7 @@ function Prices({
             details: [
               `${t('bo.product.moq')} : ${value(row.change.moq)}`,
               `${t('bo.product.multiple')} : ${value(row.change.orderMultiple)}`,
+              ...(row.change.salesModes?.map((mode) => t(`bo.product.${mode}`)) ?? []),
             ],
           }),
     }));

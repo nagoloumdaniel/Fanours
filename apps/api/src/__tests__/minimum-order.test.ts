@@ -78,6 +78,34 @@ describe('minimum de commande', () => {
     expect((await stored()).variants[0]!.moq).toBe(24);
   });
 
+  it('ouvre la vente au détail à deux personnes seulement', async () => {
+    const both = ['wholesale', 'retail'];
+    expect((await patch({ salesModes: both })).body.error.code).toBe('approval_required');
+    const customs = await compliance.post('/v1/admin/product-changes', {
+      target: 'product',
+      productId: item.id,
+      input: { salesModes: both },
+    });
+    expect(customs.status).toBe(400);
+    // La fiche renvoie parfois la valeur en vigueur : rien ne change, c'est libre.
+    expect((await patch({ salesModes: ['wholesale'] })).status).toBe(200);
+
+    const { moq, orderMultiple } = await stored();
+    const id = idOf(
+      await author.post('/v1/admin/price-changes', {
+        action: 'set_order_minimum',
+        productId: item.id,
+        variantId: null,
+        moq,
+        orderMultiple,
+        salesModes: both,
+      }),
+    );
+    expect((await step(approver, id, 'approve')).status).toBe(201);
+    expect((await step(author, id, 'execute')).status).toBe(201);
+    expect(await stored()).toMatchObject({ salesModes: both });
+  });
+
   it('n’écrase pas une demande passée entre-temps', async () => {
     const first = idOf(await ask(30, 6));
     const second = idOf(await ask(60, 6));

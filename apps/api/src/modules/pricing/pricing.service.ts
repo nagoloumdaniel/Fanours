@@ -194,14 +194,19 @@ export class PricingService {
     orderMultiple: number | null;
     productMoq?: number;
     productOrderMultiple?: number;
+    salesModes?: string[];
   }> {
     const [item] = await db
-      .select({ moq: product.moq, orderMultiple: product.orderMultiple })
+      .select({
+        moq: product.moq,
+        orderMultiple: product.orderMultiple,
+        salesModes: product.salesModes,
+      })
       .from(product)
       .where(eq(product.id, scope.productId))
       .for('update');
     if (!item) throw new ApiError('not_found');
-    if (scope.variantId === null) return item;
+    if (scope.variantId === null) return { ...item, salesModes: [...item.salesModes].sort() };
     const [variant] = await db
       .select({ moq: productVariant.moq, orderMultiple: productVariant.orderMultiple })
       .from(productVariant)
@@ -260,21 +265,23 @@ export class PricingService {
     } else if (change.action === 'set_order_minimum') {
       productId = change.productId;
       const now = await this.orderMinimum(change, tx);
-      const { expected, moq, orderMultiple, variantId } = change;
+      const { expected, moq, orderMultiple, salesModes, variantId } = change;
       // Une valeur changée depuis la demande ne doit pas être écrasée.
       if (
         now.moq !== expected?.moq ||
         now.orderMultiple !== expected.orderMultiple ||
         now.productMoq !== expected.productMoq ||
-        now.productOrderMultiple !== expected.productOrderMultiple
+        now.productOrderMultiple !== expected.productOrderMultiple ||
+        now.salesModes?.join() !== expected.salesModes?.join()
       ) {
         throw new ApiError('conflict');
       }
-      before = { moq: now.moq, orderMultiple: now.orderMultiple };
+      before = { moq: now.moq, orderMultiple: now.orderMultiple, salesModes: now.salesModes };
       if (variantId === null) {
         await this.catalog.updateProduct(tx, productId, {
           moq: moq!,
           orderMultiple: orderMultiple!,
+          ...(salesModes && { salesModes }),
         });
       } else {
         await this.catalog.updateVariant(tx, productId, variantId, { moq, orderMultiple });
