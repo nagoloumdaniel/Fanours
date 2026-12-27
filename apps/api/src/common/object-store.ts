@@ -12,6 +12,8 @@ export type Visibility = 'private' | 'public';
 
 export interface ObjectStore {
   put(key: string, content: Buffer, contentType?: string): Promise<void>;
+  /** Un seul essai, plus court : pour un envoi fait sous verrou en base. */
+  putOnce(key: string, content: Buffer): Promise<void>;
   /** `null` : le fichier n'existe pas. Une panne lève une erreur. */
   get(key: string): Promise<Buffer | null>;
   remove(key: string): Promise<void>;
@@ -19,6 +21,7 @@ export interface ObjectStore {
 
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 10_000;
+const ONCE = { attempts: 1, timeoutMs: 8_000 };
 
 export function s3Store(
   settings: ObjectStorageConfig,
@@ -41,6 +44,7 @@ export function s3Store(
     key: string,
     content?: Buffer,
     contentType?: string,
+    { attempts, timeoutMs } = { attempts: ATTEMPTS, timeoutMs: TIMEOUT_MS },
   ): Promise<Buffer | null> {
     const url = `${root}/${key.split('/').map(encodeURIComponent).join('/')}`;
     for (let attempt = 1; ; attempt += 1) {
@@ -52,7 +56,7 @@ export function s3Store(
           headers: contentType ? { 'content-type': contentType } : {},
           ...(content ? { body: new Uint8Array(content) } : {}),
           redirect: 'error',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         const response = await fetch(signed);
         if (response.ok) return Buffer.from(await response.arrayBuffer());
@@ -63,7 +67,7 @@ export function s3Store(
       } catch {
         reason = 'network';
       }
-      if (!retry || attempt >= ATTEMPTS) {
+      if (!retry || attempt >= attempts) {
         // Ni URL ni clé d'accès : la méthode et le statut suffisent au diagnostic.
         onFailure(method, reason);
         throw new ApiError('upstream_unavailable');
@@ -76,6 +80,9 @@ export function s3Store(
     put: async (key, content, contentType) => {
       await call('PUT', key, content, contentType);
     },
+    putOnce: async (key, content) => {
+      await call('PUT', key, content, undefined, ONCE);
+    },
     get: (key) => call('GET', key),
     remove: async (key) => {
       await call('DELETE', key);
@@ -85,11 +92,13 @@ export function s3Store(
 
 function diskStore(folder: string): ObjectStore {
   const path = (key: string) => join(folder, key);
+  const put = async (key: string, content: Buffer) => {
+    await mkdir(dirname(path(key)), { recursive: true });
+    await writeFile(path(key), content);
+  };
   return {
-    put: async (key, content) => {
-      await mkdir(dirname(path(key)), { recursive: true });
-      await writeFile(path(key), content);
-    },
+    put,
+    putOnce: put,
     get: (key) =>
       readFile(path(key)).catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return null;

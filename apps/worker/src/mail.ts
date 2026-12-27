@@ -12,6 +12,7 @@ import {
   type MessageKey,
 } from '@fanours/i18n';
 import { resendSender } from '@fanours/mail';
+import type { Logger } from '@fanours/observability';
 
 export interface Mail {
   /** Identifie la livraison : la même à chaque reprise, le fournisseur n'envoie qu'une fois. */
@@ -75,5 +76,18 @@ export function mailerFor(
     await mkdir(directory, { recursive: true });
     const name = `${Date.now()}-${process.hrtime.bigint()}-${mail.kind}.json`;
     await writeFile(join(directory, name), JSON.stringify(mail, null, 2));
+  };
+}
+
+/** La file garde l'échec sans le dire : il est journalisé ici, avec le nom seul. */
+export function logged(send: Send, logger: Pick<Logger, 'error'>): Send {
+  return async (mail) => {
+    try {
+      await send(mail);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : 'unknown';
+      logger.error({ event: 'mail.failed', kind: mail.kind, error: name }, 'envoi impossible');
+      throw error;
+    }
   };
 }

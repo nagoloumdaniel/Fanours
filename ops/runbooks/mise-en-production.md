@@ -8,27 +8,36 @@ Limite à connaître : aucun prestataire de paiement ni de transport réel n'est
 
 Les mêmes pour l'API et le worker. Elles vont dans le gestionnaire de secrets de l'hébergeur.
 
-| Variable                 | Valeur en production                                                   |
-| ------------------------ | ---------------------------------------------------------------------- |
-| `APP_ENV`                | `production`                                                           |
-| `APP_BASE_URL`           | `https://fanours.nagoloum.dev`                                         |
-| `CORS_ORIGINS`           | `https://fanours.nagoloum.dev`                                         |
-| `DATABASE_URL`           | Adresse Neon **avec** `-pooler`, compte `fanours_api`                  |
-| `DATABASE_MIGRATION_URL` | Adresse Neon **sans** `-pooler`, propriétaire. Poste de migration seul |
-| `EMAIL_PROVIDER`         | `resend`                                                               |
-| `EMAIL_API_KEY`          | Clé Resend, droit d'envoi seul, limitée au domaine                     |
-| `EMAIL_FROM`             | `Fanours <adresse@domaine-verifie>`                                    |
-| `S3_ENDPOINT`            | Adresse S3 du compte R2 (voir plus bas)                                |
-| `S3_REGION`              | `auto`                                                                 |
-| `S3_BUCKET_PUBLIC`       | Bucket des images produit                                              |
-| `S3_BUCKET_PRIVATE`      | Bucket des documents. Différent du précédent                           |
-| `S3_ACCESS_KEY_ID`       | Jeton R2                                                               |
-| `S3_SECRET_ACCESS_KEY`   | Jeton R2                                                               |
-| `CDN_BASE_URL`           | `https://fanours.nagoloum.dev` (exigée, non lue aujourd'hui)           |
+| Variable                  | Valeur en production                                                   |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `APP_ENV`                 | `production`                                                           |
+| `APP_BASE_URL`            | `https://fanours.nagoloum.dev`                                         |
+| `CORS_ORIGINS`            | `https://fanours.nagoloum.dev`                                         |
+| `DATABASE_URL`            | Adresse Neon **avec** `-pooler`, compte `fanours_api`                  |
+| `DATABASE_MIGRATION_URL`  | Adresse Neon **sans** `-pooler`, propriétaire. Poste de migration seul |
+| `EMAIL_PROVIDER`          | `resend`                                                               |
+| `EMAIL_API_KEY`           | Clé Resend, droit d'envoi seul, limitée au domaine                     |
+| `EMAIL_FROM`              | `Fanours <adresse@domaine-verifie>`                                    |
+| `S3_ENDPOINT`             | Adresse S3 du compte R2 (voir plus bas)                                |
+| `S3_REGION`               | `auto`                                                                 |
+| `S3_BUCKET_PUBLIC`        | Bucket des images produit                                              |
+| `S3_BUCKET_PRIVATE`       | Bucket des documents. Différent du précédent                           |
+| `S3_ACCESS_KEY_ID`        | Jeton R2                                                               |
+| `S3_SECRET_ACCESS_KEY`    | Jeton R2                                                               |
+| `ALLOW_UNSCANNED_UPLOADS` | Vide. Voir « Justificatifs sans antivirus »                            |
+| `CDN_BASE_URL`            | `https://fanours.nagoloum.dev` (exigée, non lue aujourd'hui)           |
 
 La configuration exige aussi les autres variables de `.env.example` : voir `packages/config/src/env-schema.ts`.
 
 L'API et le worker refusent de démarrer en staging et production si `EMAIL_PROVIDER` n'est pas `resend`, si `EMAIL_FROM` manque, si les deux buckets sont identiques ou si `S3_ENDPOINT` n'est pas en HTTPS.
+
+## Justificatifs sans antivirus (risque à accepter)
+
+Aucun antivirus n'est branché. En staging et production, le dépôt de justificatifs (acheteur et expédition) répond « indisponible » (502).
+
+`ALLOW_UNSCANNED_UPLOADS=true` rouvre le dépôt. Vous acceptez alors qu'un fichier piégé soit stocké puis ouvert par l'équipe. Décidez-le par écrit, et retirez la variable dès qu'un antivirus existe.
+
+Les reçus et avoirs produits par l'application ne sont pas concernés.
 
 ## Neon
 
@@ -38,11 +47,20 @@ L'API et le worker refusent de démarrer en staging et production si `EMAIL_PROV
 4. Avec la même variable et sans `APP_ENV=local` : `pnpm --filter @fanours/db seed` (rôles et droits).
 5. Créez le compte applicatif **par SQL**, avec le propriétaire. Attention : un rôle créé dans la console Neon rejoint `neon_superuser` et contourne les droits.
 
-```sql
-CREATE ROLE fanours_api LOGIN PASSWORD '<mot de passe long, jamais dans Git>';
+Attention : n'écrivez jamais le mot de passe dans une commande, il resterait dans l'historique. Générez-le dans un gestionnaire de mots de passe. Dans Git Bash, avec `psql` 15 ou plus récent :
+
+```bash
+read -rs -p 'Mot de passe de fanours_api : ' FANOURS_MDP && export FANOURS_MDP
+psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 <<'SQL'
+\getenv mdp FANOURS_MDP
+CREATE ROLE fanours_api LOGIN PASSWORD :'mdp';
 GRANT fanours_app TO fanours_api;
 ALTER ROLE fanours_api SET statement_timeout = '10s';
+SQL
+unset FANOURS_MDP
 ```
+
+La saisie reste masquée. `\password` ne convient pas : il envoie un mot de passe haché, que Neon refuse.
 
 `fanours_app` est créé par la migration 0005, sans connexion possible. `fanours_api` en est membre.
 
@@ -51,6 +69,8 @@ ALTER ROLE fanours_api SET statement_timeout = '10s';
    - `SHOW statement_timeout;` répond `10s`.
    - `CREATE TABLE essai(i int);` échoue.
    - `SELECT pg_has_role(current_user, 'neon_superuser', 'member');` répond `f`.
+
+En staging et production, l'API et le worker refusent de démarrer si `statement_timeout` vaut 0.
 
 Pourquoi le `ALTER ROLE` : le pooler de Neon refuse `statement_timeout` au démarrage d'une connexion. L'application ne l'envoie donc pas à une adresse `-pooler`.
 
@@ -78,8 +98,9 @@ Si Resend affiche un autre nom ou un autre type, suivez Resend. DMARC est votre 
 Reprises :
 
 - E-mails de commande et de compte mis en file : 5 essais espacés, puis `dead`, à relancer depuis « Commandes ». La clé d'idempotence évite un doublon pendant 24 h.
+- Débit dépassé (429) : le message attend 1 minute sans perdre d'essai. Un quota épuisé le laisse en `failed` jusqu'au retour du quota.
 - E-mails d'authentification (vérification, mot de passe, alerte MFA) : 3 essais immédiats en mémoire. Un arrêt du processus les perd. La personne redemande le message.
-- Journal : `mail.failed` (API) et `job.failed` (worker). `lastError` contient le statut, jamais l'adresse.
+- Journal : `mail.failed` (API et worker), champ `error` = `EmailSendFailed_<statut>` ou `EmailSendFailed_network`. La colonne `last_error` de la file porte le même nom. Ni adresse ni contenu.
 
 Non suivis : rebonds et plaintes (aucun webhook Resend).
 

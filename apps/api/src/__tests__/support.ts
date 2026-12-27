@@ -10,7 +10,7 @@ import { inject } from 'vitest';
 import { computeTotp } from '../common/totp.js';
 import { createApp } from '../create-app.js';
 import type { AppConfig } from '../common/config.js';
-import type { MailMessage } from '../common/mailer.js';
+import type { Mailer, MailMessage } from '../common/mailer.js';
 import { TEMPLATE_DATABASE } from './global-setup.js';
 
 export const ORIGIN = 'https://shop.fanours.test';
@@ -33,7 +33,10 @@ export interface Harness {
 export const WEB_SERVER_KEY = randomBytes(32).toString('hex');
 
 /** Base neuve copiée du modèle et base Redis propre au processus de test. */
-export async function startHarness(overrides: Partial<AppConfig> = {}): Promise<Harness> {
+export async function startHarness(
+  overrides: Partial<AppConfig> = {},
+  mailer?: Mailer,
+): Promise<Harness> {
   const stack = inject('stack');
   const database = `test_${randomUUID().replaceAll('-', '')}`;
   const admin = createPool(stack.ownerUrl);
@@ -72,7 +75,7 @@ export async function startHarness(overrides: Partial<AppConfig> = {}): Promise<
     },
     db: createDb(appPool),
     redis,
-    mailer: {
+    mailer: mailer ?? {
       send: (message) => {
         mails.push(message);
         return Promise.resolve();

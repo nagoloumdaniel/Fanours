@@ -1,4 +1,4 @@
-import { createDb, createPool } from '@fanours/db';
+import { assertStatementTimeout, createDb, createPool } from '@fanours/db';
 import { resendSender } from '@fanours/mail';
 import { createLogger } from '@fanours/observability';
 import { Redis } from 'ioredis';
@@ -8,10 +8,14 @@ import { createApp } from './create-app.js';
 
 const { app: config, databaseUrl, redisUrl } = loadConfig(process.env);
 const logger = createLogger('api', config.appEnv, config.logHashKey);
+const pool = createPool(databaseUrl);
+if (config.appEnv === 'staging' || config.appEnv === 'production') {
+  await assertStatementTimeout(pool);
+}
 const app = await createApp({
   config,
   logger,
-  db: createDb(createPool(databaseUrl)),
+  db: createDb(pool),
   redis: new Redis(redisUrl),
   mailer: config.email ? providerMailer(resendSender(config.email)) : unconfiguredMailer(logger),
 });

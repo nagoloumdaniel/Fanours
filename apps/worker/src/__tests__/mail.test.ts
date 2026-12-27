@@ -1,6 +1,6 @@
 import type { EmailJob } from '@fanours/db';
 import { describe, expect, it, vi } from 'vitest';
-import { composeOrderMail, mailerFor } from '../mail.js';
+import { composeOrderMail, logged, mailerFor } from '../mail.js';
 
 const keys = { EMAIL_API_KEY: 're_test', EMAIL_FROM: 'no-reply@fanours.test' };
 
@@ -49,4 +49,19 @@ describe('e-mails de commande', () => {
       vi.unstubAllGlobals();
     },
   );
+});
+
+describe('échec d’envoi', () => {
+  it('est journalisé avec le statut seul, puis rendu à la file', async () => {
+    const failure = new Error('refus pour a@example.test');
+    failure.name = 'EmailSendFailed_422';
+    const error = vi.fn();
+    const mail = composeOrderMail(job('en'), 'https://shop.fanours.test');
+    await expect(logged(() => Promise.reject(failure), { error })(mail)).rejects.toBe(failure);
+    expect(error.mock.calls[0]![0]).toEqual({
+      event: 'mail.failed',
+      kind: 'payment_succeeded',
+      error: 'EmailSendFailed_422',
+    });
+  });
 });

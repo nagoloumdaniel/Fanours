@@ -8,6 +8,7 @@ import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import {
+  assertStorable,
   decryptFile,
   detectType,
   encryptFile,
@@ -38,7 +39,7 @@ export class OrderDocumentsService {
     const type = detectType(content);
     if (type === null || type !== input.type) throw new ApiError('validation_failed');
     const scanStatus = await scanDocument(content);
-    if (scanStatus === 'infected') throw new ApiError('validation_failed');
+    assertStorable(this.deps.config, scanStatus);
     const store = this.store();
 
     return this.deps.db.transaction(async (tx) => {
@@ -65,7 +66,8 @@ export class OrderDocumentsService {
         scanStatus,
         uploadedBy: actorId,
       });
-      await store.put(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
+      // Sous verrou : un seul essai, court.
+      await store.putOnce(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
       await this.audit(tx, 'order_document.uploaded', id, actorId, correlationId);
       return { id };
     });

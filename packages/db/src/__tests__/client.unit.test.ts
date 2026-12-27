@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPool } from '../client.js';
+import { assertStatementTimeout, createPool } from '../client.js';
 
 describe('createPool', () => {
   it('survit a la perte d une connexion inactive', async () => {
@@ -21,5 +21,19 @@ describe('createPool', () => {
     expect(direct.options.statement_timeout).toBe(10_000);
     await pooled.end();
     await direct.end();
+  });
+});
+
+describe('assertStatementTimeout', () => {
+  const server = (rows: unknown[]) => ({ query: () => Promise.resolve({ rows }) });
+
+  it('accepte une borne posée', async () => {
+    await expect(assertStatementTimeout(server([{ statement_timeout: '10s' }]))).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it.each([[[{ statement_timeout: '0' }]], [[]]])('refuse de démarrer avec %j', async (rows) => {
+    await expect(assertStatementTimeout(server(rows))).rejects.toThrow(/statement_timeout/);
   });
 });

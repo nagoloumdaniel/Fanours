@@ -22,6 +22,8 @@ export interface AppConfig {
   readonly email?: { readonly apiKey: string; readonly from: string };
   /** Stockage objet ; absent en local et en test, où le disque suffit. */
   readonly objectStorage?: ObjectStorageConfig;
+  /** Accepte en staging et production des justificatifs qu'aucun antivirus n'a lus. */
+  readonly allowUnscannedUploads?: boolean;
   /** Fichiers sur disque : local et test seulement. */
   readonly documentsDir: string;
 }
@@ -59,6 +61,7 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       shippingProvider: env.SHIPPING_PROVIDER,
       shippingWebhookSecret: hmac(env.SESSION_SECRET, 'shipping-webhook'),
       webServerKey: env.WEB_SERVER_KEY,
+      allowUnscannedUploads: env.ALLOW_UNSCANNED_UPLOADS,
       documentsDir: source['DOCUMENTS_DIR'] || join(tmpdir(), 'fanours-documents'),
       ...(real
         ? {

@@ -225,3 +225,22 @@ describe.each(['staging', 'production'])('fournisseurs en %s', (APP_ENV) => {
     expect(() => parseEnv({ ...deployed, [name]: value })).toThrow(new RegExp(name));
   });
 });
+
+describe('ALLOW_UNSCANNED_UPLOADS', () => {
+  it('reste fermé par défaut et n’accepte que « true » ou « false »', () => {
+    expect(parseEnv(validEnv).ALLOW_UNSCANNED_UPLOADS).toBe(false);
+    for (const [value, expected] of [
+      ['', false],
+      ['false', false],
+      ['true', true],
+    ] as const) {
+      const env = parseEnv({ ...validEnv, ALLOW_UNSCANNED_UPLOADS: value });
+      expect(env.ALLOW_UNSCANNED_UPLOADS).toBe(expected);
+    }
+    for (const value of ['1', 'yes', 'TRUE']) {
+      expect(() => parseEnv({ ...validEnv, ALLOW_UNSCANNED_UPLOADS: value })).toThrow(
+        /ALLOW_UNSCANNED_UPLOADS/,
+      );
+    }
+  });
+});

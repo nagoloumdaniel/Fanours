@@ -33,6 +33,19 @@ export function createPool(connectionString: string): Pool {
   return pool;
 }
 
+/** Sans borne, une requête emballée garde sa connexion : refus de démarrer. */
+export async function assertStatementTimeout(pool: {
+  query(text: string): Promise<{ rows: unknown[] }>;
+}): Promise<void> {
+  const { rows } = await pool.query('SHOW statement_timeout');
+  const [row] = rows as { statement_timeout?: string }[];
+  if (!row?.statement_timeout || row.statement_timeout === '0') {
+    throw new Error(
+      'statement_timeout à 0 : posez-le sur le compte applicatif (ALTER ROLE … SET statement_timeout).',
+    );
+  }
+}
+
 export function createDb(pool: Pool): Database {
   return drizzle(pool, { schema });
 }

@@ -67,6 +67,11 @@ export const envSchema = z
     PAYMENT_WEBHOOK_SECRET: z.string().min(16),
     // Preuve du rendu serveur : sa limite d'appels n'est pas celle d'un visiteur.
     WEB_SERVER_KEY: z.string().min(32).or(z.literal('')).default(''),
+    // Risque accepté explicitement : déposer des justificatifs sans antivirus.
+    ALLOW_UNSCANNED_UPLOADS: z
+      .enum(['true', 'false', ''])
+      .default('')
+      .transform((value) => value === 'true'),
     SHIPPING_PROVIDER: z.string().min(1),
     SHIPPING_API_KEY: z.string().min(1),
     S3_ENDPOINT: httpUrl,

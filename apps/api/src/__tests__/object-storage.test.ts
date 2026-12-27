@@ -104,6 +104,14 @@ describe('adaptateur S3', () => {
     await expect(store().put('cle', Buffer.from('x'))).rejects.toThrow();
   });
 
+  it('sous verrou, n’essaie qu’une fois', async () => {
+    failures = [500];
+    await expect(store().putOnce('cle', Buffer.from('x'))).rejects.toMatchObject({
+      code: 'upstream_unavailable',
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   it('signale un serveur injoignable', async () => {
     const down = s3Store({ ...settings, endpoint: 'http://127.0.0.1:1' }, 'public', onFailure, 1);
     await expect(down.get('cle')).rejects.toMatchObject({ code: 'upstream_unavailable' });
@@ -177,7 +185,7 @@ describe('API branchée sur le stockage objet', () => {
     const pdf = Buffer.from('%PDF-1.4\nregistre fictif\n%%EOF');
     const path = '/v1/business/documents?kind=company_registration&name=registre.pdf';
 
-    failures = [500, 500, 500];
+    failures = [500];
     expect((await send(buyer, path, 'application/pdf', pdf)).status).toBe(502);
     const kept = await h.owner.query('SELECT 1 FROM business_document');
     expect(kept.rowCount).toBe(0);
@@ -205,5 +213,57 @@ describe('API branchée sur le stockage objet', () => {
 
     expect((await buyer.call('DELETE', `/v1/business/documents/${idOf(made)}`)).status).toBe(200);
     expect(objects.size).toBe(0);
+  });
+});
+
+describe('dépôt sans antivirus sur une plateforme réelle', () => {
+  const pdf = Buffer.from('%PDF-1.4\nregistre fictif\n%%EOF');
+
+  async function deposit(allowUnscannedUploads: boolean) {
+    const h = await startHarness({
+      appEnv: 'staging',
+      objectStorage: settings,
+      allowUnscannedUploads,
+    });
+    try {
+      const buyer = await registerVerified(h, 'scan@example.test');
+      await buyer.post('/v1/auth/signin', { email: 'scan@example.test', password: PASSWORD });
+      await buyer.call('PUT', '/v1/business', {
+        legalName: 'Société Fictive',
+        tradeName: null,
+        country: 'CM',
+        address: '1 rue de l’Essai, Villedémo',
+        taxId: 'FICTIF-001',
+        phone: '+237 600 00 00 00',
+        contactRole: 'Gérant',
+      });
+      const response = await fetch(
+        `${h.url}/v1/business/documents?kind=company_registration&name=registre.pdf`,
+        {
+          method: 'POST',
+          headers: {
+            origin: ORIGIN,
+            cookie: buyer.cookie,
+            'x-csrf-token': buyer.csrf,
+            'x-forwarded-for': buyer.ip,
+            'content-type': 'application/pdf',
+          },
+          body: new Uint8Array(pdf),
+        },
+      );
+      return response.status;
+    } finally {
+      await h.stop();
+    }
+  }
+
+  it('est refusé par défaut, sans rien écrire', async () => {
+    expect(await deposit(false)).toBe(502);
+    expect(objects.size).toBe(0);
+  });
+
+  it('passe quand le risque est accepté', async () => {
+    expect(await deposit(true)).toBe(201);
+    expect(objects.size).toBe(1);
   });
 });

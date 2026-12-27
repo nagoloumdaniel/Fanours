@@ -22,6 +22,7 @@ import type { z } from 'zod';
 import {
   MAX_DOCUMENTS,
   MAX_UPLOAD_BYTES,
+  assertStorable,
   decryptFile,
   detectType,
   encryptFile,
@@ -98,7 +99,7 @@ export class BusinessService {
     const type = detectType(content);
     if (type === null || type !== input.type) throw new ApiError('validation_failed');
     const scanStatus = await scanDocument(content);
-    if (scanStatus === 'infected') throw new ApiError('validation_failed');
+    assertStorable(this.deps.config, scanStatus);
     const store = this.store();
 
     return this.deps.db.transaction(async (tx) => {
@@ -127,7 +128,8 @@ export class BusinessService {
       });
       // Le dossier a changé : une approbation demandée avant ne vaut plus.
       await this.touch(tx, account);
-      await store.put(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
+      // Sous verrou : un seul essai, court.
+      await store.putOnce(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
       await writeAudit(tx, {
         action: 'business_document.uploaded',
         objectType: 'business_document',

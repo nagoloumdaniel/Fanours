@@ -355,8 +355,10 @@ export class AccountController {
   private send(kind: MailKind, to: string, locale: string, secrets: { token?: string } = {}) {
     const message = composeMail(kind, to, locale, this.deps.config.appBaseUrl, secrets);
     // Sans attente : la durée ne doit pas révéler si l'adresse était libre.
-    void this.deps.mailer.send(message).catch(() => {
-      this.deps.logger.error({ event: 'mail.failed', kind }, 'envoi impossible');
+    void this.deps.mailer.send(message).catch((error: unknown) => {
+      // Le nom seul : il porte le statut, jamais l'adresse.
+      const name = error instanceof Error ? error.name : 'unknown';
+      this.deps.logger.error({ event: 'mail.failed', kind, error: name }, 'envoi impossible');
     });
   }
 }

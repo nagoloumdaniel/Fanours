@@ -1,5 +1,7 @@
 // Contrôle et chiffrement des justificatifs. Le type vient du contenu, jamais du nom.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
+import type { AppConfig } from '../../common/config.js';
+import { ApiError } from '../../common/errors.js';
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const MAX_DOCUMENTS = 5;
@@ -26,6 +28,18 @@ export type ScanResult = 'clean' | 'infected' | 'not_scanned';
  */
 export const scanDocument: (content: Buffer) => Promise<ScanResult> = () =>
   Promise.resolve('not_scanned');
+
+/** Un fichier infecté est refusé ; non analysé, il ne passe en ligne que sur décision écrite. */
+export function assertStorable(
+  config: Pick<AppConfig, 'appEnv' | 'allowUnscannedUploads'>,
+  scan: ScanResult,
+): void {
+  if (scan === 'infected') throw new ApiError('validation_failed');
+  const real = config.appEnv === 'staging' || config.appEnv === 'production';
+  if (scan === 'not_scanned' && real && !config.allowUnscannedUploads) {
+    throw new ApiError('upstream_unavailable');
+  }
+}
 
 /**
  * shortcut: clé dérivée de la clé MFA ; passer à une clé de données KMS avec le
