@@ -48,6 +48,8 @@ pnpm dev:local
 
 La commande crée les conteneurs PostgreSQL et Redis, applique les migrations, puis lance l'API (port 4000) et le site (http://localhost:3000). Aucun e-mail n'est envoyé : ils sont écrits dans `.local/mail/`.
 
+Antivirus facultatif : ajoutez `CLAMAV_HOST=127.0.0.1` dans `.env`. La commande lance alors un conteneur ClamAV (environ 3 Gio de mémoire). Sans cette ligne, les dépôts ne sont pas analysés.
+
 ## Compte d'équipe local
 
 L'espace d'équipe (`/fr/admin`) demande un rôle et un second facteur. En local :

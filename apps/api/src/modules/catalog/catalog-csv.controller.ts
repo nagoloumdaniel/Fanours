@@ -15,6 +15,7 @@ import {
 import { raw, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { adminWrite } from '../../common/admin-write.js';
+import { screenUpload } from '../../common/antivirus.js';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
@@ -40,11 +41,6 @@ class CsvBody implements NestInterceptor {
   }
 }
 
-const content = (body: unknown): string => {
-  if (!Buffer.isBuffer(body)) throw new ApiError('validation_failed');
-  return body.toString('utf8');
-};
-
 const preview = z.strictObject({
   rows: z.array(
     z.strictObject({
@@ -64,20 +60,34 @@ export class CatalogCsvController {
     @Inject(CatalogCsvService) private readonly csv: CatalogCsvService,
   ) {}
 
+  /** Texte du fichier, après analyse. */
+  private async content(body: unknown, request: Request): Promise<string> {
+    if (!Buffer.isBuffer(body)) throw new ApiError('validation_failed');
+    await screenUpload(this.deps, {
+      content: body,
+      target: 'catalog_import',
+      actorId: authOf(request).userId,
+      correlationId: request.correlationId,
+    });
+    return body.toString('utf8');
+  }
+
   /** Contrôle sans écriture. */
   @RequirePermission('product', 'create')
   @Post('import/preview')
   @HttpCode(200)
   @UseInterceptors(CsvBody)
   async preview(@Body() body: unknown, @Req() request: Request) {
-    return reply(request, preview, { rows: await this.csv.preview(content(body)) });
+    return reply(request, preview, {
+      rows: await this.csv.preview(await this.content(body, request)),
+    });
   }
 
   @RequirePermission('product', 'create')
   @Post('import')
   @UseInterceptors(CsvBody)
   async apply(@Body() body: unknown, @Req() request: Request) {
-    const text = content(body);
+    const text = await this.content(body, request);
     const metadata: Record<string, unknown> = {};
     const result = await adminWrite(
       this.deps,

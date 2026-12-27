@@ -98,6 +98,7 @@ export const frFR = {
     'Votre paiement a été reçu pour cette commande. Ne payez pas à nouveau. Contactez-nous avec le numéro de commande.',
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
+  'error.file_infected': 'Ce fichier a été refusé : l’antivirus y a détecté une menace.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',
   'error.internal_error': 'Une erreur est survenue. Réessayez plus tard.',
   'auth.signout': 'Se déconnecter',

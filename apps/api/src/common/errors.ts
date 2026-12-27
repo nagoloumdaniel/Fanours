@@ -25,6 +25,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   order_unavailable: 409,
   rate_limited: 429,
   payload_too_large: 413,
+  file_infected: 422,
   upstream_unavailable: 502,
   internal_error: 500,
 };

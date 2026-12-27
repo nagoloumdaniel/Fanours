@@ -22,10 +22,19 @@ export interface AppConfig {
   readonly email?: { readonly apiKey: string; readonly from: string };
   /** Stockage objet ; absent en local et en test, où le disque suffit. */
   readonly objectStorage?: ObjectStorageConfig;
-  /** Accepte en staging et production des justificatifs qu'aucun antivirus n'a lus. */
+  /** Absent : les dépôts ne sont pas analysés. */
+  readonly antivirus?: AntivirusConfig;
+  /** Sans antivirus, accepte quand même les justificatifs en staging et production. */
   readonly allowUnscannedUploads?: boolean;
   /** Fichiers sur disque : local et test seulement. */
   readonly documentsDir: string;
+}
+
+export interface AntivirusConfig {
+  readonly host: string;
+  readonly port: number;
+  /** Délai total d'une analyse. */
+  readonly timeoutMs?: number;
 }
 
 export interface ObjectStorageConfig {
@@ -61,6 +70,7 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       shippingProvider: env.SHIPPING_PROVIDER,
       shippingWebhookSecret: hmac(env.SESSION_SECRET, 'shipping-webhook'),
       webServerKey: env.WEB_SERVER_KEY,
+      ...(env.CLAMAV_HOST ? { antivirus: { host: env.CLAMAV_HOST, port: env.CLAMAV_PORT } } : {}),
       allowUnscannedUploads: env.ALLOW_UNSCANNED_UPLOADS,
       documentsDir: source['DOCUMENTS_DIR'] || join(tmpdir(), 'fanours-documents'),
       ...(real

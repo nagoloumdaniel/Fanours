@@ -67,6 +67,15 @@ export const envSchema = z
     PAYMENT_WEBHOOK_SECRET: z.string().min(16),
     // Preuve du rendu serveur : sa limite d'appels n'est pas celle d'un visiteur.
     WEB_SERVER_KEY: z.string().min(32).or(z.literal('')).default(''),
+    // Antivirus clamd (INSTREAM) ; hôte vide : aucun.
+    CLAMAV_HOST: z
+      .string()
+      .regex(/^[A-Za-z0-9._:-]*$/, 'nom d’hôte ou adresse IP attendu')
+      .default(''),
+    CLAMAV_PORT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(65535).default(3310),
+    ),
     // Risque accepté explicitement : déposer des justificatifs sans antivirus.
     ALLOW_UNSCANNED_UPLOADS: z
       .enum(['true', 'false', ''])

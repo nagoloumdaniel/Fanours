@@ -1,4 +1,4 @@
-# Runbook : brancher Neon, Resend et Cloudflare R2
+# Runbook : brancher Neon, Resend, Cloudflare R2 et ClamAV
 
 Adresse provisoire : `https://fanours.nagoloum.dev`. Aucune valeur secrète ici ni dans Git.
 
@@ -24,20 +24,59 @@ Les mêmes pour l'API et le worker. Elles vont dans le gestionnaire de secrets d
 | `S3_BUCKET_PRIVATE`       | Bucket des documents. Différent du précédent                           |
 | `S3_ACCESS_KEY_ID`        | Jeton R2                                                               |
 | `S3_SECRET_ACCESS_KEY`    | Jeton R2                                                               |
-| `ALLOW_UNSCANNED_UPLOADS` | Vide. Voir « Justificatifs sans antivirus »                            |
+| `CLAMAV_HOST`             | Hôte privé de `clamd`. Voir « Antivirus (ClamAV) »                     |
+| `CLAMAV_PORT`             | `3310`                                                                 |
+| `ALLOW_UNSCANNED_UPLOADS` | Vide. Voir « Antivirus (ClamAV) »                                      |
 | `CDN_BASE_URL`            | `https://fanours.nagoloum.dev` (exigée, non lue aujourd'hui)           |
 
 La configuration exige aussi les autres variables de `.env.example` : voir `packages/config/src/env-schema.ts`.
 
 L'API et le worker refusent de démarrer en staging et production si `EMAIL_PROVIDER` n'est pas `resend`, si `EMAIL_FROM` manque, si les deux buckets sont identiques ou si `S3_ENDPOINT` n'est pas en HTTPS.
 
-## Justificatifs sans antivirus (risque à accepter)
+## Antivirus (ClamAV)
 
-Aucun antivirus n'est branché. En staging et production, le dépôt de justificatifs (acheteur et expédition) répond « indisponible » (502).
+L'API envoie chaque dépôt à `clamd` (commande `INSTREAM`) avant de le stocker : justificatifs, documents d'expédition, images du catalogue et fichier d'import CSV.
 
-`ALLOW_UNSCANNED_UPLOADS=true` rouvre le dépôt. Vous acceptez alors qu'un fichier piégé soit stocké puis ouvert par l'équipe. Décidez-le par écrit, et retirez la variable dès qu'un antivirus existe.
+| Situation                                    | Résultat                                      |
+| -------------------------------------------- | --------------------------------------------- |
+| Fichier sain                                 | Accepté, noté `clean`                         |
+| Fichier infecté                              | `422 file_infected`, rien n'est stocké        |
+| Antivirus en panne, en erreur ou lent (30 s) | `502 upstream_unavailable`, rien n'est stocké |
+| `CLAMAV_HOST` vide, justificatifs            | Refusés en staging et production (502)        |
+| `CLAMAV_HOST` vide, images et CSV            | Acceptés sans analyse                         |
 
-Les reçus et avoirs produits par l'application ne sont pas concernés.
+Un fichier infecté laisse une entrée `upload.infected` dans le journal d'audit : compte, nature du dépôt, empreinte SHA-256, nom de la menace, taille. Jamais le contenu ni le nom du fichier.
+
+### Mise en place
+
+1. Lancez l'image officielle `clamav/clamav:1.4` à côté de l'API, avec `CLAMD_CONF_AlertExceedsMax=yes`. Sans ce réglage, `clamd` déclare sain un fichier analysé en partie seulement.
+2. Montez un volume persistant sur `/var/lib/clamav` (bases de signatures).
+3. Laissez une sortie réseau vers les miroirs ClamAV : `freshclam` met les bases à jour.
+4. Utilisez `clamdcheck.sh` comme sonde. Comptez plusieurs minutes avant le premier succès.
+5. Posez `CLAMAV_HOST` et `CLAMAV_PORT` (3310) sur l'API.
+6. Déposez un fichier sain en justificatif, puis le fichier de test EICAR en import CSV. Attendu : accepté, puis refusé.
+
+Attention : `clamd` n'a ni mot de passe ni chiffrement. Le port 3310 reste sur un réseau privé, jamais exposé à internet.
+
+Alerte à poser : événement `scan.failed` dans les logs de l'API. Tant qu'il apparaît, les dépôts sont refusés.
+
+### Mémoire et coût
+
+La documentation ClamAV demande 3 Gio de RAM au minimum, 4 Gio de préférence. Le rechargement quotidien des bases double brièvement la mémoire (environ 2,4 Gio). Essai local au repos : environ 1 Gio.
+
+`ConcurrentDatabaseReload no` réduit ce pic. En contrepartie, les analyses attendent pendant le rechargement, et des dépôts peuvent échouer.
+
+**Coût d'hébergement non vérifié.** Aucun tarif n'a été consulté. Prévoyez une instance permanente d'au moins 4 Gio, et comparez les prix avant de choisir.
+
+### Sans antivirus (risque à accepter)
+
+`ALLOW_UNSCANNED_UPLOADS=true` accepte les justificatifs sans analyse quand `CLAMAV_HOST` est vide. Vous acceptez alors qu'un fichier piégé soit stocké puis ouvert par l'équipe. Décidez-le par écrit. La variable n'a aucun effet quand un antivirus est configuré.
+
+### Limites
+
+- Un antivirus ne détecte que les menaces connues de ses bases. Un PDF chiffré n'est pas ouvert par la configuration par défaut.
+- Les fichiers déposés avant le branchement restent `not_scanned`. Ils ne sont pas réanalysés.
+- Les reçus et avoirs produits par l'application ne sont pas concernés.
 
 ## Neon
 

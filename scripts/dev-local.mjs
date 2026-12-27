@@ -2,7 +2,14 @@
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { BUILD_DEPENDENCIES, pnpm, root, run, startDatabases } from './local-stack.mjs';
+import {
+  BUILD_DEPENDENCIES,
+  pnpm,
+  root,
+  run,
+  startAntivirus,
+  startDatabases,
+} from './local-stack.mjs';
 
 process.loadEnvFile(join(root, '.env'));
 const env = { ...process.env };
@@ -31,6 +38,13 @@ await startDatabases('fanours-local', env, {
   postgres: Number(new URL(env.DATABASE_URL).port || 5432),
   redis: Number(new URL(env.REDIS_URL).port || 6379),
 });
+if (env.CLAMAV_HOST) {
+  if (!['localhost', '127.0.0.1'].includes(env.CLAMAV_HOST)) {
+    throw new Error('CLAMAV_HOST doit pointer vers localhost, ou rester vide.');
+  }
+  startAntivirus('fanours-local-clamav', Number(env.CLAMAV_PORT || 3310));
+  console.log('ClamAV démarre : les dépôts sont refusés tant qu’il charge (1 à 3 minutes).');
+}
 pnpm(BUILD_DEPENDENCIES);
 pnpm('--filter @fanours/db exec tsx scripts/local-setup.ts', env);
 

@@ -90,6 +90,7 @@ export const zhCN: Messages = {
   'error.payment_received': '我们已收到此订单的付款，请勿重复支付。请提供订单号与我们联系。',
   'error.rate_limited': '尝试次数过多，请稍后再试。',
   'error.payload_too_large': '发送的内容过大。',
+  'error.file_infected': '该文件已被拒绝：杀毒软件在其中检测到威胁。',
   'error.upstream_unavailable': '外部服务暂时不可用，请稍后重试。',
   'error.internal_error': '发生错误，请稍后重试。',
   'auth.signout': '退出登录',

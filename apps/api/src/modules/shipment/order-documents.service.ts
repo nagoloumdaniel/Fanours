@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { orderDocument, orders, type Database, type Transaction } from '@fanours/db';
+import { screenUpload } from '../../common/antivirus.js';
 import { writeAudit } from '../../common/audit.js';
 import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -13,7 +14,6 @@ import {
   detectType,
   encryptFile,
   MAX_UPLOAD_BYTES,
-  scanDocument,
 } from '../business/files.js';
 import { storeFor } from '../../common/object-store.js';
 import { signedQuery, validLink } from '../payment/documents.js';
@@ -38,7 +38,12 @@ export class OrderDocumentsService {
     if (content.length > MAX_UPLOAD_BYTES) throw new ApiError('payload_too_large');
     const type = detectType(content);
     if (type === null || type !== input.type) throw new ApiError('validation_failed');
-    const scanStatus = await scanDocument(content);
+    const scanStatus = await screenUpload(this.deps, {
+      content,
+      target: 'order_document',
+      actorId,
+      correlationId,
+    });
     assertStorable(this.deps.config, scanStatus);
     const store = this.store();
 

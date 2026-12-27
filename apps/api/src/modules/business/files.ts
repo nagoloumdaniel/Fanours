@@ -20,21 +20,11 @@ export function detectType(content: Buffer): UploadType | null {
   return null;
 }
 
-export type ScanResult = 'clean' | 'infected' | 'not_scanned';
-
-/**
- * shortcut: aucun antivirus disponible, rien n'est analysé. Brancher le moteur ici
- * (ClamAV ou service) avant d'ouvrir le dépôt au public.
- */
-export const scanDocument: (content: Buffer) => Promise<ScanResult> = () =>
-  Promise.resolve('not_scanned');
-
-/** Un fichier infecté est refusé ; non analysé, il ne passe en ligne que sur décision écrite. */
+/** Non analysé (aucun antivirus), un justificatif ne passe en ligne que sur décision écrite. */
 export function assertStorable(
   config: Pick<AppConfig, 'appEnv' | 'allowUnscannedUploads'>,
-  scan: ScanResult,
+  scan: 'clean' | 'not_scanned',
 ): void {
-  if (scan === 'infected') throw new ApiError('validation_failed');
   const real = config.appEnv === 'staging' || config.appEnv === 'production';
   if (scan === 'not_scanned' && real && !config.allowUnscannedUploads) {
     throw new ApiError('upstream_unavailable');

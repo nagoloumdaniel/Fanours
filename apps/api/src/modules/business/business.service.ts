@@ -12,6 +12,7 @@ import {
 import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
+import { screenUpload } from '../../common/antivirus.js';
 import { ApiError } from '../../common/errors.js';
 import { storeFor } from '../../common/object-store.js';
 import { signedQuery, validLink } from '../payment/documents.js';
@@ -26,7 +27,6 @@ import {
   decryptFile,
   detectType,
   encryptFile,
-  scanDocument,
 } from './files.js';
 
 type Account = typeof businessAccount.$inferSelect;
@@ -98,7 +98,12 @@ export class BusinessService {
     if (content.length > MAX_UPLOAD_BYTES) throw new ApiError('payload_too_large');
     const type = detectType(content);
     if (type === null || type !== input.type) throw new ApiError('validation_failed');
-    const scanStatus = await scanDocument(content);
+    const scanStatus = await screenUpload(this.deps, {
+      content,
+      target: 'business_document',
+      actorId: userId,
+      correlationId,
+    });
     assertStorable(this.deps.config, scanStatus);
     const store = this.store();
 
