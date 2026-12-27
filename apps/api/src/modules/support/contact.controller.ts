@@ -1,7 +1,6 @@
 // Formulaire de contact public. Aucune clé tierce : piège à robots, limites par
 // adresse, par e-mail et globale. Aucun e-mail automatique vers l'adresse saisie.
 import { Body, Controller, HttpCode, Inject, Post, Req } from '@nestjs/common';
-import { and, eq, ne } from 'drizzle-orm';
 import { dispute, disputeMessage } from '@fanours/db';
 import { SUPPORTED_LOCALES } from '@fanours/i18n';
 import type { Request } from 'express';
@@ -12,8 +11,6 @@ import { clientOf, reply } from '../../common/http.js';
 import { text } from '../../common/input.js';
 import { RATE_LIMITS, rateLimit } from '../../common/rate-limit.js';
 import { Access } from '../auth/auth.guard.js';
-
-const MAX_OPEN = 5;
 
 const input = z.strictObject({
   email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
@@ -48,16 +45,9 @@ export class ContactController {
     );
     await rateLimit(redis, 'contact-all', RATE_LIMITS.contactAll);
 
+    // Aucun plafond de dossiers ouverts : un tiers ferait taire la victime sans qu'elle le voie.
+    // Les limites de débit refusent à voix haute (429).
     await this.deps.db.transaction(async (tx) => {
-      const open = await tx.$count(
-        dispute,
-        and(eq(dispute.contactEmail, found.email), ne(dispute.status, 'closed')),
-      );
-      // Même réponse au plafond, sans écriture : un tiers n'apprend pas les dossiers ouverts.
-      if (open >= MAX_OPEN) {
-        this.deps.logger.info({ correlation_id: correlationId }, 'support.contact_capped');
-        return;
-      }
       const [made] = await tx
         .insert(dispute)
         .values({

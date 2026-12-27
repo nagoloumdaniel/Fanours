@@ -124,7 +124,7 @@ describe('son propre dossier après un changement d’adresse (M1)', () => {
 });
 
 describe('contact public (F1)', () => {
-  it('répond pareil au plafond, sans rien écrire', async () => {
+  it('écrit le message quel que soit le nombre de dossiers ouverts, et refuse à voix haute', async () => {
     const send = () =>
       new Client(h).post('/v1/contact', {
         email: 'cible@example.test',
