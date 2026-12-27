@@ -13,7 +13,8 @@ import type { TriggerId } from '@fanours/domain';
 import { writeAudit } from '../../common/audit.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
-import { signedQuery, storeFor, validLink } from '../payment/documents.js';
+import { storeFor } from '../../common/object-store.js';
+import { signedQuery, validLink } from '../payment/documents.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import type { SessionContext } from '../auth/sessions.js';
 import type { ProfileInput, approvalPayload } from './contracts.js';
@@ -21,6 +22,7 @@ import type { z } from 'zod';
 import {
   MAX_DOCUMENTS,
   MAX_UPLOAD_BYTES,
+  assertStorable,
   decryptFile,
   detectType,
   encryptFile,
@@ -97,7 +99,7 @@ export class BusinessService {
     const type = detectType(content);
     if (type === null || type !== input.type) throw new ApiError('validation_failed');
     const scanStatus = await scanDocument(content);
-    if (scanStatus === 'infected') throw new ApiError('validation_failed');
+    assertStorable(this.deps.config, scanStatus);
     const store = this.store();
 
     return this.deps.db.transaction(async (tx) => {
@@ -126,7 +128,8 @@ export class BusinessService {
       });
       // Le dossier a changé : une approbation demandée avant ne vaut plus.
       await this.touch(tx, account);
-      await store.put(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
+      // Sous verrou : un seul essai, court.
+      await store.putOnce(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
       await writeAudit(tx, {
         action: 'business_document.uploaded',
         objectType: 'business_document',
@@ -172,7 +175,11 @@ export class BusinessService {
       });
       return removed.storageKey;
     });
-    await store.remove(key);
+    // La ligne est déjà supprimée : un stockage en panne laisse un fichier orphelin
+    // (journalisé, chiffré et injoignable), pas une erreur trompeuse.
+    await store.remove(key).catch(() => {
+      this.deps.logger.error({ event: 'storage.orphan', key }, 'fichier à effacer');
+    });
   }
 
   /** File d'attente : les dossiers en attente d'abord, les plus anciens en tête. */
@@ -431,7 +438,7 @@ export class BusinessService {
   }
 
   private store() {
-    const store = storeFor(this.deps.config);
+    const store = storeFor(this.deps);
     if (!store) throw new ApiError('upstream_unavailable');
     return store;
   }

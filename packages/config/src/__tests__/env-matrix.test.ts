@@ -33,6 +33,15 @@ const validEnv = {
   ANALYTICS_WRITE_KEY: 'x',
 };
 
+/** Ce qu'une plateforme réelle exige en plus. */
+const real = {
+  APP_BASE_URL: 'https://a.example',
+  CDN_BASE_URL: 'https://cdn.example',
+  S3_ENDPOINT: 'https://s3.example',
+  EMAIL_PROVIDER: 'resend',
+  EMAIL_FROM: 'Fanours <no-reply@a.example>',
+};
+
 describe('parseEnv', () => {
   it('ignore les variables systeme etrangeres au schema', () => {
     const env = parseEnv({ ...validEnv, PATH: '/usr/bin' });
@@ -173,26 +182,16 @@ describe('protocoles des URL', () => {
   });
 
   it.each(['staging', 'production'])('exige https en %s', (APP_ENV) => {
-    const secure = {
-      ...validEnv,
-      APP_ENV,
-      APP_BASE_URL: 'https://a.example',
-      CDN_BASE_URL: 'https://cdn.example',
-      TRUST_PROXY_HOPS: '1',
-    };
+    const secure = { ...validEnv, ...real, APP_ENV, TRUST_PROXY_HOPS: '1' };
     expect(() => parseEnv(secure)).not.toThrow();
-    for (const name of ['APP_BASE_URL', 'CDN_BASE_URL']) {
+    for (const name of ['APP_BASE_URL', 'CDN_BASE_URL', 'S3_ENDPOINT']) {
       expect(() => parseEnv({ ...secure, [name]: 'http://a.example' })).toThrow(new RegExp(name));
     }
   });
 });
 
 describe('TRUST_PROXY_HOPS', () => {
-  const deployed = {
-    ...validEnv,
-    APP_BASE_URL: 'https://a.test',
-    CDN_BASE_URL: 'https://a.test/c',
-  };
+  const deployed = { ...validEnv, ...real };
 
   it('vaut 0 par défaut en local et en test', () => {
     expect(parseEnv(validEnv).TRUST_PROXY_HOPS).toBe(0);
@@ -207,5 +206,41 @@ describe('TRUST_PROXY_HOPS', () => {
     }
     expect(parseEnv({ ...deployed, APP_ENV, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
     expect(parseEnv({ ...deployed, APP_ENV, TRUST_PROXY_HOPS: '0' }).TRUST_PROXY_HOPS).toBe(0);
+  });
+});
+
+describe.each(['staging', 'production'])('fournisseurs en %s', (APP_ENV) => {
+  const deployed = { ...validEnv, ...real, APP_ENV, TRUST_PROXY_HOPS: '1' };
+
+  it.each([
+    ['EMAIL_PROVIDER', 'stub'],
+    ['EMAIL_FROM', ''],
+    ['EMAIL_FROM', 'Fanours'],
+    ['EMAIL_API_KEY', ''],
+    ['S3_BUCKET_PRIVATE', 'pub'],
+    ['S3_ACCESS_KEY_ID', ''],
+    ['S3_SECRET_ACCESS_KEY', ''],
+  ])('refuse de démarrer avec %s = « %s »', (name, value) => {
+    expect(() => parseEnv(deployed)).not.toThrow();
+    expect(() => parseEnv({ ...deployed, [name]: value })).toThrow(new RegExp(name));
+  });
+});
+
+describe('ALLOW_UNSCANNED_UPLOADS', () => {
+  it('reste fermé par défaut et n’accepte que « true » ou « false »', () => {
+    expect(parseEnv(validEnv).ALLOW_UNSCANNED_UPLOADS).toBe(false);
+    for (const [value, expected] of [
+      ['', false],
+      ['false', false],
+      ['true', true],
+    ] as const) {
+      const env = parseEnv({ ...validEnv, ALLOW_UNSCANNED_UPLOADS: value });
+      expect(env.ALLOW_UNSCANNED_UPLOADS).toBe(expected);
+    }
+    for (const value of ['1', 'yes', 'TRUE']) {
+      expect(() => parseEnv({ ...validEnv, ALLOW_UNSCANNED_UPLOADS: value })).toThrow(
+        /ALLOW_UNSCANNED_UPLOADS/,
+      );
+    }
   });
 });

@@ -60,11 +60,18 @@ export const envSchema = z
     KMS_KEY_ARN: z.string().min(1),
     EMAIL_PROVIDER: z.string().min(1),
     EMAIL_API_KEY: z.string().min(1),
+    // Expéditeur sur le domaine vérifié chez le fournisseur ; exigé hors local et test.
+    EMAIL_FROM: z.string().default(''),
     PAYMENT_PROVIDER: z.string().min(1),
     PAYMENT_API_KEY: z.string().min(1),
     PAYMENT_WEBHOOK_SECRET: z.string().min(16),
     // Preuve du rendu serveur : sa limite d'appels n'est pas celle d'un visiteur.
     WEB_SERVER_KEY: z.string().min(32).or(z.literal('')).default(''),
+    // Risque accepté explicitement : déposer des justificatifs sans antivirus.
+    ALLOW_UNSCANNED_UPLOADS: z
+      .enum(['true', 'false', ''])
+      .default('')
+      .transform((value) => value === 'true'),
     SHIPPING_PROVIDER: z.string().min(1),
     SHIPPING_API_KEY: z.string().min(1),
     S3_ENDPOINT: httpUrl,
@@ -103,6 +110,29 @@ export const envSchema = z
         message: `bac à sable interdit en ${env.APP_ENV}`,
       });
     }
+    // Un seul fournisseur branché : toute autre valeur laisserait les messages sur place.
+    if (env.EMAIL_PROVIDER !== 'resend') {
+      context.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
+        message: `« resend » obligatoire en ${env.APP_ENV}`,
+      });
+    }
+    if (!/^([^<>@]+<[^<>@\s]+@[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+)$/.test(env.EMAIL_FROM)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['EMAIL_FROM'],
+        message: `adresse d’expédition obligatoire en ${env.APP_ENV}`,
+      });
+    }
+    // Images publiques et documents privés ne partagent jamais un bucket.
+    if (env.S3_BUCKET_PUBLIC === env.S3_BUCKET_PRIVATE) {
+      context.addIssue({
+        code: 'custom',
+        path: ['S3_BUCKET_PRIVATE'],
+        message: 'bucket distinct de S3_BUCKET_PUBLIC obligatoire',
+      });
+    }
     // Oublié derrière un proxy, tous les clients partageraient une seule IP.
     if (env.TRUST_PROXY_HOPS === undefined) {
       context.addIssue({
@@ -111,7 +141,7 @@ export const envSchema = z
         message: `obligatoire en ${env.APP_ENV}`,
       });
     }
-    for (const name of ['APP_BASE_URL', 'CDN_BASE_URL'] as const) {
+    for (const name of ['APP_BASE_URL', 'CDN_BASE_URL', 'S3_ENDPOINT'] as const) {
       if (!/^https:/i.test(env[name])) {
         context.addIssue({
           code: 'custom',

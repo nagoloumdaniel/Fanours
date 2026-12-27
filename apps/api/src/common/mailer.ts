@@ -1,4 +1,6 @@
 import { createTranslator, isLocale, localeToRoute, DEFAULT_LOCALE } from '@fanours/i18n';
+import { randomUUID } from 'node:crypto';
+import type { SendEmail } from '@fanours/mail';
 import type { Logger } from '@fanours/observability';
 
 export type MailKind =
@@ -57,9 +59,15 @@ export function composeMail(
 }
 
 /**
- * shortcut: aucun fournisseur d'e-mail branché, rien ne part. À remplacer avant
- * toute mise en ligne. Le contenu n'est jamais journalisé : il porte les jetons.
+ * Ces messages portent des jetons : ils ne sont pas écrits dans la file en base.
+ * shortcut: reprises en mémoire seulement, un arrêt du processus perd le message ;
+ * file chiffrée si la perte se constate.
  */
+export function providerMailer(send: SendEmail): Mailer {
+  return { send: (message) => send(message, randomUUID()) };
+}
+
+/** Local et test sans dossier de messages : rien ne part. Le contenu n'est jamais journalisé. */
 export function unconfiguredMailer(logger: Logger): Mailer {
   return {
     send: ({ kind }) => {

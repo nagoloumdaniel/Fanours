@@ -10,6 +10,10 @@ const schema = { ...core, ...commerce, ...compliance };
 export type Database = NodePgDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
+function isNeonPooler(connectionString: string): boolean {
+  return /@[^/?@]*-pooler\.[^/?@]*\.neon\.tech(?=[:/?]|$)/.test(connectionString);
+}
+
 export function createPool(connectionString: string): Pool {
   const pool = new Pool({
     connectionString,
@@ -17,7 +21,9 @@ export function createPool(connectionString: string): Pool {
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     // Une requête qui s'emballe rend sa connexion. Les migrations fixent leur propre borne.
-    statement_timeout: 10_000,
+    // Le pooler de Neon refuse ce paramètre de démarrage : la borne est alors posée
+    // sur le compte applicatif (ops/runbooks/mise-en-production.md).
+    ...(isNeonPooler(connectionString) ? {} : { statement_timeout: 10_000 }),
     application_name: 'fanours',
   });
   // Sans écouteur, une connexion inactive coupée (redémarrage de la base) arrête le processus.
@@ -25,6 +31,19 @@ export function createPool(connectionString: string): Pool {
     process.stderr.write(`Connexion PostgreSQL perdue (${error.code ?? error.name}).\n`);
   });
   return pool;
+}
+
+/** Sans borne, une requête emballée garde sa connexion : refus de démarrer. */
+export async function assertStatementTimeout(pool: {
+  query(text: string): Promise<{ rows: unknown[] }>;
+}): Promise<void> {
+  const { rows } = await pool.query('SHOW statement_timeout');
+  const [row] = rows as { statement_timeout?: string }[];
+  if (!row?.statement_timeout || row.statement_timeout === '0') {
+    throw new Error(
+      'statement_timeout à 0 : posez-le sur le compte applicatif (ALTER ROLE … SET statement_timeout).',
+    );
+  }
 }
 
 export function createDb(pool: Pool): Database {

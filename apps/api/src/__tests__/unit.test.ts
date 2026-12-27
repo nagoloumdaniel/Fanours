@@ -3,6 +3,7 @@ import { DICTIONARIES, SUPPORTED_LOCALES, type MessageKey } from '@fanours/i18n'
 import { describe, expect, it } from 'vitest';
 import type { AppConfig } from '../common/config.js';
 import { composeMail } from '../common/mailer.js';
+import { assertStorable } from '../modules/business/files.js';
 import { sessionCookieName } from '../modules/auth/cookie.js';
 
 describe('messages', () => {
@@ -31,5 +32,19 @@ describe('cookie de session', () => {
     expect(named('production')).toBe('__Host-fanours_sid');
     expect(named('staging')).toBe('__Host-fanours_sid');
     expect(named('local')).toBe('fanours_sid');
+  });
+});
+
+describe('justificatif non analysé', () => {
+  it.each(['staging', 'production'] as const)('est refusé en %s sans accord écrit', (appEnv) => {
+    expect(() => assertStorable({ appEnv }, 'not_scanned')).toThrow();
+    expect(() => assertStorable({ appEnv }, 'clean')).not.toThrow();
+    const accepted = { appEnv, allowUnscannedUploads: true };
+    expect(() => assertStorable(accepted, 'not_scanned')).not.toThrow();
+    expect(() => assertStorable(accepted, 'infected')).toThrow();
+  });
+
+  it.each(['local', 'test'] as const)('reste accepté en %s', (appEnv) => {
+    expect(() => assertStorable({ appEnv }, 'not_scanned')).not.toThrow();
   });
 });

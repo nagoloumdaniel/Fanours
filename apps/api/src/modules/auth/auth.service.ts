@@ -402,8 +402,10 @@ export class AuthService {
     secrets: { token?: string; code?: string } = {},
   ): void {
     const message = composeMail(kind, to, locale, this.deps.config.appBaseUrl, secrets);
-    void this.deps.mailer.send(message).catch(() => {
-      this.deps.logger.error({ event: 'mail.failed', kind }, 'envoi impossible');
+    void this.deps.mailer.send(message).catch((error: unknown) => {
+      // Le nom seul : il porte le statut, jamais l'adresse.
+      const name = error instanceof Error ? error.name : 'unknown';
+      this.deps.logger.error({ event: 'mail.failed', kind, error: name }, 'envoi impossible');
     });
   }
 }

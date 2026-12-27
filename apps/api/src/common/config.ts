@@ -18,8 +18,23 @@ export interface AppConfig {
   readonly shippingWebhookSecret: string;
   /** Clé du serveur web ; vide : aucune limite à part. */
   readonly webServerKey: string;
-  /** Documents PDF sur disque : local et test seulement, faute de stockage objet. */
+  /** Fournisseur d'e-mail ; absent en local et en test, où rien ne sort. */
+  readonly email?: { readonly apiKey: string; readonly from: string };
+  /** Stockage objet ; absent en local et en test, où le disque suffit. */
+  readonly objectStorage?: ObjectStorageConfig;
+  /** Accepte en staging et production des justificatifs qu'aucun antivirus n'a lus. */
+  readonly allowUnscannedUploads?: boolean;
+  /** Fichiers sur disque : local et test seulement. */
   readonly documentsDir: string;
+}
+
+export interface ObjectStorageConfig {
+  readonly endpoint: string;
+  readonly region: string;
+  readonly publicBucket: string;
+  readonly privateBucket: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
 }
 
 export function isSecureCookie(config: AppConfig): boolean {
@@ -29,6 +44,7 @@ export function isSecureCookie(config: AppConfig): boolean {
 /** Refuse de démarrer si la configuration est absente ou invalide. */
 export function loadConfig(source: NodeJS.ProcessEnv) {
   const env = parseEnv(source);
+  const real = env.APP_ENV === 'staging' || env.APP_ENV === 'production';
   return {
     databaseUrl: env.DATABASE_URL,
     redisUrl: env.REDIS_URL,
@@ -45,7 +61,21 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       shippingProvider: env.SHIPPING_PROVIDER,
       shippingWebhookSecret: hmac(env.SESSION_SECRET, 'shipping-webhook'),
       webServerKey: env.WEB_SERVER_KEY,
+      allowUnscannedUploads: env.ALLOW_UNSCANNED_UPLOADS,
       documentsDir: source['DOCUMENTS_DIR'] || join(tmpdir(), 'fanours-documents'),
+      ...(real
+        ? {
+            email: { apiKey: env.EMAIL_API_KEY, from: env.EMAIL_FROM },
+            objectStorage: {
+              endpoint: env.S3_ENDPOINT,
+              region: env.S3_REGION,
+              publicBucket: env.S3_BUCKET_PUBLIC,
+              privateBucket: env.S3_BUCKET_PRIVATE,
+              accessKeyId: env.S3_ACCESS_KEY_ID,
+              secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+            },
+          }
+        : {}),
     } satisfies AppConfig,
   };
 }

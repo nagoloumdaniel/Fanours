@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { appendOutboxEvent, createDb, createPool, migrate, type Database } from '@fanours/db';
+import {
+  appendOutboxEvent,
+  createDb,
+  createPool,
+  deliverEmails,
+  migrate,
+  type Database,
+} from '@fanours/db';
 import { createLogger } from '@fanours/observability';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Redis } from 'ioredis';
@@ -119,5 +126,54 @@ describe('worker', () => {
     expect(types).toEqual(
       expect.arrayContaining(['stock.adjusted', 'stock.released', 'compliance.alert_raised']),
     );
+  });
+});
+
+describe('file d’e-mails', () => {
+  const queue = async (...keys: string[]) => {
+    await owner.query('DELETE FROM email_delivery');
+    for (const [index, key] of keys.entries()) {
+      await owner.query(
+        `INSERT INTO email_delivery
+           (template_key, to_email, template_version, locale, idempotency_key, next_attempt_at)
+         VALUES ('payment_succeeded', 'a@example.test', 1, 'en', $1, now() - $2 * interval '1s')`,
+        [key, keys.length - index],
+      );
+    }
+  };
+  const rows = async () =>
+    (
+      await owner.query<{ status: string; attempts: number }>(
+        'SELECT status, attempts FROM email_delivery ORDER BY idempotency_key',
+      )
+    ).rows;
+
+  it('valide chaque message avant le suivant', async () => {
+    await queue('a', 'b');
+    const seen: string[][] = [];
+    const sent = await deliverEmails(db, async () => {
+      seen.push((await rows()).map((row) => row.status));
+    });
+    expect(sent).toBe(2);
+    expect(seen).toEqual([
+      ['pending', 'pending'],
+      ['sent', 'pending'],
+    ]);
+  });
+
+  it('un débit dépassé ne coûte aucun essai et arrête le tour', async () => {
+    await queue('a', 'b');
+    const throttled = new Error('trop vite');
+    throttled.name = 'EmailSendFailed_429';
+    let calls = 0;
+    await deliverEmails(db, () => {
+      calls += 1;
+      return Promise.reject(throttled);
+    });
+    expect(calls).toBe(1);
+    expect(await rows()).toEqual([
+      { status: 'failed', attempts: 0 },
+      { status: 'pending', attempts: 0 },
+    ]);
   });
 });

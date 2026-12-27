@@ -12,6 +12,7 @@
     { "path": "../../packages/config" },
     { "path": "../../packages/db" },
     { "path": "../../packages/i18n/tsconfig.build.json" },
+    { "path": "../../packages/mail" },
     { "path": "../../packages/observability" }
   ]
 }

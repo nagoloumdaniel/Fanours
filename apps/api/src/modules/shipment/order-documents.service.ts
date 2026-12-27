@@ -8,13 +8,15 @@ import { assertNotOwn } from '../../common/own-order.js';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import {
+  assertStorable,
   decryptFile,
   detectType,
   encryptFile,
   MAX_UPLOAD_BYTES,
   scanDocument,
 } from '../business/files.js';
-import { signedQuery, storeFor, validLink } from '../payment/documents.js';
+import { storeFor } from '../../common/object-store.js';
+import { signedQuery, validLink } from '../payment/documents.js';
 
 const MAX_ORDER_DOCUMENTS = 20;
 /** Avant la remise au transporteur : ensuite, le dossier est figé. */
@@ -37,7 +39,7 @@ export class OrderDocumentsService {
     const type = detectType(content);
     if (type === null || type !== input.type) throw new ApiError('validation_failed');
     const scanStatus = await scanDocument(content);
-    if (scanStatus === 'infected') throw new ApiError('validation_failed');
+    assertStorable(this.deps.config, scanStatus);
     const store = this.store();
 
     return this.deps.db.transaction(async (tx) => {
@@ -64,7 +66,8 @@ export class OrderDocumentsService {
         scanStatus,
         uploadedBy: actorId,
       });
-      await store.put(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
+      // Sous verrou : un seul essai, court.
+      await store.putOnce(storageKey, encryptFile(this.deps.config.mfaEncryptionKey, content, id));
       await this.audit(tx, 'order_document.uploaded', id, actorId, correlationId);
       return { id };
     });
@@ -162,7 +165,7 @@ export class OrderDocumentsService {
   }
 
   private store() {
-    const store = storeFor(this.deps.config);
+    const store = storeFor(this.deps);
     if (!store) throw new ApiError('upstream_unavailable');
     return store;
   }

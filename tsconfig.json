@@ -17,6 +17,9 @@
       "path": "./packages/observability"
     },
     {
+      "path": "./packages/mail"
+    },
+    {
       "path": "./packages/ui/tsconfig.build.json"
     },
     {

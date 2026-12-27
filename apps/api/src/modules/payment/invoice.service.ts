@@ -6,7 +6,8 @@ import { numericToMinor, fromMinorUnits } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
 import { ApiError } from '../../common/errors.js';
 import type { Address } from '../checkout/contracts.js';
-import { signedQuery, storeFor, validLink } from './documents.js';
+import { storeFor } from '../../common/object-store.js';
+import { signedQuery, validLink } from './documents.js';
 import { renderDocument, type DocumentSnapshot } from './pdf.js';
 
 export const TEMPLATE_VERSION = '1';
@@ -151,7 +152,7 @@ export class InvoiceService {
     if (!validLink(this.deps.config.sessionSecret, id, expires, signature)) {
       throw new ApiError('not_found');
     }
-    const store = storeFor(this.deps.config);
+    const store = storeFor(this.deps);
     if (!store) throw new ApiError('upstream_unavailable');
     const [row] = await this.deps.db.select().from(invoice).where(eq(invoice.id, id));
     if (!row) throw new ApiError('not_found');
@@ -165,7 +166,7 @@ export class InvoiceService {
         snapshot: row.snapshot as DocumentSnapshot,
       });
       const key = `invoices/${row.id}.pdf`;
-      await store.put(key, content);
+      await store.put(key, content, 'application/pdf');
       await this.deps.db.update(invoice).set({ pdfStorageKey: key }).where(eq(invoice.id, id));
     }
     return { content, fileName: `${row.number}.pdf` };

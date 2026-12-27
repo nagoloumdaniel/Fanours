@@ -10,13 +10,14 @@ const DEPENDENCIES = {
   i18n: [],
   config: ['domain'],
   observability: ['config', 'domain'],
+  mail: [],
   compliance: ['domain', 'db'],
   db: ['domain', 'config'],
   pricing: ['domain', 'compliance', 'db', 'i18n'],
   ui: ['i18n'],
   'app-web': ['ui', 'i18n', 'domain', 'contracts', 'config', 'compliance'],
-  'app-api': ['db', 'domain', 'contracts', 'config', 'observability', 'compliance', 'i18n', 'pricing'],
-  'app-worker': ['db', 'contracts', 'config', 'observability', 'i18n'],
+  'app-api': ['db', 'domain', 'contracts', 'config', 'observability', 'compliance', 'i18n', 'pricing', 'mail'],
+  'app-worker': ['db', 'contracts', 'config', 'observability', 'i18n', 'mail'],
 };
 
 const elements = Object.keys(DEPENDENCIES).map((type) => ({

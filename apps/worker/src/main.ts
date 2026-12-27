@@ -1,13 +1,14 @@
 import { parseEnv } from '@fanours/config';
-import { createDb, createPool } from '@fanours/db';
+import { assertStatementTimeout, createDb, createPool } from '@fanours/db';
 import { createLogger } from '@fanours/observability';
 import { Redis } from 'ioredis';
-import { mailerFor } from './mail.js';
+import { logged, mailerFor } from './mail.js';
 import { createJobs, startJobs } from './worker.js';
 
 const env = parseEnv(process.env);
 const logger = createLogger('worker', env.APP_ENV, env.LOG_HASH_KEY);
 const pool = createPool(env.DATABASE_URL);
+if (env.APP_ENV === 'staging' || env.APP_ENV === 'production') await assertStatementTimeout(pool);
 // Redis coupé : échouer vite plutôt que garder la transaction du relais ouverte.
 const redis = new Redis(env.REDIS_URL, { enableOfflineQueue: false, maxRetriesPerRequest: 1 });
 redis.on('error', () => logger.error({}, 'redis.unavailable'));
@@ -17,7 +18,7 @@ const stop = startJobs(
   createJobs(
     createDb(pool),
     redis,
-    mailerFor(env.APP_ENV, process.env['MAIL_DIR']),
+    logged(mailerFor(env, process.env['MAIL_DIR']), logger),
     env.APP_BASE_URL,
   ),
   logger,
