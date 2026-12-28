@@ -97,6 +97,7 @@ Les valeurs vont dans le gestionnaire de secrets de l'hébergeur, ou dans `.env`
 - Une clé `sk_live_` ou `rk_live_` est refusée au démarrage hors production.
 - En staging et production, l'API et le worker refusent de démarrer si la clé ou le secret n'a pas la forme attendue.
 - En local, une configuration incomplète laisse le paiement « indisponible ».
+- Un message de test reçu avec une clé de production est refusé (401), et l'inverse aussi.
 
 Attention : une clé de test en production accepte les cartes de test. La commande passe « payée » sans argent. Retirez la clé de test avant l'ouverture au public.
 
@@ -132,9 +133,13 @@ Stripe impose un montant minimal (par exemple 0,50 EUR ou 50 JPY). En dessous, l
 - Faites les remboursements dans Fanours, jamais dans le tableau de bord Stripe. Un remboursement fait dans Stripe n'apparaît que dans le rapprochement (`missing_internal`).
 - Le rapprochement lit les événements de Stripe, gardés 30 jours. Un message perdu y apparaît en `missing_internal`. Renvoyez alors l'événement depuis le tableau de bord Stripe.
 - Un remboursement resté « en attente » se renvoie sans risque de doublon.
-- La page de Stripe reste ouverte 31 minutes après l'échéance de la commande. Un paiement dans ce délai règle la commande si le stock le permet, sinon il est signalé (`payment.anomaly`).
-- Une commande annulée ne ferme pas la page de Stripe. Un paiement fait ensuite est signalé : remboursez-le.
-- Alertes à poser dans les logs de l'API : `payment.anomaly` et `request.failed` avec une erreur `StripeRequestFailed_…`.
+- L'application ferme la page de Stripe à l'annulation d'une commande, à son échéance et avant un nouvel essai.
+- Si la page est déjà payée, aucun nouvel essai ne s'ouvre. La commande attend le message de Stripe.
+- Si Stripe est en panne, l'annulation réussit quand même. La page reste ouverte 31 minutes après l'échéance au plus. Un paiement fait ensuite est signalé (`payment.anomaly`) : remboursez-le.
+- Commande encaissée deux fois : la demande de remboursement exige `paymentId`. La fiche de la commande (API d'équipe) liste les paiements et leurs identifiants.
+- Remboursement annulé par Stripe après sa confirmation (`refund.failed`) : la commande repasse « à rembourser » ou « partiellement remboursée ». Refaites le remboursement.
+- Attention : l'avoir déjà émis reste dans le compte du client. Demandez à la comptabilité comment l'annuler avant de rembourser de nouveau.
+- Alertes à poser dans les logs : `payment.anomaly`, `payment.page_left_open`, puis `request.failed` et `job.failed` avec une erreur `StripeRequestFailed_…`.
 - Panne de Stripe : le paiement répond « indisponible » et le rapprochement du worker échoue puis reprend.
 
 Non gérés : les litiges (chargebacks) se traitent dans le tableau de bord Stripe. Les frais de Stripe et les virements bancaires ne sont pas rapprochés.
