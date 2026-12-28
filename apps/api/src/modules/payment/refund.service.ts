@@ -158,7 +158,9 @@ export class RefundService {
       .innerJoin(payment, eq(payment.id, refund.paymentId))
       .where(eq(refund.id, refundId));
     if (!found) throw new ApiError('not_found');
-    if (found.refund.status !== 'pending') throw new ApiError('conflict');
+    if (found.refund.status !== 'pending' || found.payment.provider !== provider.name) {
+      throw new ApiError('conflict');
+    }
     const amountMinor = numericToMinor(found.refund.amount, found.refund.currency);
     const { reference } = await provider.refund({
       paymentReference: found.payment.providerPaymentId!,

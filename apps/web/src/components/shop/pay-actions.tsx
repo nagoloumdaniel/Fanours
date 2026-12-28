@@ -35,8 +35,13 @@ export function PayActions({
     state.orderStatus === 'pending_payment' || state.orderStatus === 'payment_failed';
 
   const pay = form.submit(async () => {
-    const { path } = await api<{ path: string }>(`${base}/payment`, { body: {}, csrf });
-    router.push(pathFor(locale, path));
+    const { path, url } = await api<{ path: string; url?: string }>(`${base}/payment`, {
+      body: { locale },
+      csrf,
+    });
+    // Page hébergée par le prestataire : on quitte le site.
+    if (url) window.location.assign(url);
+    else router.push(pathFor(locale, path));
   });
   const retry = form.submit(async () => {
     onChange(await api<PaymentState>(`${base}/retry`, { body: {}, csrf }));

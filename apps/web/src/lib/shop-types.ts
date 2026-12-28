@@ -283,6 +283,7 @@ export interface PaymentState {
   readonly totalMinor: number;
   readonly refundedMinor: number;
   readonly sandbox: boolean;
+  readonly testMode: boolean;
   readonly payable: boolean;
   readonly retryable: boolean;
   readonly payment: { readonly id: string; readonly status: string } | null;

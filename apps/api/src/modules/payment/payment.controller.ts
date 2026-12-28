@@ -26,7 +26,7 @@ import { RequirePermission } from '../rbac/rbac.guard.js';
 import * as contract from './contracts.js';
 import { InvoiceService } from './invoice.service.js';
 import { PaymentService } from './payment.service.js';
-import { SIGNATURE_HEADER } from './provider.js';
+import { providerFor, SIGNATURE_HEADER } from './provider.js';
 import { refundInput, RefundService } from './refund.service.js';
 import { WebhookService } from './webhook.service.js';
 
@@ -41,9 +41,15 @@ export class PaymentController {
   ) {}
 
   @Post('orders/:id/payment')
-  async initiate(@Param('id') key: string, @Req() request: Request) {
+  async initiate(@Param('id') key: string, @Body() body: unknown, @Req() request: Request) {
+    const { locale } = contract.initiationInput.parse(body ?? {});
     const userId = await this.buyer(request);
-    const started = await this.payments.initiate(userId, idParam.parse(key), request.correlationId);
+    const started = await this.payments.initiate(
+      userId,
+      idParam.parse(key),
+      request.correlationId,
+      locale,
+    );
     return reply(request, contract.initiation, started);
   }
 
@@ -98,7 +104,7 @@ export class PaymentController {
     await throttle(this.deps, request);
     const ack = await this.webhooks.receive(
       request.rawBody?.toString('utf8') ?? '',
-      request.get(SIGNATURE_HEADER),
+      request.get(providerFor(this.deps.config)?.signatureHeader ?? SIGNATURE_HEADER),
       request.correlationId,
     );
     return reply(request, contract.webhookAck, ack);

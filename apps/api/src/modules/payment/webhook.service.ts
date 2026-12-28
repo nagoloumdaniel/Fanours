@@ -74,6 +74,8 @@ export class WebhookService {
     const event = provider.verifyWebhook(rawBody, header);
     // Un message non authentifié n'est pas gardé : il prendrait la place du vrai.
     if (!event) throw new ApiError('unauthenticated');
+    // Type non suivi : accusé de réception, sinon le prestataire réessaie sans fin.
+    if (event === 'ignored') return { received: true as const, duplicate: false };
     return this.deps.db.transaction(async (tx) => {
       const [recorded] = await tx
         .insert(paymentEvent)
@@ -181,7 +183,7 @@ export class WebhookService {
     await this.invoices.issue(tx, order, {
       type: 'receipt',
       amountMinor: event.data.amountMinor,
-      test: provider.isSandbox,
+      test: provider.isTest,
     });
     await notify(
       tx,
@@ -311,7 +313,12 @@ export class WebhookService {
       .where(eq(payment.id, known.paymentId))
       .for('update');
     const [row] = await tx.select().from(refund).where(eq(refund.id, known.id)).for('update');
-    if (row!.status !== 'pending') return 'ignored';
+    if (row!.status !== 'pending') {
+      // L'argent peut revenir après une confirmation : la finance doit le voir.
+      return row!.status === 'succeeded' && event.type === 'refund.failed'
+        ? 'refund_failed'
+        : 'ignored';
+    }
     if (!matches(event, row!.amount, row!.currency)) return 'amount_mismatch';
     const status = event.type === 'refund.succeeded' ? 'succeeded' : 'failed';
     await tx.update(refund).set({ status, updatedAt: new Date() }).where(eq(refund.id, row!.id));
@@ -339,7 +346,7 @@ export class WebhookService {
       type: 'credit_note',
       amountMinor: event.data.amountMinor,
       refundId: row!.id,
-      test: provider.isSandbox,
+      test: provider.isTest,
     });
     await notify(
       tx,
