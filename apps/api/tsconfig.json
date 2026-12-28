@@ -35,6 +35,9 @@
       "path": "../../packages/observability"
     },
     {
+      "path": "../../packages/payment"
+    },
+    {
       "path": "../../packages/pricing"
     }
   ]
