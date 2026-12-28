@@ -69,6 +69,8 @@ export interface PaymentProvider {
     reference: string,
     orderId: string,
   ): Promise<{ path: string; url?: string }>;
+  /** Ferme la page d'un essai abandonné. `paid` : elle a déjà abouti. */
+  close(reference: string): Promise<'closed' | 'paid'>;
   refund(input: ChargeInput & { paymentReference: string }): Promise<{ reference: string }>;
   /** `null` : signature absente, fausse, périmée ou corps illisible. */
   verifyWebhook(rawBody: string, header: string | undefined): ProviderEvent | 'ignored' | null;
@@ -127,6 +129,7 @@ export function sandboxProvider(secret: string, appEnv: AppConfig['appEnv']): Pa
     createPayment: (input) =>
       Promise.resolve({ reference: reference('sbx_pay', input.idempotencyKey) }),
     checkout: (paymentId) => Promise.resolve({ path: `paiement/${paymentId}` }),
+    close: () => Promise.resolve('closed'),
     refund: (input) => Promise.resolve({ reference: reference('sbx_ref', input.idempotencyKey) }),
     verifyWebhook: (rawBody, header) => verify(secret, rawBody, header),
     statement: () => Promise.resolve([]),
@@ -164,6 +167,7 @@ export function stripeProvider(stripe: Stripe, appBaseUrl: string): PaymentProvi
       const url = await stripe.pageUrl(reference);
       return { path: result(orderId), ...(url === null ? {} : { url }) };
     },
+    close: (reference) => stripe.closeSession(reference),
     refund: (input) =>
       stripe.refund({
         session: input.paymentReference,

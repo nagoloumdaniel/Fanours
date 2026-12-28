@@ -21,6 +21,7 @@ import { assertCanHold } from '../checkout/hold-limits.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../stock/stock.service.js';
+import { closeAbandonedPages } from './pages.js';
 import { providerFor, sign, type PaymentProvider, type ProviderEvent } from './provider.js';
 import { isStillSold } from './still-sold.js';
 import { hasCollected, WebhookService } from './webhook.service.js';
@@ -65,9 +66,10 @@ export class PaymentService {
             eq(payment.provider, provider.name),
           ),
         );
-      return open
-        ? { id: open.id, reference: open.providerPaymentId! }
-        : this.create(tx, provider, order, locale);
+      if (open) return { id: open.id, reference: open.providerPaymentId! };
+      // Un essai abandonné mais déjà payé attend son message : pas de second débit.
+      if (await closeAbandonedPages(tx, provider, orderId)) throw new ApiError('payment_received');
+      return this.create(tx, provider, order, locale);
     });
     // Hors transaction : l'adresse se lit chez le prestataire.
     const where = await provider.checkout(id, reference, orderId);

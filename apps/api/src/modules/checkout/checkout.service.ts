@@ -47,6 +47,8 @@ import {
   type QuoteRequestInput,
 } from './contracts.js';
 import { assertCanHold } from './hold-limits.js';
+import { closeAbandonedPages } from '../payment/pages.js';
+import { providerFor } from '../payment/provider.js';
 import { effectiveStatus } from '../quote/status.js';
 
 export interface CancelActor {
@@ -531,6 +533,21 @@ export class CheckoutService {
         });
       }
     });
+    await this.closePages(id, actor.correlationId);
+  }
+
+  /** La commande est annulée quoi qu'il arrive : un prestataire en panne ne la retient pas. */
+  private async closePages(orderId: string, correlationId: string): Promise<void> {
+    const provider = providerFor(this.deps.config);
+    if (!provider) return;
+    try {
+      await closeAbandonedPages(this.deps.db, provider, orderId);
+    } catch (error) {
+      this.deps.logger.error(
+        { correlation_id: correlationId, error: (error as Error).name },
+        'payment.page_left_open',
+      );
+    }
   }
 
   private async byKey(db: Database | Transaction, key: string) {

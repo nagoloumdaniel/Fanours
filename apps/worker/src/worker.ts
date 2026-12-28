@@ -95,7 +95,14 @@ export function createJobs(
     },
     { name: 'notifications', everyMs: 15 * 60_000, run: () => sweepNotifications(db) },
     { name: 'reservations', everyMs: 30_000, run: (id) => expireReservations(db, id) },
-    { name: 'orders', everyMs: 60_000, run: (id) => expireOrders(db, id) },
+    {
+      name: 'orders',
+      everyMs: 60_000,
+      run: (id) =>
+        expireOrders(db, id, undefined, async (reference, provider) => {
+          if (provider === 'stripe') await stripe?.closeSession(reference);
+        }),
+    },
     { name: 'guest-carts', everyMs: 60 * 60_000, run: () => purgeGuestCarts(db) },
     { name: 'trade-rules', everyMs: 60 * 60_000, run: (id) => sweepTradeRules(db, id) },
     // La veille, rejouable sans doublon. Renvoie le nombre d'écarts.
