@@ -10,6 +10,7 @@ export interface FakeSession {
   /** Champs reçus à la création. */
   readonly params: Record<string, string>;
   status: 'open' | 'complete' | 'expired';
+  readonly key: string;
 }
 
 export interface FakeRefund {
@@ -20,7 +21,13 @@ export interface FakeRefund {
 export async function startFakeStripe() {
   const sessions: FakeSession[] = [];
   const refunds: FakeRefund[] = [];
-  const events: { id: string; type: string; created: number; data: { object: unknown } }[] = [];
+  const events: {
+    id: string;
+    type: string;
+    created: number;
+    livemode: boolean;
+    data: { object: unknown };
+  }[] = [];
   const state = { down: false, calls: 0 };
 
   const server = createServer((request, response) => {
@@ -37,8 +44,12 @@ export async function startFakeStripe() {
       const params = Object.fromEntries(new URLSearchParams(raw));
       const route = `${request.method} ${url.pathname}`;
       if (route === 'POST /v1/checkout/sessions') {
+        const key = String(request.headers['idempotency-key']);
+        // Comme Stripe : une clé déjà vue rend la même réponse.
+        const seen = sessions.find((s) => s.key === key);
+        if (seen) return send(200, { id: seen.id });
         const id = `cs_test_${sessions.length + 1}`;
-        sessions.push({ id, params, status: 'open' });
+        sessions.push({ id, params, status: 'open', key });
         return send(200, { id });
       }
       const session = sessions.find((s) => url.pathname === `/v1/checkout/sessions/${s.id}`);
@@ -48,6 +59,12 @@ export async function startFakeStripe() {
           url: session.status === 'open' ? `https://checkout.stripe.test/${session.id}` : null,
           payment_intent: session.status === 'complete' ? `pi_${session.id}` : null,
         });
+      }
+      const expired = sessions.find((s) => route === `POST /v1/checkout/sessions/${s.id}/expire`);
+      if (expired) {
+        if (expired.status !== 'open') return send(400, { error: { type: 'invalid_request' } });
+        expired.status = 'expired';
+        return send(200, { status: 'expired' });
       }
       if (route === 'GET /v1/refunds') {
         const data = refunds
@@ -73,7 +90,13 @@ export async function startFakeStripe() {
 
   /** Un événement tel que Stripe le garde, livré ou non. */
   const record = (type: string, object: unknown, at = Math.floor(Date.now() / 1000)) => {
-    const event = { id: `evt_${randomUUID()}`, type, created: at, data: { object } };
+    const event = {
+      id: `evt_${randomUUID()}`,
+      type,
+      created: at,
+      livemode: false,
+      data: { object },
+    };
     events.push(event);
     return event;
   };

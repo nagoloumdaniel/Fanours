@@ -174,6 +174,26 @@ describe('messages', () => {
     }
   });
 
+  it('n’annonce « payé » que si Stripe a encaissé', () => {
+    for (const [type, payment_status] of [
+      ['checkout.session.completed', 'no_payment_required'],
+      ['checkout.session.async_payment_succeeded', 'unpaid'],
+    ] as const) {
+      expect(readStripeEvent(event(type, session({ payment_status })))).toBe('ignored');
+    }
+  });
+
+  it('refuse un message de l’autre mode que la clé', () => {
+    const send = (livemode: unknown) => {
+      const body = JSON.stringify({ ...event('checkout.session.completed', session()), livemode });
+      const at = Math.floor(Date.now() / 1000);
+      return stripe().verifyWebhook(body, `t=${at},v1=${mac(body, at)}`);
+    };
+    expect(send(false)).toMatchObject({ type: 'payment.succeeded' });
+    expect(send(true)).toBeNull();
+    expect(send(undefined)).toBeNull();
+  });
+
   it('refuse un message attendu mais illisible', () => {
     expect(readStripeEvent({})).toBeNull();
     expect(readStripeEvent(event('checkout.session.completed', { id: 'cs' }))).toBeNull();
@@ -203,7 +223,7 @@ describe('appels', () => {
     expect(sent!.headers).toMatchObject({
       authorization: `Bearer ${KEY}`,
       'stripe-version': STRIPE_API_VERSION,
-      'idempotency-key': 'fanours-session-o-1:1',
+      'idempotency-key': expect.stringMatching(/^fanours-session-o-1:1-[0-9a-f]{16}$/) as string,
     });
     expect(Object.fromEntries(sent!.params)).toEqual({
       mode: 'payment',
@@ -219,6 +239,50 @@ describe('appels', () => {
       expires_at: String(NOW),
       locale: 'fr',
       'adaptive_pricing[enabled]': 'false',
+    });
+  });
+
+  it('lie la clé d’idempotence aux paramètres de la page', async () => {
+    answers['POST /v1/checkout/sessions'] = () => ({ body: { id: 'cs_test_1' } });
+    await stripe().createSession(charge);
+    await stripe().createSession(charge);
+    await stripe().createSession({ ...charge, locale: 'en' });
+    const [first, again, other] = calls.map((call) => call.headers['idempotency-key']);
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
+  describe('fermeture d’une page', () => {
+    const route = 'POST /v1/checkout/sessions/cs_1/expire';
+    const refused = { status: 400, body: { error: { type: 'invalid_request_error' } } };
+    const state = (status: string) => () => ({ body: { status, url: null, payment_intent: null } });
+
+    it('expire une page ouverte, sans clé d’idempotence', async () => {
+      answers[route] = () => ({ body: { status: 'expired' } });
+      expect(await stripe().closeSession('cs_1')).toBe('closed');
+      expect(calls.map((call) => `${call.method} ${call.path}`)).toEqual([route]);
+      // Une clé garderait une erreur passagère pendant 24 h.
+      expect(calls[0]!.headers['idempotency-key']).toBeUndefined();
+    });
+
+    it('lit l’état quand Stripe refuse : fermée, ou déjà payée', async () => {
+      answers[route] = () => refused;
+      answers['GET /v1/checkout/sessions/cs_1'] = state('expired');
+      expect(await stripe().closeSession('cs_1')).toBe('closed');
+      answers['GET /v1/checkout/sessions/cs_1'] = state('complete');
+      expect(await stripe().closeSession('cs_1')).toBe('paid');
+    });
+
+    it('tient pour fermée une page que Stripe ne connaît pas', async () => {
+      expect(await stripe().closeSession('cs_1')).toBe('closed');
+    });
+
+    it('échoue quand la page reste ouverte', async () => {
+      answers[route] = () => ({ status: 500, body: {} });
+      answers['GET /v1/checkout/sessions/cs_1'] = state('open');
+      await expect(stripe().closeSession('cs_1')).rejects.toMatchObject({
+        name: 'StripeRequestFailed_500',
+      });
     });
   });
 

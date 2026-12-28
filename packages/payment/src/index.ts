@@ -1,6 +1,6 @@
 // Stripe par son API HTTP, page de paiement hébergée : aucune donnée de carte ici.
 // Aucune erreur ne recopie la clé, la requête ni la réponse.
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 export const STRIPE_API_VERSION = '2026-12-16.endive';
@@ -67,6 +67,8 @@ export interface Stripe {
   createSession(input: SessionInput): Promise<{ reference: string }>;
   /** `null` : la page est fermée (payée ou expirée). */
   pageUrl(session: string): Promise<string | null>;
+  /** Expire la page. `paid` : elle a abouti, l'argent est parti ou en route. */
+  closeSession(session: string): Promise<'closed' | 'paid'>;
   refund(input: {
     session: string;
     refundId: string;
@@ -149,15 +151,23 @@ export function readStripeEvent(raw: unknown): StripeEvent | 'ignored' | null {
     if (!found.success) return null;
     const session = found.data;
     if (session.mode !== 'payment' || !session.metadata?.['order_id']) return 'ignored';
-    return {
-      id: eventId,
-      // Un moyen de paiement différé termine la page sans avoir encaissé.
-      type:
-        sessionType !== 'by_status'
-          ? sessionType
+    const paid = session.payment_status === 'paid';
+    // Un moyen de paiement différé termine la page sans avoir encaissé. Aucun montant
+    // nul n'est vendu : « sans paiement requis » ne règle donc rien.
+    const meaning =
+      sessionType === 'by_status'
+        ? paid
+          ? 'payment.succeeded'
           : session.payment_status === 'unpaid'
             ? 'payment.processing'
-            : 'payment.succeeded',
+            : null
+        : sessionType === 'payment.succeeded' && !paid
+          ? null
+          : sessionType;
+    if (meaning === null) return 'ignored';
+    return {
+      id: eventId,
+      type: meaning,
       data: dataOf(session.id, session.amount_total, session.currency),
     };
   }
@@ -214,6 +224,8 @@ const openedSession = z.object({
   payment_intent: z.string().nullable(),
 });
 const refundPage = z.object({ data: z.array(z.object({ id, metadata })) });
+const expiredSession = z.object({ status: z.literal('expired') });
+const mode = z.object({ livemode: z.boolean() });
 const eventPage = z.object({
   has_more: z.boolean(),
   data: z.array(envelope),
@@ -229,14 +241,15 @@ interface Options {
 function stripeClient(options: Options): Stripe {
   const { secretKey, webhookSecret, baseUrl = 'https://api.stripe.com' } = options;
   const { timeoutMs = 10_000 } = options;
+  const isTest = !LIVE_KEY.test(secretKey);
 
   async function call<T>(
     schema: z.ZodType<T>,
     path: string,
     params: URLSearchParams,
-    idempotencyKey?: string,
+    idempotencyKey?: string | null,
   ): Promise<T> {
-    // Avec une clé d'idempotence : écriture (POST). Sinon : lecture (GET).
+    // Avec une clé d'idempotence, ou `null` : écriture (POST). Sinon : lecture (GET).
     const write = idempotencyKey !== undefined;
     let response: Response;
     let body: unknown;
@@ -246,7 +259,7 @@ function stripeClient(options: Options): Stripe {
         headers: {
           authorization: `Bearer ${secretKey}`,
           'stripe-version': STRIPE_API_VERSION,
-          ...(write ? { 'idempotency-key': idempotencyKey } : {}),
+          ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}),
         },
         ...(write ? { body: params } : {}),
         // Une redirection emporterait la clé ailleurs.
@@ -276,7 +289,7 @@ function stripeClient(options: Options): Stripe {
     );
 
   return {
-    isTest: !LIVE_KEY.test(secretKey),
+    isTest,
 
     async createSession(input) {
       const params = new URLSearchParams({
@@ -295,11 +308,14 @@ function stripeClient(options: Options): Stripe {
         // Le montant et la devise affichés sont ceux du serveur, sans conversion.
         'adaptive_pricing[enabled]': 'false',
       });
+      // Mêmes paramètres, même clé : la même page. Un paramètre qui change donne une
+      // autre clé, sinon Stripe refuse la demande pendant 24 h.
+      const print = createHash('sha256').update(params.toString()).digest('hex').slice(0, 16);
       const made = await call(
         created,
         '/v1/checkout/sessions',
         params,
-        `fanours-session-${input.idempotencyKey}`,
+        `fanours-session-${input.idempotencyKey}-${print}`,
       );
       return { reference: made.id };
     },
@@ -307,6 +323,28 @@ function stripeClient(options: Options): Stripe {
     async pageUrl(reference) {
       const found = await session(reference);
       return found.status === 'open' ? found.url : null;
+    },
+
+    async closeSession(reference) {
+      try {
+        // Sans clé d'idempotence : une seconde expiration est sans effet, et une clé
+        // garderait une erreur passagère pendant 24 h.
+        await call(
+          expiredSession,
+          `/v1/checkout/sessions/${encodeURIComponent(reference)}/expire`,
+          new URLSearchParams(),
+          null,
+        );
+        return 'closed';
+      } catch (error) {
+        // Page inconnue de Stripe : personne ne peut la payer.
+        if ((error as Error).name.startsWith('StripeRequestFailed_404')) return 'closed';
+        // Refus : la page n'est plus ouverte, ou Stripe est en panne. Son état tranche.
+        const { status } = await session(reference);
+        if (status === 'complete') return 'paid';
+        if (status === 'expired') return 'closed';
+        throw error;
+      }
     },
 
     async refund({ session: reference, refundId, amountMinor }) {
@@ -358,7 +396,10 @@ function stripeClient(options: Options): Stripe {
     verifyWebhook(rawBody, header) {
       if (!verifyStripeSignature(webhookSecret, rawBody, header)) return null;
       try {
-        return readStripeEvent(JSON.parse(rawBody));
+        const body: unknown = JSON.parse(rawBody);
+        // Un message de test n'agit pas avec une clé de production, ni l'inverse.
+        if (mode.safeParse(body).data?.livemode !== !isTest) return null;
+        return readStripeEvent(body);
       } catch {
         return null;
       }
