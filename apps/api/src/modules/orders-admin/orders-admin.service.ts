@@ -126,6 +126,7 @@ export class OrdersAdminService {
         actor: event.actorType,
       })),
       payments: payments.map((p) => ({
+        id: p.id,
         status: p.status,
         method: p.method,
         amountMinor: minor(p.amount),

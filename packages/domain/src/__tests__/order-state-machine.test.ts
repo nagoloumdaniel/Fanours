@@ -35,9 +35,15 @@ describe('machine à états des commandes', () => {
     expect(findTransition('T27').from).toBe('paid');
   });
 
-  it('limite les transitions avec retour de rang à deux exceptions motivées', () => {
+  it('limite les transitions avec retour de rang aux exceptions motivées', () => {
     const decreasing = ORDER_TRANSITIONS.filter((t) => t.allowsRankDecrease);
-    expect(decreasing.map((t) => t.id)).toEqual(['T10', 'T31b', 'T32']);
+    expect(decreasing.map((t) => t.id)).toEqual(['T10', 'T31b', 'T32', 'T35', 'T36']);
+  });
+
+  it('remet à rembourser une commande dont le prestataire annule le remboursement', () => {
+    for (const from of ['partially_refunded', 'refunded'] as const) {
+      expect(allowedTransitions(from, 'system').map((t) => t.to)).toContain('refund_pending');
+    }
   });
 
   it('n’annule une commande impayée que pour le client, le support et les commandes', () => {

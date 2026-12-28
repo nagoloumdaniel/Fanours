@@ -21,11 +21,12 @@ import type { SessionContext } from '../auth/sessions.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import { PaymentService } from './payment.service.js';
 import { providerFor } from './provider.js';
+import { isOrderPayment, SETTLED } from './webhook.service.js';
 
 export const refundInput = z.strictObject({
   amountMinor: z.number().int().positive(),
   reason: z.string().trim().min(3).max(500),
-  /** Nécessaire seulement si la commande a encaissé deux fois. */
+  /** Obligatoire si la commande a encaissé deux fois. */
   paymentId: z.uuid().optional(),
 });
 
@@ -53,6 +54,15 @@ export class RefundService {
     input: z.infer<typeof refundInput>,
     correlationId: string,
   ) {
+    if (input.paymentId === undefined) {
+      const collected = await this.deps.db
+        .select({ id: payment.id })
+        .from(payment)
+        .where(and(eq(payment.orderId, orderId), inArray(payment.status, SETTLED)))
+        .limit(2);
+      // Deux encaissements : la finance dit lequel rendre.
+      if (collected.length > 1) throw new ApiError('validation_failed');
+    }
     const rows = await this.deps.db
       .select()
       .from(payment)
@@ -137,7 +147,10 @@ export class RefundService {
           approvedBy: found.approvedBy,
           idempotencyKey: found.id,
         });
-        await this.markPending(tx, order, actor.userId, correlationId);
+        // Rendre un paiement en double ou tardif ne change pas l'état de la commande.
+        if (await isOrderPayment(tx, order, paid.id)) {
+          await this.markPending(tx, order, actor.userId, correlationId);
+        }
         await notify(tx, order, 'refund_initiated', `refund_initiated:${id}`, change.amountMinor);
       },
     );

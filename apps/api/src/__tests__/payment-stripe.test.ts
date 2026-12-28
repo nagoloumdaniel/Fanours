@@ -1,7 +1,7 @@
 // Parcours Stripe contre un faux serveur : rien n'est vérifié contre Stripe réel.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reconcileDay, createDb, seedDemoCatalog } from '@fanours/db';
+import { createDb, expireOrders, reconcileDay, seedDemoCatalog } from '@fanours/db';
 import { stripeFromEnv } from '@fanours/payment';
 import { providerFor, stripeProvider } from '../modules/payment/provider.js';
 import { sign } from '../modules/payment/provider.js';
@@ -309,25 +309,47 @@ describe('message signé', () => {
 });
 
 describe('remboursement et rapprochement', () => {
-  it('rembourse une fois, confirme par message, puis signale un échec tardif', async () => {
-    const { client, placed, session } = await opened('rembourse');
-    session.status = 'complete';
-    await deliver(fake.record('checkout.session.completed', fake.sessionObject(session)));
-    const first = await staff(h, 'finance1@example.test', 'finance_manager');
-    const second = await staff(h, 'finance2@example.test', 'finance_manager');
+  /** Commande réglée, et deux comptes finance. */
+  async function settled(name: string) {
+    const order = await opened(name);
+    order.session.status = 'complete';
+    await deliver(fake.record('checkout.session.completed', fake.sessionObject(order.session)));
+    const first = await staff(h, `${name}-1@example.test`, 'finance_manager');
+    const second = await staff(h, `${name}-2@example.test`, 'finance_manager');
+    const refund = async (amountMinor: number) => {
+      const approval = dataOf<{ id: string }>(
+        await first.post(`/v1/admin/orders/${order.placed.id}/refunds`, {
+          amountMinor,
+          reason: 'Essai',
+        }),
+      ).id;
+      await second.post(`/v1/admin/refunds/approvals/${approval}/approve`, {});
+      const done = await first.post(`/v1/admin/refunds/approvals/${approval}/execute`, {});
+      expect(done.status).toBe(200);
+      return fake.refunds.at(-1)!;
+    };
+    return { ...order, first, refund };
+  }
+  const anomalies = async (orderId: string) =>
+    (
+      await h.owner.query<{ result: string }>(
+        `SELECT payload->>'result' AS result FROM outbox_event
+          WHERE event_type = 'payment.anomaly' AND payload->>'orderId' = $1`,
+        [orderId],
+      )
+    ).rows.map((row) => row.result);
+  const creditNotes = async (orderId: string) =>
+    (
+      await h.owner.query(`SELECT 1 FROM invoice WHERE order_id = $1 AND type = 'credit_note'`, [
+        orderId,
+      ])
+    ).rowCount;
+
+  it('rembourse une fois, confirme par message, puis défait un échec tardif', async () => {
+    const { client, placed, session, first, refund: ask } = await settled('rembourse');
     const half = Math.floor(placed.total / 2);
-    const approval = dataOf<{ id: string }>(
-      await first.post(`/v1/admin/orders/${placed.id}/refunds`, {
-        amountMinor: half,
-        reason: 'Essai',
-      }),
-    ).id;
-    await second.post(`/v1/admin/refunds/approvals/${approval}/approve`, {});
     const count = fake.refunds.length;
-    expect((await first.post(`/v1/admin/refunds/approvals/${approval}/execute`, {})).status).toBe(
-      200,
-    );
-    const refund = fake.refunds.at(-1)!;
+    const refund = await ask(half);
     expect(fake.refunds).toHaveLength(count + 1);
     expect(refund.params).toMatchObject({
       payment_intent: `pi_${session.id}`,
@@ -346,12 +368,41 @@ describe('remboursement et rapprochement', () => {
     });
     const failed = fake.record('refund.failed', fake.refundObject(refund, 'failed'));
     await deliver(failed);
-    const result = await h.owner.query<{ processing_result: string }>(
-      'SELECT processing_result FROM payment_event WHERE provider_event_id = $1',
-      [failed.id],
-    );
-    expect(result.rows[0]!.processing_result).toBe('refund_failed');
+    // Stripe annonce aussi l'échec par `refund.updated` : un seul effet.
+    await deliver(fake.record('refund.updated', fake.refundObject(refund, 'failed')));
+    expect(await status(client, placed.id)).toMatchObject({
+      orderStatus: 'refund_pending',
+      refundedMinor: 0,
+      payment: { status: 'succeeded' },
+    });
+    expect(await anomalies(placed.id)).toEqual(['refund_failed']);
     expect(h.logs.join()).toMatch(/"result":"refund_failed"/);
+    // Aucun document n'est supprimé : l'avoir reste, à traiter par la comptabilité.
+    expect(await creditNotes(placed.id)).toBe(1);
+
+    // La somme redevient remboursable.
+    const again = await ask(half);
+    await deliver(fake.record('refund.created', fake.refundObject(again)));
+    expect(await status(client, placed.id)).toMatchObject({
+      orderStatus: 'partially_refunded',
+      refundedMinor: half,
+    });
+  });
+
+  it('ramène une commande remboursée en entier au remboursement partiel', async () => {
+    const { client, placed, refund: ask } = await settled('entier');
+    const half = Math.floor(placed.total / 2);
+    await deliver(fake.record('refund.created', fake.refundObject(await ask(half))));
+    const rest = await ask(placed.total - half);
+    await deliver(fake.record('refund.created', fake.refundObject(rest)));
+    expect((await status(client, placed.id)).orderStatus).toBe('refunded');
+
+    await deliver(fake.record('refund.failed', fake.refundObject(rest, 'failed')));
+    expect(await status(client, placed.id)).toMatchObject({
+      orderStatus: 'partially_refunded',
+      refundedMinor: half,
+      payment: { status: 'partially_refunded' },
+    });
   });
 
   it('montre au rapprochement un encaissement dont le message s’est perdu', async () => {
@@ -385,5 +436,96 @@ describe('remboursement et rapprochement', () => {
       ],
     });
     expect(differences).toBe(0);
+  });
+});
+
+describe('fermeture de la page de paiement', () => {
+  const close = (reference: string) =>
+    stripeFromEnv({
+      appEnv: 'test',
+      provider: 'stripe',
+      apiKey: 'sk_test_x',
+      webhookSecret: STRIPE_SECRET,
+      baseUrl: fake.url,
+    })!.closeSession(reference);
+  const retry = (client: Client, id: string) => client.post(`/v1/orders/${id}/retry`, {});
+  const expireAll = (closePage?: (reference: string) => Promise<unknown>) =>
+    expireOrders(createDb(h.appPool), 'test', -1, closePage);
+
+  it('ferme la page à l’annulation', async () => {
+    const { client, placed, session } = await opened('annule');
+    expect((await client.post(`/v1/orders/${placed.id}/cancel`, {})).status).toBe(200);
+    expect(session.status).toBe('expired');
+  });
+
+  it('annule même quand Stripe est en panne', async () => {
+    const { client, placed, session } = await opened('annulepanne');
+    fake.state.down = true;
+    const reply = await client.post(`/v1/orders/${placed.id}/cancel`, {});
+    fake.state.down = false;
+    expect(reply.status).toBe(200);
+    expect(session.status).toBe('open');
+    expect((await status(client, placed.id)).orderStatus).toBe('cancelled');
+    expect(h.logs.join()).toContain('payment.page_left_open');
+  });
+
+  it('ferme la page à l’échéance de la commande', async () => {
+    const { session } = await opened('echeance');
+    await expireAll(close);
+    expect(session.status).toBe('expired');
+  });
+
+  it('ferme l’ancienne page avant un nouvel essai', async () => {
+    const { client, placed, session } = await opened('nouvel');
+    // La fermeture à l'échéance a échoué : la page est restée ouverte.
+    await expireAll();
+    expect((await retry(client, placed.id)).status).toBe(200);
+    const again = dataOf<Started>(await pay(client, placed.id));
+    expect(session.status).toBe('expired');
+    expect(again.url).toBe(`https://checkout.stripe.test/${fake.sessions.at(-1)!.id}`);
+    expect(fake.sessions.at(-1)).not.toBe(session);
+  });
+
+  it('n’ouvre pas de nouvel essai quand l’ancienne page est déjà payée', async () => {
+    const { client, placed, session } = await opened('dejapaye');
+    session.status = 'complete';
+    await expireAll();
+    await retry(client, placed.id);
+    const count = fake.sessions.length;
+    const reply = await pay(client, placed.id);
+    expect(reply.status).toBe(409);
+    expect(reply.body.error.code).toBe('payment_received');
+    expect(fake.sessions).toHaveLength(count);
+  });
+
+  it('rouvre le paiement quand le moyen différé de l’ancien essai échoue', async () => {
+    const { client, placed, session } = await opened('differeechoue');
+    session.status = 'complete';
+    await expireAll();
+    await retry(client, placed.id);
+    await deliver(
+      fake.record('checkout.session.async_payment_failed', fake.sessionObject(session, 'unpaid')),
+    );
+    expect((await status(client, placed.id)).orderStatus).toBe('pending_payment');
+    expect((await pay(client, placed.id)).status).toBe(201);
+  });
+
+  it('reprend la même page quand son essai n’a pas pu être écrit', async () => {
+    const other = await opened('collision-autre');
+    const client = await buyer('collision');
+    const placed = await placeOrder(client);
+    // La clé du premier essai est déjà prise : l'écriture échoue après Stripe.
+    await h.owner.query(
+      `INSERT INTO payment (order_id, provider, method, currency, amount, idempotency_key, status)
+       VALUES ($1, 'autre', 'card', 'EUR', 1, $2, 'failed')`,
+      [other.placed.id, `${placed.id}:1`],
+    );
+    const count = fake.sessions.length;
+    expect((await pay(client, placed.id)).status).toBeGreaterThanOrEqual(400);
+    await h.owner.query(`DELETE FROM payment WHERE provider = 'autre'`);
+    const again = dataOf<Started>(await pay(client, placed.id));
+    // Mêmes paramètres, même clé : une seule page chez Stripe.
+    expect(fake.sessions).toHaveLength(count + 1);
+    expect(again.url).toBe(`https://checkout.stripe.test/${fake.sessions.at(-1)!.id}`);
   });
 });
