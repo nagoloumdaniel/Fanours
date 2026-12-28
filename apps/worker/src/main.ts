@@ -1,6 +1,7 @@
 import { parseEnv } from '@fanours/config';
 import { assertStatementTimeout, createDb, createPool } from '@fanours/db';
 import { createLogger } from '@fanours/observability';
+import { stripeFromEnv } from '@fanours/payment';
 import { Redis } from 'ioredis';
 import { logged, mailerFor } from './mail.js';
 import { createJobs, startJobs } from './worker.js';
@@ -20,6 +21,12 @@ const stop = startJobs(
     redis,
     logged(mailerFor(env, process.env['MAIL_DIR']), logger),
     env.APP_BASE_URL,
+    stripeFromEnv({
+      appEnv: env.APP_ENV,
+      provider: env.PAYMENT_PROVIDER,
+      apiKey: env.PAYMENT_API_KEY,
+      webhookSecret: env.PAYMENT_WEBHOOK_SECRET,
+    }),
   ),
   logger,
 );

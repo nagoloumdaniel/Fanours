@@ -2,15 +2,27 @@
 import { sql } from 'drizzle-orm';
 import type { Database, Transaction } from './client.js';
 
+export interface ProviderMovement {
+  readonly reference: string;
+  readonly kind: 'payment' | 'refund';
+  readonly currency: string;
+  readonly minor: number;
+}
+
 /**
  * Compare les mouvements d'un jour (UTC). Côté prestataire : ses messages signés,
- * seul relevé qu'un bac à sable produit. Relancer le même jour met les lignes à
- * jour sans créer de second rapprochement ; un écart qui change est rouvert.
+ * plus son relevé quand il en a un, qui montre aussi un message perdu. Relancer le
+ * même jour met les lignes à jour sans créer de second rapprochement ; un écart
+ * qui change est rouvert.
  */
 export async function reconcileDay(
   db: Database | Transaction,
   day: string,
-  { provider = 'sandbox', startedBy = null as string | null } = {},
+  {
+    provider = 'sandbox',
+    startedBy = null as string | null,
+    statement = [] as readonly ProviderMovement[],
+  } = {},
 ): Promise<{ runId: string; differences: number }> {
   return db.transaction(async (tx) => {
     const run = await tx.execute<{ id: string }>(sql`
@@ -22,30 +34,41 @@ export async function reconcileDay(
     const within = (column: ReturnType<typeof sql.raw>) =>
       sql`${column} >= ${day}::date::timestamp AT TIME ZONE 'UTC'
         AND ${column} < (${day}::date + 1)::timestamp AT TIME ZONE 'UTC'`;
+    // Le relevé date chez le prestataire : la ligne d'ici se cherche aussi par référence.
+    const listed = (kind: ProviderMovement['kind']) =>
+      sql`SELECT reference FROM statement WHERE kind = ${kind}`;
     await tx.execute(sql`
-      WITH internal AS (
+      WITH statement AS (
+        SELECT * FROM jsonb_to_recordset(${JSON.stringify(statement)}::jsonb)
+          AS s(reference text, kind text, currency char(3), minor bigint)
+      ), internal AS (
         SELECT p.provider_payment_id AS reference, 'payment' AS kind, p.currency, p.order_id,
                minor_units(p.amount, p.currency::text)::bigint AS minor
           FROM payment p
          WHERE p.provider = ${provider} AND p.provider_payment_id IS NOT NULL
-           AND ${within(sql.raw('p.paid_at'))}
+           AND (${within(sql.raw('p.paid_at'))}
+             OR (p.paid_at IS NOT NULL AND p.provider_payment_id IN (${listed('payment')})))
         UNION ALL
         SELECT r.provider_refund_id, 'refund', r.currency, p.order_id,
                minor_units(r.amount, r.currency::text)::bigint
           FROM refund r JOIN payment p ON p.id = r.payment_id
          WHERE p.provider = ${provider} AND r.status = 'succeeded'
-           AND r.provider_refund_id IS NOT NULL AND ${within(sql.raw('r.updated_at'))}
-      ), external AS (
+           AND r.provider_refund_id IS NOT NULL AND (${within(sql.raw('r.updated_at'))}
+             OR r.provider_refund_id IN (${listed('refund')}))
+      ), announced AS (
         -- Un même mouvement annoncé deux fois n'est pas deux encaissements.
         SELECT e.raw_payload -> 'data' ->> 'reference' AS reference,
                split_part(e.type, '.', 1) AS kind,
                (e.raw_payload -> 'data' ->> 'currency')::char(3) AS currency,
-               max((e.raw_payload -> 'data' ->> 'amountMinor')::bigint) AS minor
+               (e.raw_payload -> 'data' ->> 'amountMinor')::bigint AS minor
           FROM payment_event e
          WHERE e.provider = ${provider} AND e.signature_valid
            AND e.type IN ('payment.succeeded', 'refund.succeeded')
            AND ${within(sql.raw('e.received_at'))}
-         GROUP BY 1, 2, 3
+        UNION ALL
+        SELECT reference, kind, currency, minor FROM statement
+      ), external AS (
+        SELECT reference, kind, currency, max(minor) AS minor FROM announced GROUP BY 1, 2, 3
       )
       INSERT INTO payment_reconciliation_line AS line (run_id, reference, kind, currency,
         order_id, internal_minor, provider_minor, difference_minor, status)
