@@ -182,7 +182,8 @@ export class WebhookService {
       );
     await tx
       .update(payment)
-      .set({ status: 'succeeded', paidAt: sql`now()`, updatedAt: new Date() })
+      // Heure réelle sous verrou : now() daterait du début d'une transaction qui attend.
+      .set({ status: 'succeeded', paidAt: sql`clock_timestamp()`, updatedAt: new Date() })
       .where(eq(payment.id, row.id));
     // L'argent est là mais la commande ne l'attend plus : la finance rembourse.
     if (other) return this.flag(context, order, 'duplicate_payment', row.id);
