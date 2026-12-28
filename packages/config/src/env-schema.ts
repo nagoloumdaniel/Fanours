@@ -103,7 +103,32 @@ export const envSchema = z
         message: 'compte distinct de DATABASE_URL obligatoire',
       });
     }
+    // Une clé de production débite de vraies cartes.
+    if (env.APP_ENV !== 'production' && /^(sk|rk)_live_/.test(env.PAYMENT_API_KEY)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_API_KEY'],
+        message: `clé Stripe de production interdite en ${env.APP_ENV}`,
+      });
+    }
     if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'production') return;
+    // Incomplet, le paiement resterait « indisponible » sans que rien ne le dise.
+    if (env.PAYMENT_PROVIDER === 'stripe') {
+      if (!/^(sk|rk)_(test|live)_/.test(env.PAYMENT_API_KEY)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_API_KEY'],
+          message: 'clé secrète ou restreinte Stripe attendue',
+        });
+      }
+      if (!env.PAYMENT_WEBHOOK_SECRET.startsWith('whsec_')) {
+        context.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_WEBHOOK_SECRET'],
+          message: 'secret de signature Stripe attendu',
+        });
+      }
+    }
     // Le bac à sable encaisse sans argent : jamais sur une plateforme réelle.
     if (['sandbox', 'stub', 'e2e'].includes(env.PAYMENT_PROVIDER)) {
       context.addIssue({
