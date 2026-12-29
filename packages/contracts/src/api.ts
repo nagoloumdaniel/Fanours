@@ -20,6 +20,7 @@ export const API_ERROR_CODES = [
   'rate_limited',
   'payload_too_large',
   'file_infected',
+  'currency_unsupported',
   'upstream_unavailable',
   'internal_error',
 ] as const;

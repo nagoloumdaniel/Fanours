@@ -1,8 +1,8 @@
-# Runbook : brancher Neon, Resend, Cloudflare R2 et ClamAV
+# Runbook : brancher Neon, Resend, Cloudflare R2, ClamAV et Stripe
 
 Adresse provisoire : `https://fanours.nagoloum.dev`. Aucune valeur secrète ici ni dans Git.
 
-Limite à connaître : aucun prestataire de paiement ni de transport réel n'est branché. L'application démarre, mais le paiement répond « indisponible ».
+Limites à connaître : aucun transporteur réel n'est branché. Stripe n'a jamais été essayé avec un vrai compte (voir « Stripe »).
 
 ## Variables
 
@@ -77,6 +77,78 @@ La documentation ClamAV demande 3 Gio de RAM au minimum, 4 Gio de préférence. 
 - Un antivirus ne détecte que les menaces connues de ses bases. Un PDF chiffré n'est pas ouvert par la configuration par défaut.
 - Les fichiers déposés avant le branchement restent `not_scanned`. Ils ne sont pas réanalysés.
 - Les reçus et avoirs produits par l'application ne sont pas concernés.
+
+## Stripe
+
+Le code a été écrit d'après la documentation de Stripe, version d'API `2026-12-16.endive`. **Rien n'a été essayé contre Stripe.** Les tests utilisent un faux serveur et des signatures calculées localement.
+
+La carte est saisie sur la page hébergée par Stripe. L'application ne voit aucune donnée de carte et ne demande aucune clé publique.
+
+### Variables (API **et** worker)
+
+| Variable                 | Valeur                                                        |
+| ------------------------ | ------------------------------------------------------------- |
+| `PAYMENT_PROVIDER`       | `stripe`                                                      |
+| `PAYMENT_API_KEY`        | Clé secrète (`sk_test_…`) ou restreinte (`rk_test_…`)         |
+| `PAYMENT_WEBHOOK_SECRET` | Secret de signature de l'endpoint créé ci-dessous (`whsec_…`) |
+
+Les valeurs vont dans le gestionnaire de secrets de l'hébergeur, ou dans `.env` sur un poste. Jamais dans Git.
+
+- Une clé `sk_live_` ou `rk_live_` est refusée au démarrage hors production.
+- En staging et production, l'API et le worker refusent de démarrer si la clé ou le secret n'a pas la forme attendue.
+- En local, une configuration incomplète laisse le paiement « indisponible ».
+- Un message de test reçu avec une clé de production est refusé (401), et l'inverse aussi.
+
+Attention : une clé de test en production accepte les cartes de test. La commande passe « payée » sans argent.
+
+L'API et le worker refusent donc une clé `sk_test_` ou `rk_test_` en production. Pour essayer le paiement avant l'ouverture au public :
+
+1. Définissez `ALLOW_TEST_PAYMENT_KEY=true` sur l'API et le worker.
+2. Testez le paiement.
+3. Avant l'ouverture au public, videz `ALLOW_TEST_PAYMENT_KEY` et utilisez la clé `sk_live_`.
+
+### Mise en place
+
+1. Créez un compte Stripe réservé à Fanours. Restez en mode test.
+2. Copiez la clé secrète. Une clé restreinte doit pouvoir écrire les sessions Checkout et les remboursements, et lire les événements.
+3. Créez un endpoint webhook : `https://fanours.nagoloum.dev/api/v1/webhooks/payment`.
+4. Choisissez la version d'API `2026-12-16.endive` pour cet endpoint.
+5. Abonnez ces 7 événements :
+   - `checkout.session.completed`
+   - `checkout.session.async_payment_succeeded`
+   - `checkout.session.async_payment_failed`
+   - `checkout.session.expired`
+   - `refund.created`
+   - `refund.updated`
+   - `refund.failed`
+6. Copiez le secret de signature de l'endpoint dans `PAYMENT_WEBHOOK_SECRET`.
+7. Payez une commande avec la carte de test `4242 4242 4242 4242`. Attendu : la commande passe « payée » et le reçu porte « DOCUMENT D'ESSAI ».
+8. Remboursez une partie de la commande (deux personnes). Attendu : « partiellement remboursée ».
+9. Lancez le rapprochement du jour. Attendu : aucun écart.
+
+Sur un poste : `stripe listen --forward-to localhost:4000/v1/webhooks/payment` affiche le secret à utiliser.
+
+### Devises
+
+Acceptées : EUR, USD, CNY, JPY, XAF, XOF. JPY, XAF et XOF sont envoyés sans décimale. Toute autre devise répond `currency_unsupported`, sans conversion. La conversion automatique de Stripe (Adaptive Pricing) est coupée sur chaque page.
+
+Stripe impose un montant minimal (par exemple 0,50 EUR ou 50 JPY). En dessous, le paiement répond « indisponible ». La disponibilité de chaque devise dépend du pays du compte : vérifiez XAF et XOF sur votre compte.
+
+### Exploitation
+
+- Faites les remboursements dans Fanours, jamais dans le tableau de bord Stripe. Un remboursement fait dans Stripe n'apparaît que dans le rapprochement (`missing_internal`).
+- Le rapprochement lit les événements de Stripe, gardés 30 jours. Un message perdu y apparaît en `missing_internal`. Renvoyez alors l'événement depuis le tableau de bord Stripe.
+- Un remboursement resté « en attente » se renvoie sans risque de doublon.
+- L'application ferme la page de Stripe à l'annulation d'une commande, à son échéance et avant un nouvel essai.
+- Si la page est déjà payée, aucun nouvel essai ne s'ouvre. La commande attend le message de Stripe.
+- Si Stripe est en panne, l'annulation réussit quand même. La page reste ouverte 31 minutes après l'échéance au plus. Un paiement fait ensuite est signalé (`payment.anomaly`) : remboursez-le.
+- Commande encaissée deux fois : la demande de remboursement exige `paymentId`. La fiche de la commande (API d'équipe) liste les paiements et leurs identifiants.
+- Remboursement annulé par Stripe après sa confirmation (`refund.failed`) : la commande repasse « à rembourser » ou « partiellement remboursée ». Refaites le remboursement.
+- Attention : l'avoir déjà émis reste dans le compte du client. Demandez à la comptabilité comment l'annuler avant de rembourser de nouveau.
+- Alertes à poser dans les logs : `payment.anomaly`, `payment.page_left_open`, puis `request.failed` et `job.failed` avec une erreur `StripeRequestFailed_…`.
+- Panne de Stripe : le paiement répond « indisponible » et le rapprochement du worker échoue puis reprend.
+
+Non gérés : les litiges (chargebacks) se traitent dans le tableau de bord Stripe. Les frais de Stripe et les virements bancaires ne sont pas rapprochés.
 
 ## Neon
 

@@ -99,6 +99,8 @@ export const frFR = {
   'error.rate_limited': 'Trop de tentatives. Réessayez plus tard.',
   'error.payload_too_large': 'Le contenu envoyé est trop volumineux.',
   'error.file_infected': 'Ce fichier a été refusé : l’antivirus y a détecté une menace.',
+  'error.currency_unsupported':
+    'Le paiement en ligne n’accepte pas la devise de cette commande. Aucun paiement n’a été ouvert.',
   'error.upstream_unavailable': 'Un service externe est indisponible. Réessayez plus tard.',
   'error.internal_error': 'Une erreur est survenue. Réessayez plus tard.',
   'auth.signout': 'Se déconnecter',
@@ -584,6 +586,7 @@ export const frFR = {
   'pay.title': 'Paiement de la commande {number}',
   'pay.sandbox.banner':
     'Bac à sable : paiement d’essai. Aucune carte n’est demandée et aucun argent ne circule.',
+  'pay.test.banner': 'Paiement d’essai : aucun argent ne circule.',
   'pay.sandbox.succeed': 'Simuler un paiement accepté',
   'pay.sandbox.fail': 'Simuler un refus',
   'pay.sandbox.processing': 'Simuler un paiement en cours',

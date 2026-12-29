@@ -482,6 +482,81 @@ describe('remboursement', () => {
     expect(notes.map((note) => note.totalMinor).sort()).toEqual([half, placed.total - half].sort());
   });
 
+  const refundAll = async (orderId: string, name: string, extra: object, amountMinor: number) => {
+    const first = await staff(h, `${name}-1@example.test`, 'finance_manager');
+    const second = await staff(h, `${name}-2@example.test`, 'finance_manager');
+    const asked = { amountMinor, reason: 'Essai', ...extra };
+    const approval = dataOf<{ id: string }>(
+      await first.post(`/v1/admin/orders/${orderId}/refunds`, asked),
+    ).id;
+    await second.post(`/v1/admin/refunds/approvals/${approval}/approve`, {});
+    const done = await first.post(`/v1/admin/refunds/approvals/${approval}/execute`, {});
+    expect(done.status).toBe(200);
+    return first;
+  };
+  const rowsOf = async (orderId: string) =>
+    (
+      await h.owner.query<{ id: string; status: string }>(
+        'SELECT id, status FROM payment WHERE order_id = $1 ORDER BY paid_at, created_at',
+        [orderId],
+      )
+    ).rows;
+  const statuses = async (orderId: string) =>
+    (
+      await h.owner.query<{ to_status: string }>(
+        'SELECT to_status FROM order_status_event WHERE order_id = $1 ORDER BY occurred_at',
+        [orderId],
+      )
+    ).rows.map((row) => row.to_status);
+
+  it('rembourse un paiement en double sans toucher à la commande', async () => {
+    const client = await buyer('encaisse2');
+    const placed = await placeOrder(client);
+    const first = await open(client, placed.id);
+    await simulate(client, first, 'fail');
+    await client.post(`/v1/orders/${placed.id}/retry`, {});
+    const second = await open(client, placed.id);
+    await webhook(await event(first, 'payment.succeeded'));
+    await webhook(await event(second, 'payment.succeeded'));
+    const [settling, duplicate] = await rowsOf(placed.id);
+    expect(settling!.id).toBe(first);
+
+    const finance = await staff(h, 'double-0@example.test', 'finance_manager');
+    const blind = await finance.post(`/v1/admin/orders/${placed.id}/refunds`, {
+      amountMinor: placed.total,
+      reason: 'Essai',
+    });
+    expect(blind.status).toBe(400);
+    const seen = dataOf<{ payments: { id: string }[] }>(
+      await finance.get(`/v1/admin/orders/${placed.id}`),
+    ).payments.map((payment) => payment.id);
+    expect(seen).toEqual([first, second]);
+
+    await refundAll(placed.id, 'double', { paymentId: duplicate!.id }, placed.total);
+    expect(await status(client, placed.id)).toMatchObject({
+      orderStatus: 'paid',
+      refundedMinor: 0,
+    });
+    expect(await statuses(placed.id)).not.toContain('refund_pending');
+    expect((await rowsOf(placed.id)).map((row) => row.status)).toEqual(['succeeded', 'refunded']);
+  });
+
+  it('rembourse un paiement tardif et laisse la commande annulée', async () => {
+    const client = await buyer('annulee');
+    const placed = await placeOrder(client);
+    const paymentId = await open(client, placed.id);
+    await client.post(`/v1/orders/${placed.id}/cancel`, {});
+    await webhook(await event(paymentId, 'payment.succeeded'));
+
+    await refundAll(placed.id, 'annulee', {}, placed.total);
+    expect(await status(client, placed.id)).toMatchObject({
+      orderStatus: 'cancelled',
+      refundedMinor: 0,
+      payment: { status: 'refunded' },
+    });
+    expect(await statuses(placed.id)).not.toContain('refund_pending');
+  });
+
   it('refuse en base un remboursement sans approbation', async () => {
     const paid = await h.owner.query<{ id: string; currency: string }>(
       `SELECT id, currency FROM payment WHERE status = 'succeeded' LIMIT 1`,

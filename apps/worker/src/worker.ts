@@ -14,6 +14,7 @@ import {
   type OutboxRecord,
 } from '@fanours/db';
 import { newCorrelationId, type Logger } from '@fanours/observability';
+import type { Stripe } from '@fanours/payment';
 import type { Redis } from 'ioredis';
 import { composeOrderMail, type Send } from './mail.js';
 
@@ -57,7 +58,14 @@ export interface Job {
 export const HEARTBEAT_KEY = 'fanours:worker:heartbeat';
 export const HEARTBEAT_TTL_SECONDS = 90;
 
-export function createJobs(db: Database, redis: Redis, send: Send, appBaseUrl: string): Job[] {
+export function createJobs(
+  db: Database,
+  redis: Redis,
+  send: Send,
+  appBaseUrl: string,
+  /** Absent : rapprochement du bac à sable, sur ses seuls messages. */
+  stripe: Stripe | null = null,
+): Job[] {
   return [
     {
       name: 'heartbeat',
@@ -87,7 +95,14 @@ export function createJobs(db: Database, redis: Redis, send: Send, appBaseUrl: s
     },
     { name: 'notifications', everyMs: 15 * 60_000, run: () => sweepNotifications(db) },
     { name: 'reservations', everyMs: 30_000, run: (id) => expireReservations(db, id) },
-    { name: 'orders', everyMs: 60_000, run: (id) => expireOrders(db, id) },
+    {
+      name: 'orders',
+      everyMs: 60_000,
+      run: (id) =>
+        expireOrders(db, id, undefined, async (reference, provider) => {
+          if (provider === 'stripe') await stripe?.closeSession(reference);
+        }),
+    },
     { name: 'guest-carts', everyMs: 60 * 60_000, run: () => purgeGuestCarts(db) },
     { name: 'trade-rules', everyMs: 60 * 60_000, run: (id) => sweepTradeRules(db, id) },
     // La veille, rejouable sans doublon. Renvoie le nombre d'écarts.
@@ -96,7 +111,11 @@ export function createJobs(db: Database, redis: Redis, send: Send, appBaseUrl: s
       everyMs: 60 * 60_000,
       run: async () => {
         const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-        return (await reconcileDay(db, day)).differences;
+        // Stripe en panne : la tâche échoue et reprend, plutôt que de tout croire juste.
+        const options = stripe
+          ? { provider: 'stripe', statement: await stripe.movements(day) }
+          : {};
+        return (await reconcileDay(db, day, options)).differences;
       },
     },
     {

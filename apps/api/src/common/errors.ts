@@ -26,6 +26,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   rate_limited: 429,
   payload_too_large: 413,
   file_infected: 422,
+  currency_unsupported: 409,
   upstream_unavailable: 502,
   internal_error: 500,
 };
@@ -47,6 +48,8 @@ export class ApiError extends Error {
 function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (error instanceof ZodError) return new ApiError('validation_failed');
+  // Le nom porte le statut et le code de Stripe, sans donnée : il est journalisé.
+  if (describe(error).name.startsWith('Stripe')) return new ApiError('upstream_unavailable');
   const status =
     error instanceof HttpException
       ? error.getStatus()
@@ -86,7 +89,8 @@ export class ApiErrorFilter implements ExceptionFilter {
 
     // Un refus de contrainte SQL répond 4xx, mais doit rester visible dans le journal.
     const refused = !(error instanceof ApiError) && /^23/.test(describe(error).code ?? '');
-    if (apiError.code === 'internal_error' || refused) {
+    const upstream = !(error instanceof ApiError) && apiError.code === 'upstream_unavailable';
+    if (apiError.code === 'internal_error' || refused || upstream) {
       this.logger[refused ? 'warn' : 'error'](
         {
           correlation_id: correlationId,

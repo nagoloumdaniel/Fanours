@@ -29,6 +29,7 @@ import { ApiError } from '../../common/errors.js';
 import { reply } from '../../common/http.js';
 import { authOf } from '../auth/auth.controller.js';
 import { idOutput, idParam } from '../catalog/contracts.js';
+import { providerFor } from '../payment/provider.js';
 import { ApprovalService } from '../rbac/approval.service.js';
 import { RequirePermission } from '../rbac/rbac.guard.js';
 
@@ -103,8 +104,14 @@ export class FinanceController {
     const { day } = runInput.parse(body);
     if (day > new Date().toISOString().slice(0, 10)) throw new ApiError('validation_failed');
     const startedBy = authOf(request).userId;
+    const provider = providerFor(this.deps.config);
+    // Appel réseau avant la transaction.
+    const statement = await provider?.statement(day);
     const done = await this.deps.db.transaction(async (tx) => {
-      const result = await reconcileDay(tx, day, { startedBy });
+      const result = await reconcileDay(tx, day, {
+        startedBy,
+        ...(provider ? { provider: provider.name, statement: statement! } : {}),
+      });
       await writeAudit(tx, {
         action: 'finance.reconciliation.run',
         objectType: 'payment_reconciliation',

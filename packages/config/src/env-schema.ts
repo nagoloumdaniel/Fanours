@@ -28,6 +28,12 @@ const corsOrigins = z
   )
   .pipe(z.array(z.string().refine(isExactOrigin, 'origine http(s) exacte attendue')).min(1));
 
+// Dérogation : seul « true » l'active.
+const optIn = z
+  .enum(['true', 'false', ''])
+  .default('')
+  .transform((value) => value === 'true');
+
 // Pas de `.strict()` : process.env contient toujours des variables système (PATH…).
 export const envSchema = z
   .object({
@@ -77,10 +83,9 @@ export const envSchema = z
       z.coerce.number().int().min(1).max(65535).default(3310),
     ),
     // Risque accepté explicitement : déposer des justificatifs sans antivirus.
-    ALLOW_UNSCANNED_UPLOADS: z
-      .enum(['true', 'false', ''])
-      .default('')
-      .transform((value) => value === 'true'),
+    ALLOW_UNSCANNED_UPLOADS: optIn,
+    // Risque accepté explicitement : clé Stripe de test en production.
+    ALLOW_TEST_PAYMENT_KEY: optIn,
     SHIPPING_PROVIDER: z.string().min(1),
     SHIPPING_API_KEY: z.string().min(1),
     S3_ENDPOINT: httpUrl,
@@ -103,7 +108,44 @@ export const envSchema = z
         message: 'compte distinct de DATABASE_URL obligatoire',
       });
     }
+    // Une clé de production débite de vraies cartes.
+    if (env.APP_ENV !== 'production' && /^(sk|rk)_live_/.test(env.PAYMENT_API_KEY)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_API_KEY'],
+        message: `clé Stripe de production interdite en ${env.APP_ENV}`,
+      });
+    }
+    // Une carte d'essai donnerait une commande « payée » sans argent.
+    if (
+      env.APP_ENV === 'production' &&
+      /^(sk|rk)_test_/.test(env.PAYMENT_API_KEY) &&
+      !env.ALLOW_TEST_PAYMENT_KEY
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_API_KEY'],
+        message: 'clé Stripe de test en production : ALLOW_TEST_PAYMENT_KEY=true exigé',
+      });
+    }
     if (env.APP_ENV !== 'staging' && env.APP_ENV !== 'production') return;
+    // Incomplet, le paiement resterait « indisponible » sans que rien ne le dise.
+    if (env.PAYMENT_PROVIDER === 'stripe') {
+      if (!/^(sk|rk)_(test|live)_/.test(env.PAYMENT_API_KEY)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_API_KEY'],
+          message: 'clé secrète ou restreinte Stripe attendue',
+        });
+      }
+      if (!env.PAYMENT_WEBHOOK_SECRET.startsWith('whsec_')) {
+        context.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_WEBHOOK_SECRET'],
+          message: 'secret de signature Stripe attendu',
+        });
+      }
+    }
     // Le bac à sable encaisse sans argent : jamais sur une plateforme réelle.
     if (['sandbox', 'stub', 'e2e'].includes(env.PAYMENT_PROVIDER)) {
       context.addIssue({

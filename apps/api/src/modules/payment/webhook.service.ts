@@ -36,7 +36,7 @@ type OrderRow = typeof orders.$inferSelect;
 type PaymentRow = typeof payment.$inferSelect;
 
 /** Paiements qui ont encaissé. */
-const SETTLED = ['succeeded', 'partially_refunded', 'refunded', 'disputed'];
+export const SETTLED = ['succeeded', 'partially_refunded', 'refunded', 'disputed'];
 
 /** Vrai dès qu'un essai de la commande a encaissé : plus aucun débit ne doit s'ouvrir. */
 export async function hasCollected(db: Database | Transaction, orderId: string): Promise<boolean> {
@@ -46,6 +46,22 @@ export async function hasCollected(db: Database | Transaction, orderId: string):
     .where(and(eq(payment.orderId, orderId), inArray(payment.status, SETTLED)))
     .limit(1);
   return found !== undefined;
+}
+
+/** Vrai pour le paiement qui a réglé la commande : le premier à avoir encaissé. */
+export async function isOrderPayment(
+  db: Database | Transaction,
+  order: OrderRow,
+  paymentId: string,
+): Promise<boolean> {
+  if (order.paidAt === null) return false;
+  const [first] = await db
+    .select({ id: payment.id })
+    .from(payment)
+    .where(and(eq(payment.orderId, order.id), inArray(payment.status, SETTLED)))
+    .orderBy(asc(payment.paidAt))
+    .limit(1);
+  return first?.id === paymentId;
 }
 
 interface Context {
@@ -74,6 +90,8 @@ export class WebhookService {
     const event = provider.verifyWebhook(rawBody, header);
     // Un message non authentifié n'est pas gardé : il prendrait la place du vrai.
     if (!event) throw new ApiError('unauthenticated');
+    // Type non suivi : accusé de réception, sinon le prestataire réessaie sans fin.
+    if (event === 'ignored') return { received: true as const, duplicate: false };
     return this.deps.db.transaction(async (tx) => {
       const [recorded] = await tx
         .insert(paymentEvent)
@@ -123,6 +141,11 @@ export class WebhookService {
     const [row] = await tx.select().from(payment).where(eq(payment.id, known.id)).for('update');
     if (!matches(event, row!.amount, row!.currency)) return 'amount_mismatch';
     if (event.type === 'payment.succeeded') return this.succeeded(context, order, row!);
+    // Page abandonnée puis close, ou moyen différé refusé : la commande ne bouge pas.
+    if (row!.status === 'expired' && event.type === 'payment.failed') {
+      await this.setPayment(tx, row!.id, 'failed');
+      return 'applied';
+    }
     if (row!.status !== 'pending' && row!.status !== 'processing') return 'ignored';
     if (event.type === 'payment.processing') {
       await this.setPayment(tx, row!.id, 'processing');
@@ -159,16 +182,17 @@ export class WebhookService {
       );
     await tx
       .update(payment)
-      .set({ status: 'succeeded', paidAt: sql`now()`, updatedAt: new Date() })
+      // Heure réelle sous verrou : now() daterait du début d'une transaction qui attend.
+      .set({ status: 'succeeded', paidAt: sql`clock_timestamp()`, updatedAt: new Date() })
       .where(eq(payment.id, row.id));
     // L'argent est là mais la commande ne l'attend plus : la finance rembourse.
-    if (other) return this.flag(context, order, 'duplicate_payment');
+    if (other) return this.flag(context, order, 'duplicate_payment', row.id);
     // Confirmation après un refus ou une expiration : la commande est reprise si possible.
     if (order.status === 'payment_failed' && (await this.revive(context, order, row.id))) {
       order = { ...order, status: 'pending_payment' };
     }
     if (order.status !== 'pending_payment' && order.status !== 'payment_processing') {
-      return this.flag(context, order, 'late_payment');
+      return this.flag(context, order, 'late_payment', row.id);
     }
     // Un autre essai encore ouvert ne doit plus pouvoir débiter.
     await tx
@@ -181,7 +205,7 @@ export class WebhookService {
     await this.invoices.issue(tx, order, {
       type: 'receipt',
       amountMinor: event.data.amountMinor,
-      test: provider.isSandbox,
+      test: provider.isTest,
     });
     await notify(
       tx,
@@ -198,7 +222,7 @@ export class WebhookService {
       correlationId,
       idempotencyKey: `order.paid:${order.id}`,
     });
-    return short ? this.flag(context, order, 'stock_shortfall') : 'applied';
+    return short ? this.flag(context, order, 'stock_shortfall', row.id) : 'applied';
   }
 
   /**
@@ -241,18 +265,19 @@ export class WebhookService {
     return true;
   }
 
-  /** Argent encaissé sans marchandise à livrer : trace durable pour la finance. */
+  /** Argent à traiter à la main : trace durable pour la finance. */
   private async flag(
     { tx, event, correlationId }: Context,
     order: OrderRow,
-    result: 'duplicate_payment' | 'late_payment' | 'stock_shortfall',
+    result: 'duplicate_payment' | 'late_payment' | 'stock_shortfall' | 'refund_failed',
+    paymentId: string,
   ): Promise<string> {
     const { reference, amountMinor, currency } = event.data;
     await appendOutboxEvent(tx, {
       eventType: 'payment.anomaly',
       aggregateType: 'order',
       aggregateId: order.id,
-      payload: { result, orderId: order.id, reference, amountMinor, currency },
+      payload: { result, orderId: order.id, paymentId, reference, amountMinor, currency },
       correlationId,
       idempotencyKey: `payment.anomaly:${reference}:${result}`,
     });
@@ -311,35 +336,27 @@ export class WebhookService {
       .where(eq(payment.id, known.paymentId))
       .for('update');
     const [row] = await tx.select().from(refund).where(eq(refund.id, known.id)).for('update');
-    if (row!.status !== 'pending') return 'ignored';
+    const failing = event.type === 'refund.failed';
+    // Un échec peut suivre la confirmation : l'argent est revenu, tout se recalcule.
+    const reversed = row!.status === 'succeeded' && failing;
+    if (row!.status !== 'pending' && !reversed) return 'ignored';
     if (!matches(event, row!.amount, row!.currency)) return 'amount_mismatch';
-    const status = event.type === 'refund.succeeded' ? 'succeeded' : 'failed';
-    await tx.update(refund).set({ status, updatedAt: new Date() }).where(eq(refund.id, row!.id));
-    if (status === 'failed') return 'refund_failed';
-
-    // Le total remboursé se recalcule : le montant d'origine ne change jamais.
-    const [sum] = await tx
-      .select({ total: sql<string>`coalesce(sum(${refund.amount}), 0)::text` })
-      .from(refund)
-      .where(and(eq(refund.paymentId, paid!.id), eq(refund.status, 'succeeded')));
-    const refunded = numericToMinor(sum!.total, paid!.currency);
-    const full = refunded >= numericToMinor(paid!.amount, paid!.currency);
-    await this.setPayment(tx, paid!.id, full ? 'refunded' : 'partially_refunded');
-    // Rembourser un paiement en trop ou tardif ne change pas le solde de la commande.
-    if (await this.isOrderPayment(tx, order, paid!.id)) {
-      await tx
-        .update(orders)
-        .set({ refundedAmount: fromMinorUnits(refunded, order.currency), updatedAt: new Date() })
-        .where(eq(orders.id, order.id));
-      if (order.status === 'refund_pending') await this.move(context, order, full ? 'T29' : 'T28');
-      else if (order.status === 'partially_refunded' && full)
-        await this.move(context, order, 'T30');
+    await tx
+      .update(refund)
+      .set({ status: failing ? 'failed' : 'succeeded', updatedAt: new Date() })
+      .where(eq(refund.id, row!.id));
+    if (failing) {
+      // L'avoir déjà émis reste : aucun document ne se supprime.
+      if (reversed) await this.balance(context, order, paid!, true);
+      return this.flag(context, order, 'refund_failed', paid!.id);
     }
+
+    await this.balance(context, order, paid!, false);
     await this.invoices.issue(tx, order, {
       type: 'credit_note',
       amountMinor: event.data.amountMinor,
       refundId: row!.id,
-      test: provider.isSandbox,
+      test: provider.isTest,
     });
     await notify(
       tx,
@@ -351,16 +368,41 @@ export class WebhookService {
     return 'applied';
   }
 
-  /** Le paiement qui a réglé la commande : le premier à avoir encaissé. */
-  private async isOrderPayment(tx: Transaction, order: OrderRow, paymentId: string) {
-    if (order.paidAt === null) return false;
-    const [first] = await tx
-      .select({ id: payment.id })
-      .from(payment)
-      .where(and(eq(payment.orderId, order.id), inArray(payment.status, SETTLED)))
-      .orderBy(asc(payment.paidAt))
-      .limit(1);
-    return first?.id === paymentId;
+  /**
+   * Le total remboursé se recalcule depuis les remboursements confirmés, puis le
+   * paiement et la commande suivent. Le montant d'origine ne change jamais.
+   */
+  private async balance(
+    context: Context,
+    order: OrderRow,
+    paid: PaymentRow,
+    reversed: boolean,
+  ): Promise<void> {
+    const { tx } = context;
+    const [sum] = await tx
+      .select({ total: sql<string>`coalesce(sum(${refund.amount}), 0)::text` })
+      .from(refund)
+      .where(and(eq(refund.paymentId, paid.id), eq(refund.status, 'succeeded')));
+    const refunded = numericToMinor(sum!.total, paid.currency);
+    const full = refunded >= numericToMinor(paid.amount, paid.currency);
+    const partly = full ? 'refunded' : 'partially_refunded';
+    await this.setPayment(tx, paid.id, refunded === 0 ? 'succeeded' : partly);
+    // Rembourser un paiement en trop ou tardif ne change pas le solde de la commande.
+    if (!(await isOrderPayment(tx, order, paid.id))) return;
+    await tx
+      .update(orders)
+      .set({ refundedAmount: fromMinorUnits(refunded, order.currency), updatedAt: new Date() })
+      .where(eq(orders.id, order.id));
+    const { status } = order;
+    let next: string | null = null;
+    if (!reversed) {
+      if (status === 'refund_pending') next = full ? 'T29' : 'T28';
+      else if (status === 'partially_refunded' && full) next = 'T30';
+    } else if (refunded === 0) {
+      if (status === 'partially_refunded') next = 'T35';
+      else if (status === 'refunded') next = 'T36';
+    } else if (status === 'refunded') next = 'T31b';
+    if (next !== null) await this.move(context, order, next);
   }
 
   private async lockOrder(tx: Transaction, id: string): Promise<OrderRow> {

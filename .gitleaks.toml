@@ -14,7 +14,12 @@ regexes = ['''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''']
 [[allowlists]]
 description = "Secret de webhook fictif des tests d'API"
 condition = "AND"
-paths = ['''apps/api/src/__tests__/support\.ts''']
+paths = [
+  '''apps/api/src/__tests__/support\.ts''',
+  '''apps/api/src/__tests__/stripe-fake\.ts''',
+  '''packages/config/src/__tests__/env-matrix\.test\.ts''',
+  '''packages/payment/src/__tests__/stripe\.test\.ts''',
+]
 regexes = ['''^whsec_secret_de_test_0123456789$''']
 
 [[allowlists]]

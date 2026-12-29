@@ -12,6 +12,10 @@ export interface AppConfig {
   readonly mfaEncryptionKey: Buffer;
   readonly trustProxyHops: number;
   readonly paymentProvider: string;
+  /** Clé secrète du prestataire ; lue seulement si c'est Stripe. */
+  readonly paymentApiKey?: string;
+  /** Faux serveur Stripe des tests ; jamais lu dans l'environnement. */
+  readonly stripeApiUrl?: string;
   readonly paymentWebhookSecret: string;
   readonly shippingProvider: string;
   /** Signe les messages de suivi du bac à sable ; dérivée, jamais saisie. */
@@ -66,6 +70,7 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       mfaEncryptionKey: Buffer.from(env.MFA_ENCRYPTION_KEY, 'base64'),
       trustProxyHops: env.TRUST_PROXY_HOPS,
       paymentProvider: env.PAYMENT_PROVIDER,
+      paymentApiKey: env.PAYMENT_API_KEY,
       paymentWebhookSecret: env.PAYMENT_WEBHOOK_SECRET,
       shippingProvider: env.SHIPPING_PROVIDER,
       shippingWebhookSecret: hmac(env.SESSION_SECRET, 'shipping-webhook'),

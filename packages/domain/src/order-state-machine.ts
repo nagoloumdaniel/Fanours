@@ -38,7 +38,7 @@ export interface OrderTransition {
   readonly from: OrderStatus;
   readonly to: OrderStatus;
   readonly roles: readonly OrderRole[];
-  /** `true` si le rang de statut peut diminuer (seules T10 et T32 le permettent). */
+  /** `true` si le rang de statut peut diminuer (T10, T31b, T32, T35 et T36). */
   readonly allowsRankDecrease: boolean;
 }
 
@@ -327,6 +327,22 @@ export const ORDER_TRANSITIONS: readonly OrderTransition[] = [
     to: 'refunded',
     roles: ['finance_manager'],
     allowsRankDecrease: false,
+  },
+  // Hors cahier §10 : le prestataire annule un remboursement déjà confirmé. La somme
+  // reste due, la commande revient « à rembourser ».
+  {
+    id: 'T35',
+    from: 'partially_refunded',
+    to: 'refund_pending',
+    roles: ['system'],
+    allowsRankDecrease: true,
+  },
+  {
+    id: 'T36',
+    from: 'refunded',
+    to: 'refund_pending',
+    roles: ['system'],
+    allowsRankDecrease: true,
   },
 ];
 

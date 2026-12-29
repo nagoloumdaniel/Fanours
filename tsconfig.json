@@ -20,6 +20,9 @@
       "path": "./packages/mail"
     },
     {
+      "path": "./packages/payment"
+    },
+    {
       "path": "./packages/ui/tsconfig.build.json"
     },
     {

@@ -55,6 +55,8 @@ export async function expireOrders(
   database: Database,
   correlationId: string,
   holdSeconds: number = ORDER_HOLD_SECONDS,
+  /** Ferme la page de paiement d'un essai abandonné, chez son prestataire. */
+  closePage?: (reference: string, provider: string) => Promise<unknown>,
 ): Promise<number> {
   const stale = and(
     eq(orders.status, 'pending_payment'),
@@ -62,6 +64,7 @@ export async function expireOrders(
   );
   const due = await database.select({ id: orders.id }).from(orders).where(stale).limit(100);
   let total = 0;
+  const pages: { reference: string | null; provider: string }[] = [];
   for (const { id } of due) {
     total += await database.transaction(async (tx) => {
       // La condition est relue par la mise à jour : un paiement arrivé entre-temps l'emporte.
@@ -71,10 +74,12 @@ export async function expireOrders(
         .where(and(eq(orders.id, id), stale))
         .returning();
       if (!changed) return 0;
-      await tx
+      const abandoned = await tx
         .update(payment)
         .set({ status: 'expired', updatedAt: new Date() })
-        .where(and(eq(payment.orderId, id), eq(payment.status, 'pending')));
+        .where(and(eq(payment.orderId, id), eq(payment.status, 'pending')))
+        .returning({ reference: payment.providerPaymentId, provider: payment.provider });
+      pages.push(...abandoned);
       await notify(
         tx,
         changed,
@@ -102,6 +107,17 @@ export async function expireOrders(
       });
       return 1;
     });
+  }
+  if (closePage) {
+    // Après les écritures : un prestataire en panne ne retient ni stock ni coupon.
+    const closed = await Promise.allSettled(
+      pages.flatMap(({ reference, provider }) =>
+        reference === null ? [] : [closePage(reference, provider)],
+      ),
+    );
+    // La page expire seule ; l'erreur remonte pour être journalisée.
+    const failed = closed.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
   }
   return total;
 }

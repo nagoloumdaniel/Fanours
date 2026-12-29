@@ -3,6 +3,8 @@
 Le worker rapproche la veille (jour UTC) toutes les heures. Relancer ne duplique rien.
 Le bouton « Lancer le rapprochement » de l'écran « Finance » fait la même chose à la demande.
 
+Avec Stripe, le rapprochement lit aussi les événements de Stripe : voir « Stripe » dans `mise-en-production.md`.
+
 ## Chaque jour
 
 1. Ouvrez « Finance ».

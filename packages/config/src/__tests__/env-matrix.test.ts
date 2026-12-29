@@ -40,6 +40,10 @@ const real = {
   S3_ENDPOINT: 'https://s3.example',
   EMAIL_PROVIDER: 'resend',
   EMAIL_FROM: 'Fanours <no-reply@a.example>',
+  PAYMENT_API_KEY: 'sk_test_cle_de_test',
+  PAYMENT_WEBHOOK_SECRET: 'whsec_secret_de_test_0123456789',
+  // Sans cela, la clé de test ci-dessus est refusée en production.
+  ALLOW_TEST_PAYMENT_KEY: 'true',
 };
 
 describe('parseEnv', () => {
@@ -262,5 +266,47 @@ describe('antivirus', () => {
     ['CLAMAV_HOST', 'tcp://clamav:3310'],
   ])('refuse %s = « %s »', (name, value) => {
     expect(() => parseEnv({ ...validEnv, [name]: value })).toThrow(new RegExp(name));
+  });
+});
+
+describe('clés Stripe', () => {
+  const issues = (overrides: Record<string, string>) => () =>
+    parseEnv({ ...validEnv, ...overrides });
+
+  it('refuse une clé de production hors production', () => {
+    for (const PAYMENT_API_KEY of ['sk_live_x', 'rk_live_x']) {
+      for (const APP_ENV of ['local', 'test']) {
+        expect(issues({ APP_ENV, PAYMENT_API_KEY })).toThrow(/PAYMENT_API_KEY/);
+      }
+      expect(
+        issues({ ...real, APP_ENV: 'staging', TRUST_PROXY_HOPS: '1', PAYMENT_API_KEY }),
+      ).toThrow(/PAYMENT_API_KEY/);
+      const production = { ...real, APP_ENV: 'production', TRUST_PROXY_HOPS: '1' };
+      expect(issues({ ...production, PAYMENT_API_KEY })).not.toThrow();
+    }
+  });
+
+  it('refuse une clé de test en production sans autorisation écrite', () => {
+    const production = { ...real, APP_ENV: 'production', TRUST_PROXY_HOPS: '1' };
+    for (const PAYMENT_API_KEY of ['sk_test_x', 'rk_test_x']) {
+      const source = { ...production, PAYMENT_API_KEY, ALLOW_TEST_PAYMENT_KEY: '' };
+      expect(issues(source)).toThrow(/PAYMENT_API_KEY/);
+      expect(issues({ ...source, ALLOW_TEST_PAYMENT_KEY: 'false' })).toThrow(/PAYMENT_API_KEY/);
+      expect(issues({ ...source, ALLOW_TEST_PAYMENT_KEY: 'true' })).not.toThrow();
+      expect(issues({ ...source, APP_ENV: 'staging' })).not.toThrow();
+    }
+  });
+
+  it('exige clé et secret Stripe en staging et production', () => {
+    for (const APP_ENV of ['staging', 'production']) {
+      const base = { ...real, APP_ENV, TRUST_PROXY_HOPS: '1' };
+      expect(issues(base)).not.toThrow();
+      expect(issues({ ...base, PAYMENT_API_KEY: 'x' })).toThrow(/PAYMENT_API_KEY/);
+      expect(issues({ ...base, PAYMENT_WEBHOOK_SECRET: 'w'.repeat(16) })).toThrow(
+        /PAYMENT_WEBHOOK_SECRET/,
+      );
+    }
+    // En local, une configuration incomplète laisse le paiement indisponible.
+    expect(issues({ PAYMENT_API_KEY: 'x' })).not.toThrow();
   });
 });

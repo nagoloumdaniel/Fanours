@@ -1,13 +1,19 @@
 import { ORDER_STATUSES } from '@fanours/domain';
+import { SUPPORTED_LOCALES } from '@fanours/i18n';
 import { z } from 'zod';
 
 const amount = z.number().int();
 const at = z.iso.datetime();
 
+/** Langue de la page de paiement et de l'adresse de retour. */
+export const initiationInput = z.strictObject({ locale: z.enum(SUPPORTED_LOCALES).optional() });
+
 export const initiation = z.strictObject({
   paymentId: z.uuid(),
-  /** Page de paiement, sans la langue. */
+  /** Page du site, sans la langue. */
   path: z.string(),
+  /** Page hébergée par le prestataire : prioritaire sur `path`. */
+  url: z.string().optional(),
   sandbox: z.boolean(),
 });
 
@@ -19,6 +25,7 @@ export const paymentStatus = z.strictObject({
   totalMinor: amount,
   refundedMinor: amount,
   sandbox: z.boolean(),
+  testMode: z.boolean(),
   payable: z.boolean(),
   retryable: z.boolean(),
   payment: z

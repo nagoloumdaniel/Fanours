@@ -9,11 +9,12 @@ import {
   type Database,
 } from '@fanours/db';
 import { createLogger } from '@fanours/observability';
+import type { Stripe } from '@fanours/payment';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import { GenericContainer } from 'testcontainers';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createJobs, EVENT_STREAM, startJobs } from '../worker.js';
 
 let owner: Pool;
@@ -126,6 +127,40 @@ describe('worker', () => {
     expect(types).toEqual(
       expect.arrayContaining(['stock.adjusted', 'stock.released', 'compliance.alert_raised']),
     );
+  });
+});
+
+describe('commandes échues', () => {
+  it('ferme la page Stripe de la commande expirée', async () => {
+    const userId = await one(`INSERT INTO "user" (email, email_normalized)
+      VALUES ('e@example.test', 'e@example.test') RETURNING id`);
+    const orderId = await one(
+      `INSERT INTO orders (number, user_id, status, currency, total_amount, idempotency_key,
+         incoterm, sales_mode, destination_country, snapshot, placed_at)
+       VALUES ('FO-W-1', $1, 'pending_payment', 'EUR', 1, 'w-order', 'DAP', 'wholesale', 'FR',
+         $2, now() - interval '2 hours') RETURNING id`,
+      [
+        userId,
+        JSON.stringify({
+          cartId: randomUUID(),
+          totalMinor: 100,
+          locale: 'fr-FR',
+          contactEmail: 'e@example.test',
+        }),
+      ],
+    );
+    await owner.query(
+      `INSERT INTO payment (order_id, provider, provider_payment_id, method, currency, amount,
+         idempotency_key)
+       VALUES ($1, 'stripe', 'cs_test_worker', 'card', 'EUR', 1, 'w-payment')`,
+      [orderId],
+    );
+    const closeSession = vi.fn(() => Promise.resolve('closed' as const));
+    const jobs = createJobs(db, redis, () => Promise.resolve(), 'http://localhost', {
+      closeSession,
+    } as unknown as Stripe);
+    expect(await jobs.find((job) => job.name === 'orders')!.run('test')).toBe(1);
+    expect(closeSession).toHaveBeenCalledExactlyOnceWith('cs_test_worker');
   });
 });
 

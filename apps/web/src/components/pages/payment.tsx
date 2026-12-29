@@ -19,7 +19,7 @@ import { LinkState } from './link-state';
 
 const useCustomer = () => useSession((found) => found.state === 'authenticated');
 
-function SandboxBanner() {
+function TestBanner({ sandbox }: { readonly sandbox: boolean }) {
   const { t } = useI18n();
   return (
     <p
@@ -27,7 +27,7 @@ function SandboxBanner() {
       className="m-0 flex items-start gap-3 rounded-2xl border-2 border-dashed border-line-strong bg-surface p-4 font-semibold"
     >
       <FlaskConical aria-hidden="true" className="size-5 shrink-0" />
-      {t('pay.sandbox.banner')}
+      {t(sandbox ? 'pay.sandbox.banner' : 'pay.test.banner')}
     </p>
   );
 }
@@ -75,7 +75,7 @@ export function SandboxPayPage({ id }: { readonly id: string }) {
   return (
     <div className="flex max-w-xl flex-col gap-6">
       <h1 className="m-0 text-3xl break-words">{t('pay.title', { number: data.orderNumber })}</h1>
-      <SandboxBanner />
+      <TestBanner sandbox />
       <dl className="m-0">
         <dt className="text-sm text-muted">{t('pay.amount')}</dt>
         <dd className="m-0 font-heading text-2xl font-bold tabular-nums">
@@ -134,12 +134,18 @@ export function PaymentResultPage({ id }: { readonly id: string }) {
   );
   const status = state.data?.orderStatus;
   const { reload } = state;
+  // Au retour d'une page hébergée, le message du prestataire arrive après l'acheteur.
+  const awaited =
+    status === 'payment_processing' ||
+    (status === 'pending_payment' &&
+      state.data?.sandbox === false &&
+      state.data.payment?.status === 'pending');
 
   useEffect(() => {
-    if (status !== 'payment_processing') return;
+    if (!awaited) return;
     const timer = window.setInterval(reload, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [status, reload]);
+  }, [awaited, reload]);
 
   if (state.code === 'not_found' || state.code === 'validation_failed') return <Missing />;
   if (failed || (state.code && !state.data)) {
@@ -160,7 +166,7 @@ export function PaymentResultPage({ id }: { readonly id: string }) {
 
   return (
     <div className="flex max-w-xl flex-col items-start gap-4">
-      {data.sandbox && <SandboxBanner />}
+      {(data.sandbox || data.testMode) && <TestBanner sandbox={data.sandbox} />}
       <span
         aria-hidden="true"
         className="flex size-12 items-center justify-center rounded-md bg-accent"

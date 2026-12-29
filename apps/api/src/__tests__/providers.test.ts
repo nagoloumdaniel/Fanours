@@ -18,8 +18,8 @@ const env = {
   EMAIL_API_KEY: 're_test',
   EMAIL_FROM: 'Fanours <no-reply@a.example>',
   PAYMENT_PROVIDER: 'stripe',
-  PAYMENT_API_KEY: 'x',
-  PAYMENT_WEBHOOK_SECRET: 'w'.repeat(16),
+  PAYMENT_API_KEY: 'sk_test_cle_de_test',
+  PAYMENT_WEBHOOK_SECRET: `whsec_${'w'.repeat(16)}`,
   SHIPPING_PROVIDER: 'carrier',
   SHIPPING_API_KEY: 'x',
   S3_ENDPOINT: 'https://s3.example',
@@ -39,7 +39,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('fournisseurs', () => {
   it('branche Resend et le stockage objet en production, rien en local ni en test', () => {
-    const real = loadConfig({ ...env, APP_ENV: 'production' }).app;
+    const production = { ...env, APP_ENV: 'production', ALLOW_TEST_PAYMENT_KEY: 'true' };
+    const real = loadConfig(production).app;
     expect(real.email).toEqual({ apiKey: 're_test', from: 'Fanours <no-reply@a.example>' });
     expect(real.objectStorage).toMatchObject({ publicBucket: 'pub', privateBucket: 'priv' });
     for (const APP_ENV of ['local', 'test']) {

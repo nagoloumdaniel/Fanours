@@ -15,7 +15,7 @@ Ces éléments sont **planifiés, pas implémentés** :
 
 - Catalogue public, prix dégressifs par paliers, MOQ, demandes de devis, tarifs spécifiques par client
 - Comptes individuels et entreprises, vérification professionnelle, MFA/2FA
-- Panier, checkout, paiement (Stripe prévu), remboursements, commandes
+- Panier, checkout, paiement (bac à sable en local ; Stripe écrit, pas encore essayé avec un compte), remboursements, commandes
 - Expéditions, suivi, documents douaniers, estimation des taxes et droits d'import (règles versionnées, présentées comme estimations)
 - Factures et documents commerciaux localisés, notifications e-mail
 - Trois langues (français, anglais, chinois simplifié) et plusieurs devises

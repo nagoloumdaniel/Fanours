@@ -98,6 +98,8 @@ export const en: Messages = {
   'error.rate_limited': 'Too many attempts. Try again later.',
   'error.payload_too_large': 'The content sent is too large.',
   'error.file_infected': 'This file was refused: the antivirus found a threat in it.',
+  'error.currency_unsupported':
+    'Online payment does not accept the currency of this order. No payment was opened.',
   'error.upstream_unavailable': 'An external service is unavailable. Try again later.',
   'error.internal_error': 'Something went wrong. Try again later.',
   'auth.signout': 'Sign out',
@@ -576,6 +578,7 @@ export const en: Messages = {
   'pay.retry': 'Try payment again',
   'pay.title': 'Payment for order {number}',
   'pay.sandbox.banner': 'Sandbox: test payment. No card is requested and no money moves.',
+  'pay.test.banner': 'Test payment: no money moves.',
   'pay.sandbox.succeed': 'Simulate an accepted payment',
   'pay.sandbox.fail': 'Simulate a refusal',
   'pay.sandbox.processing': 'Simulate a pending payment',

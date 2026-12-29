@@ -12,6 +12,7 @@ import {
   type Database,
   type Transaction,
 } from '@fanours/db';
+import type { Locale } from '@fanours/i18n';
 import { ORDER_HOLD_SECONDS, RETRY_WINDOW_SECONDS, type OrderStatus } from '@fanours/domain';
 import { numericToMinor } from '@fanours/pricing';
 import { DEPS, type AppDeps } from '../../common/deps.js';
@@ -20,6 +21,7 @@ import { assertCanHold } from '../checkout/hold-limits.js';
 import { ComplianceService } from '../compliance/compliance.service.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { StockService } from '../stock/stock.service.js';
+import { closeAbandonedPages } from './pages.js';
 import { providerFor, sign, type PaymentProvider, type ProviderEvent } from './provider.js';
 import { isStillSold } from './still-sold.js';
 import { hasCollected, WebhookService } from './webhook.service.js';
@@ -45,10 +47,10 @@ export class PaymentService {
   }
 
   /** Un seul essai ouvert par commande : un double clic rend le même. */
-  async initiate(userId: string, orderId: string, correlationId: string) {
+  async initiate(userId: string, orderId: string, correlationId: string, locale?: Locale) {
     const provider = this.provider();
     await this.assertStillSold(userId, orderId, correlationId);
-    return this.deps.db.transaction(async (tx) => {
+    const { id, reference } = await this.deps.db.transaction(async (tx) => {
       const order = await this.lockOwn(tx, userId, orderId);
       // Sous verrou : une confirmation a pu arriver depuis le premier contrôle.
       await this.assertNothingCollected(tx, orderId);
@@ -56,13 +58,30 @@ export class PaymentService {
       const [open] = await tx
         .select()
         .from(payment)
-        .where(and(eq(payment.orderId, orderId), eq(payment.status, 'pending')));
-      const id = open?.id ?? (await this.create(tx, provider, order));
-      return { paymentId: id, path: provider.checkoutPath(id), sandbox: provider.isSandbox };
+        .where(
+          and(
+            eq(payment.orderId, orderId),
+            eq(payment.status, 'pending'),
+            // Un essai laissé par un autre prestataire ne se reprend pas.
+            eq(payment.provider, provider.name),
+          ),
+        );
+      if (open) return { id: open.id, reference: open.providerPaymentId! };
+      // Un essai abandonné mais déjà payé attend son message : pas de second débit.
+      if (await closeAbandonedPages(tx, provider, orderId)) throw new ApiError('payment_received');
+      return this.create(tx, provider, order, locale);
     });
+    // Hors transaction : l'adresse se lit chez le prestataire.
+    const where = await provider.checkout(id, reference, orderId);
+    return { paymentId: id, ...where, sandbox: provider.isSandbox };
   }
 
-  private async create(tx: Transaction, provider: PaymentProvider, order: OrderRow) {
+  private async create(
+    tx: Transaction,
+    provider: PaymentProvider,
+    order: OrderRow,
+    locale: Locale | undefined,
+  ) {
     const [made] = await tx
       .select({ n: count() })
       .from(payment)
@@ -72,6 +91,10 @@ export class PaymentService {
       idempotencyKey,
       amountMinor: numericToMinor(order.totalAmount, order.currency),
       currency: order.currency,
+      orderId: order.id,
+      orderNumber: order.number,
+      payBy: new Date(order.placedAt!.getTime() + ORDER_HOLD_SECONDS * 1000),
+      locale,
     });
     const [created] = await tx
       .insert(payment)
@@ -85,7 +108,7 @@ export class PaymentService {
         idempotencyKey,
       })
       .returning({ id: payment.id });
-    return created!.id;
+    return { id: created!.id, reference };
   }
 
   /**
@@ -139,6 +162,7 @@ export class PaymentService {
       totalMinor: numericToMinor(order.totalAmount, order.currency),
       refundedMinor: numericToMinor(order.refundedAmount, order.currency),
       sandbox: providerFor(this.deps.config)?.isSandbox ?? false,
+      testMode: providerFor(this.deps.config)?.isTest ?? false,
       payable: !collected && order.status === 'pending_payment' && !expired(order),
       retryable: !collected && order.status === 'payment_failed' && retryable(order),
       payment: last
