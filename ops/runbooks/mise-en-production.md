@@ -99,7 +99,13 @@ Les valeurs vont dans le gestionnaire de secrets de l'hébergeur, ou dans `.env`
 - En local, une configuration incomplète laisse le paiement « indisponible ».
 - Un message de test reçu avec une clé de production est refusé (401), et l'inverse aussi.
 
-Attention : une clé de test en production accepte les cartes de test. La commande passe « payée » sans argent. Retirez la clé de test avant l'ouverture au public.
+Attention : une clé de test en production accepte les cartes de test. La commande passe « payée » sans argent.
+
+L'API et le worker refusent donc une clé `sk_test_` ou `rk_test_` en production. Pour essayer le paiement avant l'ouverture au public :
+
+1. Définissez `ALLOW_TEST_PAYMENT_KEY=true` sur l'API et le worker.
+2. Testez le paiement.
+3. Avant l'ouverture au public, videz `ALLOW_TEST_PAYMENT_KEY` et utilisez la clé `sk_live_`.
 
 ### Mise en place
 

@@ -39,7 +39,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('fournisseurs', () => {
   it('branche Resend et le stockage objet en production, rien en local ni en test', () => {
-    const real = loadConfig({ ...env, APP_ENV: 'production' }).app;
+    const production = { ...env, APP_ENV: 'production', ALLOW_TEST_PAYMENT_KEY: 'true' };
+    const real = loadConfig(production).app;
     expect(real.email).toEqual({ apiKey: 're_test', from: 'Fanours <no-reply@a.example>' });
     expect(real.objectStorage).toMatchObject({ publicBucket: 'pub', privateBucket: 'priv' });
     for (const APP_ENV of ['local', 'test']) {
