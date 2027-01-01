@@ -1,6 +1,6 @@
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { cardClass, cx, toneClass, type Tone } from './primitives.js';
+import { surfaceClass, cx, toneClass, type Tone } from './primitives.js';
 
 export interface BadgeProps {
   readonly tone?: Tone;
@@ -59,7 +59,7 @@ const TRENDS = {
 export function KpiCard({ label, value, icon, trend, hint, loading = false }: KpiCardProps) {
   const shown = trend ? TRENDS[trend.direction] : null;
   return (
-    <div className={cx(cardClass, 'flex min-w-0 flex-col gap-2 p-5')} aria-busy={loading}>
+    <div className={cx(surfaceClass, 'flex min-w-0 flex-col gap-2 p-5')} aria-busy={loading}>
       <div className="flex items-start justify-between gap-2">
         <span
           aria-hidden="true"

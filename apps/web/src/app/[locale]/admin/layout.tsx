@@ -12,5 +12,12 @@ export default async function AdminLayout({
   params,
 }: LocaleParams & { readonly children: ReactNode }) {
   const staff = await staffSession(await localeOf(params));
-  return staff ? <AdminShell staff={staff}>{children}</AdminShell> : <Denied />;
+  // Sans la coquille de l'équipe, le refus porte lui-même le repère principal.
+  return staff ? (
+    <AdminShell staff={staff}>{children}</AdminShell>
+  ) : (
+    <main id="contenu" className="container-page py-10">
+      <Denied />
+    </main>
+  );
 }

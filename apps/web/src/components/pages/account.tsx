@@ -1,8 +1,18 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, LoadError, Skeleton, StatusPill, buttonClass } from '@fanours/ui';
-import { LogOut } from 'lucide-react';
+import { Button, LoadError, Skeleton, StatusPill, buttonClass, cardClass } from '@fanours/ui';
+import {
+  Bell,
+  Building2,
+  Database,
+  LogOut,
+  MapPin,
+  Package,
+  ReceiptText,
+  Settings,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useSubmit } from '@/lib/forms';
@@ -11,6 +21,8 @@ import { useSession } from '@/lib/session';
 import { useResource } from '@/lib/shop';
 import { Failed, Loading } from '../shop/states';
 import { FormError } from '../auth/parts';
+import { PageTitle } from '../shared/page-title';
+import { NavGrid } from '../shared/nav-grid';
 
 export function AccountPage() {
   const { locale, t } = useI18n();
@@ -47,7 +59,7 @@ export function AccountPage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="m-0 text-3xl">{t('account.title')}</h1>
+      <PageTitle title={t('account.title')} />
       <FormError message={form.error} />
       <dl className="m-0 flex flex-col gap-5">
         <div>
@@ -69,38 +81,32 @@ export function AccountPage() {
         </div>
       </dl>
       <Overview />
-      <nav aria-label={t('account.title')} className="flex flex-wrap gap-3">
-        <Link href={pathFor(locale, 'account/security')} className={buttonClass('secondary')}>
-          {t('account.security')}
-        </Link>
-        <Link href={pathFor(locale, 'account/preferences')} className={buttonClass('secondary')}>
-          {t('account.preferences')}
-        </Link>
-        <Link href={pathFor(locale, 'account/data')} className={buttonClass('secondary')}>
-          {t('account.data')}
-        </Link>
-        <Link href={pathFor(locale, 'commandes')} className={buttonClass('secondary')}>
-          {t('orders.title')}
-        </Link>
-        <Link href={pathFor(locale, 'account/adresses')} className={buttonClass('secondary')}>
-          {t('address.title')}
-        </Link>
-        <Link href={pathFor(locale, 'account/professionnel')} className={buttonClass('secondary')}>
-          {t('business.title')}
-        </Link>
-        <Link href={pathFor(locale, 'factures')} className={buttonClass('secondary')}>
-          {t('account.invoices')}
-        </Link>
-        <Link href={pathFor(locale, 'notifications')} className={buttonClass('secondary')}>
-          {t('account.notifications')}
-          {inbox.data && inbox.data.unread > 0
-            ? ` · ${t('notifications.count', { count: inbox.data.unread })}`
-            : ''}
-        </Link>
-      </nav>
+      <NavGrid
+        label={t('account.title')}
+        items={[
+          { path: 'commandes', label: t('orders.title'), icon: Package },
+          { path: 'factures', label: t('account.invoices'), icon: ReceiptText },
+          { path: 'account/adresses', label: t('address.title'), icon: MapPin },
+          { path: 'account/professionnel', label: t('business.title'), icon: Building2 },
+          {
+            path: 'notifications',
+            label:
+              inbox.data && inbox.data.unread > 0
+                ? `${t('account.notifications')} · ${t('notifications.count', { count: inbox.data.unread })}`
+                : t('account.notifications'),
+            icon: Bell,
+          },
+          { path: 'account/security', label: t('account.security'), icon: ShieldCheck },
+          { path: 'account/preferences', label: t('account.preferences'), icon: Settings },
+          { path: 'account/data', label: t('account.data'), icon: Database },
+        ]}
+      />
       <div className="flex flex-wrap gap-3">
         {session.roles.length > 0 && (
-          <Link href={pathFor(locale, 'admin')} className={buttonClass('primary')}>
+          <Link
+            href={pathFor(locale, 'admin')}
+            className={buttonClass(mfaEnabled ? 'primary' : 'secondary')}
+          >
             {t('admin.open')}
           </Link>
         )}
@@ -133,7 +139,7 @@ function Overview() {
   return (
     <dl className="m-0 grid grid-cols-2 gap-3">
       {COUNTS.map((key) => (
-        <div key={key} className="rounded-2xl border border-line bg-surface p-4">
+        <div key={key} className={cardClass}>
           <dt className="text-sm text-muted">{t(`account.count.${key}`)}</dt>
           <dd className="m-0 text-2xl font-semibold tabular-nums">{counts[key]}</dd>
         </div>

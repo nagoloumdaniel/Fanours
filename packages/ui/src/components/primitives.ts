@@ -17,7 +17,9 @@ export const fieldBorder = (error: string | undefined): string =>
 export const menuClass = 'rounded-lg border border-line bg-surface-elevated p-2 shadow-lg';
 export const menuItemClass = 'flex min-h-11 items-center gap-2 rounded-sm px-3 text-sm';
 
-export const cardClass = 'rounded-lg border border-line bg-surface shadow-sm';
+export const surfaceClass = 'rounded-lg border border-line bg-surface shadow-sm';
+/** Carte de contenu des écrans : la surface avec son espace intérieur. */
+export const cardClass = `${surfaceClass} p-4`;
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'accent';
 

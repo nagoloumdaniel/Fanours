@@ -2,20 +2,19 @@
 
 import { SHIPMENT_STATUSES, type OrderStatus } from '@fanours/domain';
 import { useI18n } from '@fanours/i18n';
-import { Button, Input, Select, StatusPill, TrackingTimeline, buttonClass } from '@fanours/ui';
+import { Button, Input, Select, StatusPill, TrackingTimeline, cardClass } from '@fanours/ui';
 import { Download, Upload } from 'lucide-react';
-import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { api, ApiFailure } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
 import { useSubmit } from '@/lib/forms';
-import { pathFor } from '@/lib/locale';
 import { useFormats, useResource } from '@/lib/shop';
 import type { OrderLineRef, TrackedShipment } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
 import { ConfirmAction, PageTitle } from './common';
 import { useStaff } from './context';
+import { BackLink } from '../shared/back-link';
 
 interface OrderDocument {
   readonly id: string;
@@ -41,7 +40,7 @@ interface Detail {
 }
 
 export function ShipmentPage({ id }: { readonly id: string }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const { date } = useFormats();
   const { name } = useCountries();
   const { can, hasRole, csrfToken } = useStaff();
@@ -50,12 +49,7 @@ export function ShipmentPage({ id }: { readonly id: string }) {
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <Link
-        href={pathFor(locale, 'admin/expeditions')}
-        className={buttonClass('secondary', 'md', 'self-start')}
-      >
-        {t('admin.shipment.back')}
-      </Link>
+      <BackLink path="admin/expeditions">{t('admin.shipment.back')}</BackLink>
       {found.code ? (
         <Failed code={found.code} onRetry={found.reload} />
       ) : !data ? (
@@ -295,10 +289,7 @@ function OrderDocuments({
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {documents.map((document) => (
-            <li
-              key={document.id}
-              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
-            >
+            <li key={document.id} className={`${cardClass} flex flex-col gap-2`}>
               <div>
                 <StatusPill
                   tone={document.validated ? 'info' : 'warning'}

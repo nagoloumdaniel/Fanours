@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { StatusPill } from '@fanours/ui';
+import { StatusPill, cardClass } from '@fanours/ui';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useCountries } from '@/lib/countries';
@@ -11,6 +11,7 @@ import { useFormats, useResource } from '@/lib/shop';
 import type { QuoteRequest } from '@/lib/shop-types';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 export function QuotesPage() {
   const { locale, t } = useI18n();
@@ -21,7 +22,7 @@ export function QuotesPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <h1 className="m-0 text-3xl">{t('quotes.title')}</h1>
+      <PageTitle title={t('quotes.title')} />
       {failed || quotes.code ? (
         <Failed code={quotes.code ?? 'network'} onRetry={quotes.code ? quotes.reload : retry} />
       ) : !quotes.data ? (
@@ -41,7 +42,7 @@ export function QuotesPage() {
           {quotes.data.requests.map((request) => (
             <li
               key={request.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+              className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
             >
               <div className="min-w-0">
                 <h2 className="m-0 text-base">

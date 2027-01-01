@@ -11,6 +11,7 @@ import { useFormats, useResource } from '@/lib/shop';
 import type { OrderDetail } from '@/lib/shop-types';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 /** Ce qui vient d'être enregistré. Rien n'est dit « payé » ici : le paiement se suit sur sa page. */
 export function ConfirmationPage() {
@@ -31,7 +32,7 @@ export function ConfirmationPage() {
       >
         <ClipboardCheck className="size-6" />
       </span>
-      <h1 className="m-0 text-3xl">{title}</h1>
+      <PageTitle title={title} />
       <p className="m-0">{body}</p>
       <div className="flex flex-wrap gap-3">
         <Link href={href} className={buttonClass('primary')}>

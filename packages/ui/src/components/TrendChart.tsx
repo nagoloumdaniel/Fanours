@@ -1,4 +1,4 @@
-import { cardClass, cx } from './primitives.js';
+import { surfaceClass, cx } from './primitives.js';
 
 export interface TrendSeries {
   readonly key: string;
@@ -47,7 +47,7 @@ export function TrendChart({
   const known = shown.flatMap((s) => s.points.filter((v): v is number => v !== null));
   if (unavailable || known.length === 0) {
     return (
-      <figure className={cx(cardClass, 'm-0 flex flex-col gap-2 p-4')}>
+      <figure className={cx(surfaceClass, 'm-0 flex flex-col gap-2 p-4')}>
         <figcaption className="font-semibold">{caption}</figcaption>
         <p className="m-0 text-sm text-muted">{unavailable}</p>
       </figure>
@@ -65,7 +65,7 @@ export function TrendChart({
       .join('');
 
   return (
-    <figure className={cx(cardClass, 'm-0 flex min-w-0 flex-col gap-3 p-4')}>
+    <figure className={cx(surfaceClass, 'm-0 flex min-w-0 flex-col gap-3 p-4')}>
       <figcaption className="font-semibold">{caption}</figcaption>
       <ul className="m-0 flex list-none flex-wrap gap-4 p-0 text-sm">
         {shown.map((s, index) => (

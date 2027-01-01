@@ -1,4 +1,4 @@
-import { cardClass, cx } from './primitives.js';
+import { surfaceClass, cx } from './primitives.js';
 
 export interface QuoteRevisionSide {
   readonly revisionNo: number;
@@ -52,7 +52,7 @@ export function QuoteRevisionDiff({
   }
 
   return (
-    <div className={cx(cardClass, 'flex min-w-0 flex-col gap-2 p-4 text-sm')}>
+    <div className={cx(surfaceClass, 'flex min-w-0 flex-col gap-2 p-4 text-sm')}>
       <h3 className="m-0 text-base">{labels.title}</h3>
       {changes.length === 0 ? (
         <p className="m-0 text-muted">{labels.unchanged}</p>

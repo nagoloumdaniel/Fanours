@@ -16,6 +16,7 @@ import { FormError } from '../auth/parts';
 import { PayActions } from '../shop/pay-actions';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 const useCustomer = () => useSession((found) => found.state === 'authenticated');
 
@@ -74,7 +75,7 @@ export function SandboxPayPage({ id }: { readonly id: string }) {
 
   return (
     <div className="flex max-w-xl flex-col gap-6">
-      <h1 className="m-0 text-3xl break-words">{t('pay.title', { number: data.orderNumber })}</h1>
+      <PageTitle title={t('pay.title', { number: data.orderNumber })} />
       <TestBanner sandbox />
       <dl className="m-0">
         <dt className="text-sm text-muted">{t('pay.amount')}</dt>
@@ -174,7 +175,7 @@ export function PaymentResultPage({ id }: { readonly id: string }) {
         <view.Icon className="size-6" />
       </span>
       <div role="status" className="flex flex-col gap-2">
-        <h1 className="m-0 text-3xl">{t(`pay.state.${view.key}.title`)}</h1>
+        <PageTitle title={t(`pay.state.${view.key}.title`)} />
         <p className="m-0">
           {t(`pay.state.${view.key}.body`, { amount: money(view.amount, data.currency) })}
         </p>

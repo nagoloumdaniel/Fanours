@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n, type MessageKey } from '@fanours/i18n';
-import { Button, Input, LoadError, Select, Skeleton } from '@fanours/ui';
+import { Button, Input, LoadError, Select, Skeleton, cardClass } from '@fanours/ui';
 import { useState, type ReactNode } from 'react';
 import { api, type Session } from '@/lib/api';
 import { isValid, useHashToken, useRules, useSubmit } from '@/lib/forms';
@@ -11,6 +11,9 @@ import { useFormats, useResource } from '@/lib/shop';
 import { EmailField, PasswordField } from '../auth/fields';
 import { FormError, TextLink } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
+import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
+import { ConfirmButton } from '../shared/confirm-button';
 
 const WRONG = { invalid_credentials: 'account.password.wrong' } as const;
 
@@ -27,8 +30,8 @@ function Member({
   return (
     <div className="flex max-w-xl flex-col gap-8">
       <div className="flex flex-col items-start gap-2">
-        <h1 className="m-0 text-3xl">{t(title)}</h1>
-        <TextLink path="account">{t('account.back')}</TextLink>
+        <PageTitle title={t(title)} />
+        <BackLink path="account">{t('account.back')}</BackLink>
       </div>
       {failed ? (
         <LoadError
@@ -202,10 +205,7 @@ function Sessions({ csrf }: { readonly csrf: string }) {
         <>
           <ul className="m-0 flex list-none flex-col gap-3 p-0">
             {found.data.sessions.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface p-4"
-              >
+              <li key={row.id} className={`${cardClass} flex flex-col items-start gap-2`}>
                 <p className="m-0 text-sm break-words">
                   {row.userAgent ?? t('account.sessions.unknown')}
                 </p>
@@ -213,27 +213,26 @@ function Sessions({ csrf }: { readonly csrf: string }) {
                 {row.current ? (
                   <p className="m-0 font-semibold">{t('account.sessions.current')}</p>
                 ) : (
-                  <Button
-                    variant="secondary"
+                  <ConfirmButton
                     size="sm"
+                    label={t('account.sessions.revoke')}
+                    description={t('account.sessions.revoke.body')}
+                    itemName={row.userAgent ?? t('account.sessions.unknown')}
                     disabled={form.pending}
-                    onClick={() => revoke(`auth/sessions/${row.id}`)}
-                  >
-                    {t('account.sessions.revoke')}
-                  </Button>
+                    onConfirm={() => revoke(`auth/sessions/${row.id}`)}
+                  />
                 )}
               </li>
             ))}
           </ul>
           {found.data.sessions.length > 1 && (
-            <Button
-              variant="secondary"
+            <ConfirmButton
               className="self-start"
+              label={t('account.sessions.revokeOthers')}
+              description={t('account.sessions.revoke.body')}
               disabled={form.pending}
-              onClick={() => revoke('auth/sessions')}
-            >
-              {t('account.sessions.revokeOthers')}
-            </Button>
+              onConfirm={() => revoke('auth/sessions')}
+            />
           )}
         </>
       )}
@@ -383,14 +382,14 @@ function OwnData({ csrf }: { readonly csrf: string }) {
         {overview.data?.deletionRequested ? (
           <Status>{t('account.deletion.requested')}</Status>
         ) : (
-          <Button
-            variant="secondary"
+          <ConfirmButton
             className="self-start"
+            label={t('account.deletion.action')}
+            title={t('account.deletion')}
+            description={t('account.deletion.body')}
             disabled={form.pending || !password || !overview.data}
-            onClick={() => remove()}
-          >
-            {t('account.deletion.action')}
-          </Button>
+            onConfirm={() => remove()}
+          />
         )}
       </Block>
     </>

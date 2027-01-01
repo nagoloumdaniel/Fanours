@@ -23,12 +23,12 @@ const base = cx(
 
 const variants: Readonly<Record<ButtonVariant, string>> = {
   primary:
-    'border-transparent bg-linear-135 from-primary to-cta-end text-on-primary enabled:hover:shadow-accent',
+    'border-transparent bg-linear-135 from-primary to-cta-end text-on-primary not-disabled:hover:shadow-accent',
   secondary:
-    'border-line-strong bg-surface text-ink enabled:hover:border-primary enabled:hover:bg-surface-secondary',
+    'border-line-strong bg-surface text-ink not-disabled:hover:border-primary not-disabled:hover:bg-surface-secondary',
   ghost:
-    'border-transparent bg-transparent text-ink enabled:hover:border-primary enabled:hover:bg-accent',
-  danger: 'border-error bg-error text-on-error enabled:hover:brightness-110',
+    'border-transparent bg-transparent text-ink not-disabled:hover:border-primary not-disabled:hover:bg-accent',
+  danger: 'border-error bg-error text-on-error not-disabled:hover:brightness-110',
   link: 'border-transparent bg-transparent text-ink underline underline-offset-4',
 };
 
@@ -44,14 +44,7 @@ export function buttonClass(
   size: ButtonSize = 'md',
   className?: string,
 ): string {
-  return cx(
-    base,
-    variants[variant],
-    sizes[size],
-    'no-underline',
-    variant === 'primary' && 'hover:shadow-accent',
-    className,
-  );
+  return cx(base, variants[variant], sizes[size], 'no-underline', className);
 }
 
 export function Button({

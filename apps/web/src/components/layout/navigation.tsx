@@ -23,10 +23,13 @@ function useItem() {
   const pathname = usePathname();
   return (item: Item) => {
     const href = pathFor(locale, item.path);
+    // Une sous-page garde sa rubrique active. L'accueil préfixe tout : il reste exact.
+    const within = item.path !== '' && pathname.startsWith(`${href}/`);
     return {
       href,
       label: t(item.label),
-      'aria-current': pathname === href ? ('page' as const) : undefined,
+      'aria-current':
+        pathname === href ? ('page' as const) : within ? ('true' as const) : undefined,
     };
   };
 }
@@ -35,7 +38,7 @@ export function HeaderNav() {
   const { t } = useI18n();
   const link = useItem();
   return (
-    <nav aria-label={t('app.name')} className="hidden md:block">
+    <nav aria-label={t('nav.menu')} className="hidden md:block">
       <ul className="m-0 flex list-none gap-1 p-0">
         {[HOME, CATALOG, CART, ORDERS, ACCOUNT].map((item) => {
           const { label, ...props } = link(item);

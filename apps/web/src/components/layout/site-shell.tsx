@@ -34,7 +34,10 @@ function Footer() {
             ))}
           </ul>
         </nav>
-        <p className="m-0 text-sm text-muted">{t('footer.rights')}</p>
+        {/* Pages prérendues : au changement d’année, le texte du serveur reste sans erreur. */}
+        <p suppressHydrationWarning className="m-0 text-sm text-muted">
+          {t('footer.rights', { year: String(new Date().getFullYear()) })}
+        </p>
       </div>
     </footer>
   );

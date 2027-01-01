@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronsUpDown, ChevronUp } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { cardClass, cx } from './primitives.js';
+import { surfaceClass, cx } from './primitives.js';
 import { Skeleton } from './Status.js';
 
 export interface TableColumn<Row> {
@@ -50,7 +50,7 @@ export function Table<Row>({
   const rowClass = 'border-t border-line max-md:block max-md:py-2';
 
   return (
-    <div className={cx(cardClass, 'w-full overflow-x-auto')}>
+    <div className={cx(surfaceClass, 'w-full overflow-x-auto')}>
       <table className="w-full border-collapse text-sm max-md:block" aria-busy={loading}>
         <caption className="px-4 py-3 text-left font-semibold max-md:block">{caption}</caption>
         <thead className="max-md:block">

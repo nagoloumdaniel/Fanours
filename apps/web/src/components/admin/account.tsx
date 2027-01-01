@@ -1,14 +1,12 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Input, Select, StatusPill, Textarea, buttonClass } from '@fanours/ui';
+import { Button, Input, Select, StatusPill, Textarea, cardClass } from '@fanours/ui';
 import { Download } from 'lucide-react';
-import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
 import { useSubmit } from '@/lib/forms';
-import { pathFor } from '@/lib/locale';
 import { useFormats, useResource } from '@/lib/shop';
 import type { BusinessAccount } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
@@ -17,6 +15,7 @@ import { TONE } from './accounts';
 import { FourEyes, PageTitle } from './common';
 import { useStaff } from './context';
 import type { AccountChange, Approval } from './types';
+import { BackLink } from '../shared/back-link';
 
 interface File {
   readonly account: BusinessAccount;
@@ -36,7 +35,7 @@ interface File {
 }
 
 export function AccountPage({ id }: { readonly id: string }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const { can } = useStaff();
   const found = useResource<File>(`admin/business-accounts/${encodeURIComponent(id)}`);
   const approver = can('business_account:approve');
@@ -51,12 +50,7 @@ export function AccountPage({ id }: { readonly id: string }) {
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <Link
-        href={pathFor(locale, 'admin/clients')}
-        className={buttonClass('secondary', 'md', 'self-start')}
-      >
-        {t('admin.accounts.back')}
-      </Link>
+      <BackLink path="admin/clients">{t('admin.accounts.back')}</BackLink>
       {code ? (
         <Failed code={code} onRetry={reload} />
       ) : !found.data ? (
@@ -166,7 +160,7 @@ function Documents({ id, file }: { readonly id: string; readonly file: File }) {
           {documents.map((document) => (
             <li
               key={document.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+              className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
             >
               <div className="min-w-0">
                 <p className="m-0 font-semibold break-all">{document.fileName}</p>

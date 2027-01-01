@@ -1,8 +1,8 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { StatusPill, buttonClass } from '@fanours/ui';
-import { Package } from 'lucide-react';
+import { StatusPill, buttonClass, cardClass } from '@fanours/ui';
+import { FileText, Package, Truck, Undo2 } from 'lucide-react';
 import Link from 'next/link';
 import { pathFor } from '@/lib/locale';
 import { useSession } from '@/lib/session';
@@ -21,8 +21,14 @@ import { Totals } from '../shop/totals';
 import { InvoiceList } from '../shop/invoice-list';
 import { PayActions } from '../shop/pay-actions';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
 
-const FOLLOW = { tracking: 'suivi', documents: 'documents', aftersales: 'retours' } as const;
+const FOLLOW = {
+  tracking: ['suivi', Truck],
+  documents: ['documents', FileText],
+  aftersales: ['retours', Undo2],
+} as const;
 
 const useCustomer = () => useSession((found) => found.state === 'authenticated');
 
@@ -43,7 +49,7 @@ export function OrdersPage() {
   const { session, failed, retry } = useCustomer();
   const orders = useResource<{ orders: OrderSummary[] }>(session ? 'orders' : null);
   const quotes = useResource<{ requests: QuoteRequest[] }>(session ? 'quote-requests' : null);
-  const title = <h1 className="m-0 text-3xl">{t('orders.title')}</h1>;
+  const title = <PageTitle title={t('orders.title')} />;
   const code = orders.code ?? quotes.code;
 
   if (failed || code) {
@@ -88,7 +94,7 @@ export function OrdersPage() {
           {orders.data.orders.map((order) => (
             <li
               key={order.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+              className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
             >
               <div className="min-w-0">
                 <h2 className="m-0 text-base">
@@ -124,7 +130,7 @@ export function OrdersPage() {
             {quotes.data.requests.map((request) => (
               <li
                 key={request.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+                className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
               >
                 <div>
                   <h3 className="m-0 text-base">
@@ -158,14 +164,7 @@ export function OrderPage({ id }: { readonly id: string }) {
   const path = session ? encodeURIComponent(id) : null;
   const payment = useResource<PaymentState>(path && `orders/${path}/payment`);
   const invoices = useResource<{ invoices: Invoice[] }>(path && `invoices?order=${path}`);
-  const back = (
-    <Link
-      href={pathFor(locale, 'commandes')}
-      className={buttonClass('secondary', 'md', 'self-start')}
-    >
-      {t('orders.title')}
-    </Link>
-  );
+  const back = <BackLink path="commandes">{t('orders.title')}</BackLink>;
 
   if (order.code === 'not_found' || order.code === 'validation_failed') {
     return (
@@ -187,10 +186,7 @@ export function OrderPage({ id }: { readonly id: string }) {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       {back}
-      <header className="flex flex-col gap-2">
-        <h1 className="m-0 text-3xl break-words">
-          {t('order.title')} {data.number}
-        </h1>
+      <PageTitle title={`${t('order.title')} ${data.number}`}>
         <p className="m-0 text-sm text-muted">{date(data.createdAt)}</p>
         <div>
           <OrderStatusPill status={data.status} />
@@ -211,19 +207,23 @@ export function OrderPage({ id }: { readonly id: string }) {
           />
         )}
         {payment.code && <Failed code={payment.code} onRetry={payment.reload} />}
-      </header>
+      </PageTitle>
 
       <ul className="m-0 flex list-none flex-wrap gap-3 p-0">
-        {(['tracking', 'documents', 'aftersales'] as const).map((kind) => (
-          <li key={kind}>
-            <Link
-              href={pathFor(locale, `commandes/${id}/${FOLLOW[kind]}`)}
-              className={buttonClass('secondary')}
-            >
-              {t(`order.follow.${kind}`)}
-            </Link>
-          </li>
-        ))}
+        {(['tracking', 'documents', 'aftersales'] as const).map((kind) => {
+          const [segment, Icon] = FOLLOW[kind];
+          return (
+            <li key={kind}>
+              <Link
+                href={pathFor(locale, `commandes/${id}/${segment}`)}
+                className={buttonClass('secondary')}
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {t(`order.follow.${kind}`)}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
 
       <ul className="m-0 flex list-none flex-col gap-3 p-0">

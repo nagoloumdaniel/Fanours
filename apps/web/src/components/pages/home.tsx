@@ -1,6 +1,6 @@
 import { createTranslator, type Locale, type MessageKey } from '@fanours/i18n';
-import { buttonClass } from '@fanours/ui';
-import { ClipboardCheck, Globe, Layers, Truck } from 'lucide-react';
+import { SystemState, buttonClass } from '@fanours/ui';
+import { ClipboardCheck, Globe, Layers, PackageOpen, Truck } from 'lucide-react';
 import Link from 'next/link';
 import { pathFor } from '@/lib/locale';
 import type { Category, SearchItem, Slide } from '@/lib/shop-types';
@@ -24,10 +24,32 @@ export interface HomeContent {
 export function HomePage({
   locale,
   slides = [],
-  categories = [],
-  featured = [],
+  categories,
+  featured,
 }: HomeContent & { readonly locale: Locale }) {
   const t = createTranslator(locale);
+  // Lu et vide des deux côtés. Absent (lecture en échec) ne veut pas dire vide.
+  const empty = categories?.length === 0 && featured?.length === 0;
+  const catalog = (
+    <Link
+      href={pathFor(locale, 'catalogue')}
+      className={buttonClass(empty ? 'secondary' : 'primary', 'lg')}
+    >
+      {t('home.cta.catalog')}
+    </Link>
+  );
+  const register = (
+    <Link
+      href={pathFor(locale, 'register')}
+      className={
+        empty
+          ? buttonClass('primary', 'lg')
+          : 'inline-flex min-h-11 items-center text-ink underline'
+      }
+    >
+      {t('home.account.cta')}
+    </Link>
+  );
   return (
     <div className="flex flex-col gap-16 md:gap-24">
       <section className="grid items-center gap-10 lg:grid-cols-[3fr_2fr]">
@@ -37,23 +59,25 @@ export function HomePage({
           </h1>
           <p className="m-0 max-w-[48ch] text-lg text-muted">{t('home.subtitle')}</p>
           <div className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <Link href={pathFor(locale, 'catalogue')} className={buttonClass('primary', 'lg')}>
-              {t('home.cta.catalog')}
-            </Link>
-            <Link
-              href={pathFor(locale, 'register')}
-              className="inline-flex min-h-11 items-center text-ink underline"
-            >
-              {t('home.account.cta')}
-            </Link>
+            {empty ? register : catalog}
+            {empty ? catalog : register}
           </div>
         </div>
-        <CartonStack className="hidden w-full max-w-md justify-self-end text-muted lg:block" />
+        <CartonStack className="w-full max-w-56 justify-self-center text-muted lg:max-w-md lg:justify-self-end" />
       </section>
 
       {slides.length > 0 && <HomeSlides slides={slides} />}
 
-      {categories.length > 0 && (
+      {empty && (
+        <SystemState
+          variant="empty"
+          title={t('catalog.empty.title')}
+          description={t('catalog.empty.description')}
+          icon={<PackageOpen className="size-6" />}
+        />
+      )}
+
+      {categories && categories.length > 0 && (
         <section aria-labelledby="home-categories" className="flex flex-col gap-4">
           <h2 id="home-categories" className="m-0 text-2xl">
             {t('home.categories.title')}
@@ -62,7 +86,7 @@ export function HomePage({
         </section>
       )}
 
-      {featured.length > 0 && (
+      {featured && featured.length > 0 && (
         <section aria-labelledby="home-featured" className="flex flex-col gap-4">
           <h2 id="home-featured" className="m-0 text-2xl">
             {t('home.featured.title')}

@@ -8,15 +8,13 @@ import { LinkState } from '../pages/link-state';
 export function Denied() {
   const { locale, t } = useI18n();
   return (
-    <main id="contenu" className="container-page py-10">
-      <LinkState
-        variant="forbidden"
-        title={t('admin.denied.title')}
-        description={t('admin.denied.description')}
-        icon={<ShieldAlert className="size-6" />}
-        href={pathFor(locale)}
-        label={t('admin.nav.shop')}
-      />
-    </main>
+    <LinkState
+      variant="forbidden"
+      title={t('admin.denied.title')}
+      description={t('admin.denied.description')}
+      icon={<ShieldAlert className="size-6" />}
+      href={pathFor(locale)}
+      label={t('admin.nav.shop')}
+    />
   );
 }
