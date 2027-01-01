@@ -24,3 +24,8 @@ storybook-static/
 
 # Diff informatif de drizzle-kit, jamais appliqué.
 packages/db/drizzle/
+
+.vercel/
+
+.vercel
+.env*

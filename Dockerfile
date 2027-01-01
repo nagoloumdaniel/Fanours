@@ -1,5 +1,7 @@
 # Trois images d'un même build : --target web | api | worker.
 # Aucun secret à la construction ; la configuration arrive à l'exécution.
+# Sans --target (Railway), la variable de service SERVICE choisit l'image : api ou worker.
+ARG SERVICE=worker
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 ENV NODE_ENV=production
 WORKDIR /app
@@ -35,3 +37,5 @@ COPY --from=build /out/worker ./
 USER node
 HEALTHCHECK CMD ["node", "dist/health.js"]
 CMD ["node", "dist/main.js"]
+
+FROM ${SERVICE} AS final
