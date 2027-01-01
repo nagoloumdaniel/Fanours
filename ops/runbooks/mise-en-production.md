@@ -4,6 +4,31 @@ Adresse provisoire : `https://fanours.nagoloum.dev`. Aucune valeur secrète ici 
 
 Limites à connaître : aucun transporteur réel n'est branché. Stripe n'a jamais été essayé avec un vrai compte (voir « Stripe »).
 
+## Hébergement et déploiement
+
+| Élément  | Où                      | Nom                                                          |
+| -------- | ----------------------- | ------------------------------------------------------------ |
+| Site     | Vercel, région `fra1`   | projet `fanours` (racine `apps/web`)                         |
+| API      | Railway, UE (Amsterdam) | service `api`, `SERVICE=api`, port 4000                      |
+| Worker   | Railway                 | service `worker`, `SERVICE=worker`                           |
+| Redis    | Railway                 | service `Redis`, référence `${{Redis.REDIS_URL}}?family=0`   |
+| Base     | Neon, Francfort         | projet `fanours`                                             |
+| Fichiers | Cloudflare R2           | `fanours-public`, `fanours-private`, jeton `fanours-prod-r2` |
+
+Variables propres au site (Vercel) : `API_URL`, `API_PROXY_SECRET`, `WEB_SERVER_KEY`, `APP_BASE_URL`, `TRUST_PROXY_HOPS=1`, `SITE_NOINDEX`.
+
+- `API_PROXY_SECRET` a la même valeur sur le site et sur l'API. Sans lui, l'API répond 403.
+- Pour le changer : posez la nouvelle valeur sur Vercel et sur Railway, puis redéployez les deux.
+- `SITE_NOINDEX=true` garde le site hors des moteurs de recherche. Videz-la le jour de l'ouverture.
+
+Déployer depuis une branche `main` propre :
+
+1. Appliquez les migrations : `pnpm db:migrate` avec `DATABASE_MIGRATION_URL` et `APP_ENV=production`.
+2. Déployez l'API : `railway up --service api --detach`.
+3. Déployez le worker : `railway up --service worker --detach`.
+4. Déployez le site : `vercel deploy --prod`.
+5. Vérifiez : `/fr` répond 200, `/api/healthz` répond 200, un appel direct à l'API répond 403.
+
 ## Variables
 
 Les mêmes pour l'API et le worker. Elles vont dans le gestionnaire de secrets de l'hébergeur.
