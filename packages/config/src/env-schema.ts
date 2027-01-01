@@ -97,8 +97,8 @@ export const envSchema = z
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
     CDN_BASE_URL: httpUrl,
-    SENTRY_DSN: z.string(),
-    OTEL_EXPORTER_OTLP_ENDPOINT: z.string(),
+    SENTRY_DSN: z.string().default(''),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default(''),
     ANALYTICS_WRITE_KEY: z.string().min(1),
   })
   .superRefine((env, context) => {

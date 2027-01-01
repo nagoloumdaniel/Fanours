@@ -77,8 +77,8 @@ const stockOf = async () =>
     )
   ).rows[0]!.reserved;
 
-beforeAll(async () => {
-  h = await startHarness();
+/** Catalogue et coupon fictifs, dans la base du banc `h`. */
+async function seedShop() {
   const { rows } = await h.owner.query<{ name: string }>('SELECT current_database() AS name');
   await h.owner.query(`ALTER DATABASE "${rows[0]!.name}" SET fanours.local_database = 'on'`);
   const url = h.owner.options.connectionString!;
@@ -94,6 +94,11 @@ beforeAll(async () => {
   await h.owner.query(
     `INSERT INTO coupon (code, kind, percent_bps, max_redemptions) VALUES ('ESSAI10', 'percent', 1000, 5)`,
   );
+}
+
+beforeAll(async () => {
+  h = await startHarness();
+  await seedShop();
 });
 afterAll(async () => {
   await h.stop();
@@ -356,5 +361,23 @@ describe('répartition', () => {
   it('garde le total exact', () => {
     expect(prorate(100, [1, 1, 1])).toEqual([33, 33, 34]);
     expect(prorate(0, [5, 5])).toEqual([0, 0]);
+  });
+});
+
+// En dernier : remplace le banc partagé par un site sans prestataire de paiement.
+describe('sans prestataire de paiement', () => {
+  beforeAll(async () => {
+    await h.stop();
+    h = await startHarness({ paymentProvider: 'none' });
+    await seedShop();
+  });
+
+  it('refuse la commande sans réserver de stock', async () => {
+    const client = await buyer('sans-paiement');
+    const quote = await quoteFor(client, 'ZZ');
+    const before = await stockOf();
+    const refused = await order(client, quote.totalMinor!);
+    expect(refused.status).toBe(502);
+    expect(await stockOf()).toBe(before);
   });
 });
