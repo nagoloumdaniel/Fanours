@@ -33,6 +33,7 @@ const env = {
   OTEL_EXPORTER_OTLP_ENDPOINT: '',
   ANALYTICS_WRITE_KEY: 'x',
   TRUST_PROXY_HOPS: '1',
+  API_PROXY_SECRET: 'p'.repeat(32),
 };
 
 afterEach(() => vi.unstubAllGlobals());

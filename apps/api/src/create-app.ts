@@ -9,6 +9,7 @@ import type { AppDeps } from './common/deps.js';
 import { ApiErrorFilter } from './common/errors.js';
 import { requestContext } from './common/http.js';
 import { operationalRoutes } from './common/operational.js';
+import { proxyGate } from './common/proxy-gate.js';
 import { isPageSave } from './modules/content/page-body.js';
 
 const isPaymentWebhook = (url: string | undefined) =>
@@ -22,7 +23,9 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
     rawBody: true,
     abortOnError: false,
   });
-  app.set('trust proxy', deps.config.trustProxyHops);
+  const { proxySecret } = deps.config;
+  // Avec un secret, la porte écrit elle-même l'unique entrée de X-Forwarded-For.
+  app.set('trust proxy', proxySecret ? 1 : deps.config.trustProxyHops);
   const context = requestContext(deps.logger);
   app.use(context.handler);
   // L'API ne sert que du JSON : rien n'est chargeable ni intégrable.
@@ -36,6 +39,7 @@ export async function createApp(deps: AppDeps): Promise<NestExpressApplication> 
       hsts: { maxAge: 63_072_000, includeSubDomains: true, preload: true },
     }),
   );
+  if (proxySecret) app.use(proxyGate(proxySecret));
   app.use(cookieParser());
   operationalRoutes(app, deps, context.metrics);
   // JSON seulement : un formulaire HTML inter-sites ne produit aucun corps.

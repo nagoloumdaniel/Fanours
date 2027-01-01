@@ -46,7 +46,7 @@ const SECURITY_HEADERS = [
 ];
 
 test('le site et l API posent les en-têtes de sécurité', async ({ request }) => {
-  for (const url of ['/fr', '/en/panier', '/api/healthz', 'http://127.0.0.1:4010/readyz']) {
+  for (const url of ['/fr', '/en/panier', '/api/healthz', 'http://127.0.0.1:4010/healthz']) {
     const response = await request.get(url);
     expect(response.status(), url).toBe(200);
     for (const header of SECURITY_HEADERS) {
@@ -55,6 +55,12 @@ test('le site et l API posent les en-têtes de sécurité', async ({ request }) 
     expect(response.headers()['content-security-policy']).not.toMatch(/script-src[^;]*unsafe/);
   }
   expect((await request.get('/en/panier')).headers()['x-robots-tag']).toContain('noindex');
+  // L'API ne répond qu'au site : un appel direct est refusé, avec ou sans adresse inventée.
+  const direct = await request.get('http://127.0.0.1:4010/readyz', {
+    headers: { 'x-forwarded-for': '203.0.113.9' },
+  });
+  expect(direct.status()).toBe(403);
+  expect((await request.get('/api/readyz')).status()).toBe(404);
 });
 
 test('les pages s hydratent sans violation de la CSP', async ({ page }) => {

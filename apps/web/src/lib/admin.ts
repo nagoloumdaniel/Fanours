@@ -6,6 +6,8 @@ import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import type { Session } from './api';
 import { pathFor } from './locale';
+import { proxyHeaders } from './proxy';
+import { visitorOf } from './visitor-limit';
 
 const apiUrl = process.env['API_URL'] ?? 'http://127.0.0.1:4000';
 
@@ -21,11 +23,10 @@ export interface Staff {
 /** `null` : compte sans rôle d'équipe. Sans session complète, la connexion est ouverte. */
 export const staffSession = cache(async (locale: Locale): Promise<Staff | null> => {
   const incoming = await headers();
-  const forwarded = incoming.get('x-forwarded-for');
   const init: RequestInit = {
     headers: {
       cookie: (await cookies()).toString(),
-      ...(forwarded ? { 'x-forwarded-for': forwarded } : {}),
+      ...proxyHeaders(visitorOf(incoming.get('x-forwarded-for'))),
     },
     cache: 'no-store',
   };
