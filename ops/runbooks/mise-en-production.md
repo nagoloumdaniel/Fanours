@@ -20,6 +20,7 @@ Variables propres au site (Vercel) : `API_URL`, `API_PROXY_SECRET`, `WEB_SERVER_
 - `API_PROXY_SECRET` a la même valeur sur le site et sur l'API. Sans lui, l'API répond 403.
 - Pour le changer : posez la nouvelle valeur sur Vercel et sur Railway, puis redéployez les deux.
 - `SITE_NOINDEX=true` garde le site hors des moteurs de recherche. Videz-la le jour de l'ouverture.
+- `apps/web/vercel.json` porte `skipMiddlewareRequestBody`. Sans lui, Vercel refuse tout envoi de plus de 4,5 Mo.
 
 Déployer depuis une branche `main` propre :
 
