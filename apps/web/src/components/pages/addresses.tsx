@@ -22,6 +22,7 @@ import {
 } from '../shop/address-form';
 import { Failed, Loading } from '../shop/states';
 import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
 
 interface Editing {
   readonly id: string | null;
@@ -68,7 +69,12 @@ export function AddressesPage() {
     list.reload();
   };
 
-  const title = <PageTitle title={t('address.title')} />;
+  const title = (
+    <div className="flex flex-col items-start gap-2">
+      <PageTitle title={t('address.title')} />
+      <BackLink path="account">{t('account.back')}</BackLink>
+    </div>
+  );
   if (failed || list.code) {
     return (
       <div className="flex flex-col gap-6">

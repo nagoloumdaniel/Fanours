@@ -229,7 +229,7 @@ export function CatalogPage() {
               })),
             ]}
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
             {money('min', minPrice, setMinPrice)}
             {money('max', maxPrice, setMaxPrice)}
           </div>

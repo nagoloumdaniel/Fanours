@@ -13,6 +13,8 @@ export interface DialogProps {
   readonly description?: string;
   readonly closeLabel: string;
   readonly children?: ReactNode;
+  /** Pictogramme à gauche du titre (ex. avertissement). */
+  readonly icon?: ReactNode;
   /** `false` pendant une opération en cours : Échap, voile et croix sont inactifs. */
   readonly dismissible?: boolean;
   readonly variant?: 'dialog' | 'sheet';
@@ -33,6 +35,7 @@ function DialogPanel({
   description,
   closeLabel,
   children,
+  icon,
   dismissible = true,
   variant = 'dialog',
 }: DialogProps) {
@@ -94,15 +97,18 @@ function DialogPanel({
         )}
       >
         <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2 id={titleId} className="m-0 text-xl">
-              {title}
-            </h2>
-            {description && (
-              <p id={descriptionId} className="m-0 text-sm text-muted">
-                {description}
-              </p>
-            )}
+          <div className="flex min-w-0 items-start gap-3">
+            {icon}
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 id={titleId} className="m-0 text-xl">
+                {title}
+              </h2>
+              {description && (
+                <p id={descriptionId} className="m-0 text-sm text-muted">
+                  {description}
+                </p>
+              )}
+            </div>
           </div>
           <IconButton
             label={closeLabel}
@@ -179,12 +185,16 @@ function ConfirmPanel({
       onClose={onCancel}
       dismissible={!busy}
       {...(description ? { description } : {})}
+      {...(tone === 'danger'
+        ? {
+            icon: (
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-error-bg text-error">
+                <TriangleAlert aria-hidden="true" className="size-5" />
+              </span>
+            ),
+          }
+        : {})}
     >
-      {tone === 'danger' && (
-        <span className="mb-4 flex size-12 items-center justify-center rounded-md bg-error-bg text-error">
-          <TriangleAlert aria-hidden="true" className="size-6" />
-        </span>
-      )}
       {itemName && (
         <p className="m-0 mb-4 truncate rounded-md bg-surface-secondary px-4 py-3 text-sm font-semibold">
           {itemName}
@@ -195,7 +205,7 @@ function ConfirmPanel({
           {errorMessage}
         </p>
       )}
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-between">
         <Button variant="secondary" data-autofocus disabled={busy} onClick={onCancel}>
           {cancelLabel}
         </Button>

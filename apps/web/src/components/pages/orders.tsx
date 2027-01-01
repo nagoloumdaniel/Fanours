@@ -186,7 +186,13 @@ export function OrderPage({ id }: { readonly id: string }) {
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       {back}
-      <PageTitle title={`${t('order.title')} ${data.number}`}>
+      <PageTitle
+        title={
+          <>
+            {t('order.title')} <span className="whitespace-nowrap">{data.number}</span>
+          </>
+        }
+      >
         <p className="m-0 text-sm text-muted">{date(data.createdAt)}</p>
         <div>
           <OrderStatusPill status={data.status} />

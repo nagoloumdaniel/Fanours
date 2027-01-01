@@ -5,7 +5,7 @@ export function PageTitle({
   title,
   children,
 }: {
-  readonly title: string;
+  readonly title: ReactNode;
   readonly children?: ReactNode;
 }) {
   return (

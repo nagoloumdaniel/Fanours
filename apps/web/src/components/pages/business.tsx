@@ -13,6 +13,7 @@ import type { BusinessAccount } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
 import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
 import { ConfirmButton } from '../shared/confirm-button';
 
 const KINDS = [
@@ -56,7 +57,13 @@ export function BusinessPage() {
   const { t } = useI18n();
   const { session, failed, retry } = useSession((found) => found.state === 'authenticated');
   const found = useResource<{ account: BusinessAccount | null }>(session ? 'business' : null);
-  const title = <PageTitle title={t('business.title')} />;
+  const back = <BackLink path="account">{t('account.back')}</BackLink>;
+  const title = (
+    <div className="flex flex-col items-start gap-2">
+      <PageTitle title={t('business.title')} />
+      {back}
+    </div>
+  );
 
   if (failed || found.code) {
     return (
@@ -79,6 +86,7 @@ export function BusinessPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-8">
       <PageTitle title={t('business.title')}>
+        {back}
         <p className="m-0 text-muted">{t('business.intro')}</p>
         {account && (
           <div>

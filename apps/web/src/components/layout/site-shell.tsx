@@ -19,7 +19,7 @@ function Footer() {
   const { locale, t } = useI18n();
   return (
     <footer className="bg-surface-secondary pt-8 pb-[calc(var(--bottom-nav-height)+2rem)] md:pb-8">
-      <div className="container-page flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="container-page flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <nav aria-label={t('footer.legal')}>
           <ul className="m-0 flex list-none flex-wrap gap-x-6 p-0">
             {LEGAL.map(([path, label]) => (

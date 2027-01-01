@@ -72,11 +72,16 @@ export function AccountPage() {
         </div>
         <div>
           <dt className="text-sm text-muted">{t('account.mfa')}</dt>
-          <dd className="m-0 mt-1">
+          <dd className="m-0 mt-1 flex flex-wrap items-center gap-3">
             <StatusPill
               tone={mfaEnabled ? 'success' : 'neutral'}
               label={t(mfaEnabled ? 'account.mfa.on' : 'account.mfa.off')}
             />
+            {!mfaEnabled && (
+              <Link href={pathFor(locale, 'mfa/setup')} className={buttonClass('primary', 'sm')}>
+                {t('account.mfa.enable')}
+              </Link>
+            )}
           </dd>
         </div>
       </dl>
@@ -108,11 +113,6 @@ export function AccountPage() {
             className={buttonClass(mfaEnabled ? 'primary' : 'secondary')}
           >
             {t('admin.open')}
-          </Link>
-        )}
-        {!mfaEnabled && (
-          <Link href={pathFor(locale, 'mfa/setup')} className={buttonClass('primary')}>
-            {t('account.mfa.enable')}
           </Link>
         )}
         <Button
