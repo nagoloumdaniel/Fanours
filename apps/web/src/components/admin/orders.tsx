@@ -190,6 +190,7 @@ export function OrdersPage() {
                       render: (row: OrderRow) => (
                         <Checkbox
                           id={`select-${row.id}`}
+                          hideLabel
                           label={t('bo.orders.select', { number: row.number })}
                           checked={selected.has(row.id)}
                           onChange={(checked) => toggle(row.id, checked)}

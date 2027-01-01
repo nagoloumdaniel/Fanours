@@ -334,6 +334,8 @@ export class CheckoutService {
     priced: Priced,
     from?: FromQuote,
   ) {
+    // Sans prestataire, la commande réserverait du stock que personne ne peut payer.
+    if (!providerFor(this.deps.config)) throw new ApiError('upstream_unavailable');
     const { quote, lines, cart: row, charges } = priced;
     const { currency } = quote;
     const decimal = (value: number) => fromMinorUnits(value, currency);

@@ -44,7 +44,7 @@ function place(trigger: HTMLElement, list: HTMLElement): void {
   });
 }
 
-/** Liste déroulante unique (remplace Select et AdminSelect de Cyna). */
+/** Liste déroulante unique du projet. */
 export function Select({
   id,
   label,

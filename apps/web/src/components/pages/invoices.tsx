@@ -9,6 +9,7 @@ import type { Invoice } from '@/lib/shop-types';
 import { InvoiceList } from '../shop/invoice-list';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 export function InvoicesPage() {
   const { locale, t } = useI18n();
@@ -18,7 +19,7 @@ export function InvoicesPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <h1 className="m-0 text-3xl">{t('invoices.title')}</h1>
+      <PageTitle title={t('invoices.title')} />
       {broken ? (
         <Failed code={found.code ?? 'network'} onRetry={found.code ? found.reload : retry} />
       ) : !session || !found.data ? (

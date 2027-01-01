@@ -55,7 +55,7 @@ export function TextLink({
   return (
     <Link
       href={pathFor(locale, path)}
-      className="inline-flex min-h-9 items-center text-sm text-ink underline"
+      className="-my-1 inline-flex min-h-11 items-center text-sm text-ink underline"
     >
       {children}
     </Link>

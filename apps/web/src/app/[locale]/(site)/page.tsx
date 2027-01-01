@@ -19,8 +19,9 @@ export default async function Page({ params }: LocaleParams) {
   ]);
   const content: HomeContent = {
     slides: slides?.slides ?? [],
-    categories: categories?.categories ?? [],
-    featured: featured?.items ?? [],
+    // Lecture en échec : absent et non vide, pour ne pas annoncer un catalogue en préparation.
+    ...(categories ? { categories: categories.categories } : {}),
+    ...(featured ? { featured: featured.items } : {}),
   };
   const jsonLd = websiteJsonLd(locale, createTranslator(locale)('home.subtitle'));
   return (

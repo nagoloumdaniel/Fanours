@@ -192,13 +192,11 @@ export const frFR = {
   'toast.info.title': 'Information',
   'toast.dismiss': 'Fermer la notification',
 
-  'footer.rights': '© 2026 Fanours. Tous droits réservés.',
+  'footer.rights': '© {year} Fanours. Tous droits réservés.',
   'footer.legal': 'Informations légales',
   'home.account.cta': 'Créer un compte',
   'legal.notice.title': 'Mentions légales',
-  'legal.draft':
-    'Version de travail. Les éléments marqués restent à compléter avant la mise en ligne.',
-  'legal.todo': 'À compléter par le propriétaire',
+  'legal.pending': 'Cette page est en cours de finalisation.',
   'legal.notice.publisher': 'Éditeur du site',
   'legal.notice.registration': 'Immatriculation et capital',
   'legal.notice.address': 'Adresse du siège',
@@ -225,10 +223,6 @@ export const frFR = {
     'Un cookie de session pour la connexion et un cookie de panier, gardé 30 jours, pour les visiteurs. Les deux sont nécessaires. Le thème et la devise d’affichage restent dans votre navigateur. Aucun traceur publicitaire.',
   'legal.privacy.section.controller.title':
     'Responsable du traitement, durées de conservation et droits',
-  'contact.pending': 'Les coordonnées de contact ne sont pas encore publiées.',
-  'contact.email.title': 'Adresse e-mail',
-  'contact.phone.title': 'Téléphone',
-  'contact.address.title': 'Adresse postale',
   'auth.email.placeholder': 'nom@entreprise.com',
   'auth.name.placeholder': 'Prénom Nom',
   'auth.password.placeholder': 'Votre mot de passe',

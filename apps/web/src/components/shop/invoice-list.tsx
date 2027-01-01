@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button } from '@fanours/ui';
+import { Button, cardClass } from '@fanours/ui';
 import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -37,7 +37,7 @@ export function InvoiceList({
         {invoices.map((invoice) => (
           <li
             key={invoice.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+            className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
           >
             <div className="min-w-0">
               <p className="m-0 font-semibold break-words">

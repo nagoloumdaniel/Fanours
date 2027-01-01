@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { randomBytes } from 'node:crypto';
+
+// Partagé par l'API et le site : les tests passent par la même porte qu'en production.
+process.env['API_PROXY_SECRET'] ||= randomBytes(32).toString('hex');
 
 export default defineConfig({
   testDir: './apps/web/e2e',
@@ -14,7 +18,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'node scripts/e2e-stack.mjs',
-      url: 'http://127.0.0.1:4010/v1/auth/session',
+      url: 'http://127.0.0.1:4010/healthz',
       reuseExistingServer: false,
       timeout: 600_000,
       stdout: 'ignore',

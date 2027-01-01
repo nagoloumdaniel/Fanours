@@ -10,6 +10,7 @@ import {
   buttonClass,
   CostEstimatePanel,
   type CostCertainty,
+  cardClass,
 } from '@fanours/ui';
 import { Check, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
@@ -23,6 +24,8 @@ import { query, useDisplayCurrency, useFormats, useResource, useViewer } from '@
 import type { ImportEstimate, PriceQuote, Product, SalesMode, Tier } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
 import { CurrencySelect } from '../shop/currency-select';
+import { BackLink } from '../shared/back-link';
+import { PageTitle } from '../shared/page-title';
 
 const REFERENCE = 'EUR';
 
@@ -167,15 +170,10 @@ export function ProductPage({
   return (
     <div className="flex flex-col gap-10">
       <nav aria-label={t('nav.breadcrumb')}>
-        <Link
-          href={pathFor(locale, 'catalogue')}
-          className="inline-flex min-h-11 items-center text-sm text-ink underline"
-        >
-          {t('catalog.title')}
-        </Link>
+        <BackLink path="catalogue">{t('catalog.title')}</BackLink>
       </nav>
 
-      <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
+      <div className="grid gap-8 lg:grid-cols-[3fr_2fr] lg:grid-rows-[auto_1fr] lg:gap-x-10">
         <div className="flex min-w-0 flex-col gap-8">
           {product.media.some((media) => mediaUrl(media.storageKey)) && (
             <ul className="m-0 flex list-none gap-3 overflow-x-auto p-0">
@@ -194,8 +192,7 @@ export function ProductPage({
                 ))}
             </ul>
           )}
-          <header className="flex flex-col gap-3">
-            <h1 className="m-0 text-3xl break-words">{product.name}</h1>
+          <PageTitle title={product.name}>
             <p className="m-0 text-sm text-muted">{product.sku}</p>
             <div>
               <StatusPill
@@ -205,79 +202,12 @@ export function ProductPage({
                 )}
               />
             </div>
-            {product.description && (
-              <p className="m-0 max-w-[65ch] whitespace-pre-line">{product.description}</p>
-            )}
-          </header>
-
-          {product.salesModes.map((mode) => {
-            const rows = tierRows(mode);
-            if (rows.length === 0) return null;
-            return (
-              <section key={mode} className="flex flex-col gap-3">
-                <h2 className="m-0 text-xl">
-                  {t('product.tiers.title')} · {t(`sales.${mode}`)}
-                </h2>
-                <Table
-                  caption={t('product.tiers.caption', { currency: REFERENCE })}
-                  rows={rows}
-                  getRowKey={(tier) => `${tier.variantId}-${tier.minQty}`}
-                  columns={[
-                    {
-                      key: 'quantity',
-                      header: t('product.tiers.quantity'),
-                      render: (tier) =>
-                        tier.maxQty === null
-                          ? `${tier.minQty}+`
-                          : `${tier.minQty} - ${tier.maxQty}`,
-                    },
-                    {
-                      key: 'price',
-                      header: t('product.tiers.unitPrice'),
-                      align: 'end',
-                      render: (tier) => money(tier.unitAmountMinor, REFERENCE),
-                    },
-                  ]}
-                />
-              </section>
-            );
-          })}
-
-          <dl className="m-0 grid gap-4 sm:grid-cols-3">
-            {/* 0 : délai non renseigné. */}
-            {product.prepDelayDays.max > 0 && (
-              <div>
-                <dt className="text-sm text-muted">{t('product.preparation.title')}</dt>
-                <dd className="m-0">
-                  {t('product.preparation.body', {
-                    min: product.prepDelayDays.min,
-                    max: product.prepDelayDays.max,
-                  })}
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-sm text-muted">{t('product.weight.title')}</dt>
-              <dd className="m-0 tabular-nums">
-                {product.grossWeightG} g · {product.dimensionsMm.length} ×{' '}
-                {product.dimensionsMm.width} × {product.dimensionsMm.height} mm
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted">{t('product.origin.title')}</dt>
-              <dd className="m-0">
-                {new Intl.DisplayNames(locale, { type: 'region' }).of(product.originCountry)}
-              </dd>
-            </div>
-          </dl>
+          </PageTitle>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-8">
-          <form
-            noValidate
-            onSubmit={add}
-            className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6"
-          >
+        {/* Sur mobile, l'achat suit l'en-tête, avant la description et les tableaux. */}
+        <div className="flex min-w-0 flex-col gap-8 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <form noValidate onSubmit={add} className={`${cardClass} flex flex-col gap-4 sm:p-6`}>
             {product.variants.length > 1 && (
               <Select
                 emptyLabel={t('common.noOptions')}
@@ -376,6 +306,73 @@ export function ProductPage({
           {variant && (
             <Estimate slug={slug} variantId={variant.id} channel={channel} quantity={settled} />
           )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-8 lg:col-start-1">
+          {product.description && (
+            <p className="m-0 max-w-[65ch] whitespace-pre-line">{product.description}</p>
+          )}
+
+          {product.salesModes.map((mode) => {
+            const rows = tierRows(mode);
+            if (rows.length === 0) return null;
+            return (
+              <section key={mode} className="flex flex-col gap-3">
+                <h2 className="m-0 text-xl">
+                  {t('product.tiers.title')} · {t(`sales.${mode}`)}
+                </h2>
+                <Table
+                  caption={t('product.tiers.caption', { currency: REFERENCE })}
+                  rows={rows}
+                  getRowKey={(tier) => `${tier.variantId}-${tier.minQty}`}
+                  columns={[
+                    {
+                      key: 'quantity',
+                      header: t('product.tiers.quantity'),
+                      render: (tier) =>
+                        tier.maxQty === null
+                          ? `${tier.minQty}+`
+                          : `${tier.minQty} - ${tier.maxQty}`,
+                    },
+                    {
+                      key: 'price',
+                      header: t('product.tiers.unitPrice'),
+                      align: 'end',
+                      render: (tier) => money(tier.unitAmountMinor, REFERENCE),
+                    },
+                  ]}
+                />
+              </section>
+            );
+          })}
+
+          <dl className="m-0 grid gap-4 sm:grid-cols-3">
+            {/* 0 : délai non renseigné. */}
+            {product.prepDelayDays.max > 0 && (
+              <div>
+                <dt className="text-sm text-muted">{t('product.preparation.title')}</dt>
+                <dd className="m-0">
+                  {t('product.preparation.body', {
+                    min: product.prepDelayDays.min,
+                    max: product.prepDelayDays.max,
+                  })}
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-sm text-muted">{t('product.weight.title')}</dt>
+              <dd className="m-0 tabular-nums">
+                {product.grossWeightG} g · {product.dimensionsMm.length} ×{' '}
+                {product.dimensionsMm.width} × {product.dimensionsMm.height} mm
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted">{t('product.origin.title')}</dt>
+              <dd className="m-0">
+                {new Intl.DisplayNames(locale, { type: 'region' }).of(product.originCountry)}
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
 

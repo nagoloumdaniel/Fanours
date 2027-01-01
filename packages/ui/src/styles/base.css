@@ -64,7 +64,7 @@
     color: var(--color-text);
   }
 
-  /* Barres de défilement visibles sur tous les moteurs (Cyna les masquait). */
+  /* Barres de défilement visibles sur tous les moteurs. */
   ::-webkit-scrollbar {
     width: 10px;
     height: 10px;

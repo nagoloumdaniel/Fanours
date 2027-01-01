@@ -3,7 +3,7 @@
 import { ArrowRight, Layers, Package } from 'lucide-react';
 import { useState, type ElementType, type ReactNode } from 'react';
 import { Button } from './Button.js';
-import { cardClass, cx, type Tone } from './primitives.js';
+import { surfaceClass, cx, type Tone } from './primitives.js';
 import { StatusPill } from './Status.js';
 
 interface LinkedCardProps {
@@ -16,7 +16,7 @@ interface LinkedCardProps {
 
 /** Toute la carte est cliquable : le lien du titre s'étire, les boutons restent au-dessus. */
 const shellClass = cx(
-  cardClass,
+  surfaceClass,
   'group relative flex min-w-0 flex-col overflow-hidden',
   'transition-[box-shadow,border-color] duration-(--duration-normal)',
   'hover:border-line-strong hover:shadow-md',

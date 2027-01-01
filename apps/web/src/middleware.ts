@@ -7,12 +7,14 @@ import {
 import { NextResponse, type NextRequest } from 'next/server';
 import { contentSecurityPolicy } from './lib/csp';
 import { isPrivatePath } from './lib/private-routes';
+import { apiRewrite } from './lib/proxy';
 import { redirectFor } from './lib/redirects';
 import { pageRetryAfter, visitorOf } from './lib/visitor-limit';
 
 /** Ajoute la langue du navigateur aux adresses qui n'en ont pas. Jamais d'après l'IP. */
 export async function middleware(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
+  if (pathname.startsWith('/api/')) return apiRewrite(request);
   const routed = routeToLocale(pathname.split('/')[1] ?? '');
   const locale = routed ?? detectLocaleFromAcceptLanguage(request.headers.get('accept-language'));
 
@@ -54,8 +56,11 @@ function page(request: NextRequest, pathname: string): NextResponse {
   headers.set('content-security-policy', policy);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
-  if (isPrivatePath(pathname)) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  // Avant le lancement, aucune page n'est indexée (textes légaux et catalogue incomplets).
+  if (isPrivatePath(pathname) || process.env['SITE_NOINDEX'] === 'true') {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
   return response;
 }
 
-export const config = { matcher: ['/((?!api|_next|.*\\..*).*)'] };
+export const config = { matcher: ['/((?!api|_next|.*\\..*).*)', '/api/:path*'] };

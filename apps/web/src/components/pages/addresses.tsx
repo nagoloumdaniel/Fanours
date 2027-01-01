@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Checkbox, ConfirmDialog, Select, SystemState } from '@fanours/ui';
+import { Button, Checkbox, ConfirmDialog, Select, SystemState, cardClass } from '@fanours/ui';
 import { MapPin } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '@/lib/api';
@@ -21,6 +21,8 @@ import {
   type AddressErrors,
 } from '../shop/address-form';
 import { Failed, Loading } from '../shop/states';
+import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
 
 interface Editing {
   readonly id: string | null;
@@ -67,7 +69,12 @@ export function AddressesPage() {
     list.reload();
   };
 
-  const title = <h1 className="m-0 text-3xl">{t('address.title')}</h1>;
+  const title = (
+    <div className="flex flex-col items-start gap-2">
+      <PageTitle title={t('address.title')} />
+      <BackLink path="account">{t('account.back')}</BackLink>
+    </div>
+  );
   if (failed || list.code) {
     return (
       <div className="flex flex-col gap-6">
@@ -135,10 +142,7 @@ export function AddressesPage() {
           ) : (
             <ul className="m-0 flex list-none flex-col gap-4 p-0">
               {list.data.addresses.map((address) => (
-                <li
-                  key={address.id}
-                  className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
-                >
+                <li key={address.id} className={`${cardClass} flex flex-col gap-3`}>
                   <h2 className="m-0 text-base">
                     {t(`address.kind.${address.kind}`)}
                     {address.isDefault && ` · ${t('address.default.badge')}`}

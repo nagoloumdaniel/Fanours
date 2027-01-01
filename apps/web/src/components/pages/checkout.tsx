@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Checkbox, Input, Select, Textarea, buttonClass } from '@fanours/ui';
+import { Button, Checkbox, Input, Select, Textarea, buttonClass, cardClass } from '@fanours/ui';
 import { LockKeyhole, ShoppingCart } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,11 +25,12 @@ import { CurrencySelect } from '../shop/currency-select';
 import { Failed, Loading } from '../shop/states';
 import { Totals } from '../shop/totals';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 export function CheckoutPage() {
   const { locale, t } = useI18n();
   const viewer = useViewer();
-  const title = <h1 className="m-0 text-3xl">{t('checkout.title')}</h1>;
+  const title = <PageTitle title={t('checkout.title')} />;
 
   if (viewer === undefined) {
     return (
@@ -141,7 +142,7 @@ function Order({ viewer }: { readonly viewer: Session }) {
     setAttempt((n) => n + 1);
   }, [conflict, reloadCart]);
 
-  const title = <h1 className="m-0 text-3xl">{t('checkout.title')}</h1>;
+  const title = <PageTitle title={t('checkout.title')} />;
   if (cart.code) {
     return (
       <div className="flex flex-col gap-6">
@@ -277,7 +278,7 @@ function Order({ viewer }: { readonly viewer: Session }) {
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+        <aside className={`${cardClass} flex min-w-0 flex-col gap-4 sm:p-6`}>
           <h2 className="m-0 text-xl">{t('checkout.summary')}</h2>
           <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
             {cart.data.lines.map((line) => (
@@ -291,7 +292,15 @@ function Order({ viewer }: { readonly viewer: Session }) {
               </li>
             ))}
           </ul>
-          <div className="flex flex-col gap-2">
+          {/* Entrée applique le code au lieu d'envoyer la commande. */}
+          <div
+            className="flex flex-col gap-2"
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+              event.preventDefault();
+              applyCoupon();
+            }}
+          >
             <Input
               maxLength={40}
               autoComplete="off"

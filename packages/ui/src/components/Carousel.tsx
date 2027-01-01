@@ -70,22 +70,24 @@ export function Carousel({
           </div>
         ))}
       </div>
-      <div className="mt-2 flex justify-end gap-2">
-        <IconButton
-          label={previousLabel}
-          icon={<ChevronLeft className="size-5" />}
-          disabled={edges.start}
-          onClick={() => move(-1)}
-          className="border-line"
-        />
-        <IconButton
-          label={nextLabel}
-          icon={<ChevronRight className="size-5" />}
-          disabled={edges.end}
-          onClick={() => move(1)}
-          className="border-line"
-        />
-      </div>
+      {slides.length > 1 && (
+        <div className="mt-2 flex justify-end gap-2">
+          <IconButton
+            label={previousLabel}
+            icon={<ChevronLeft className="size-5" />}
+            disabled={edges.start}
+            onClick={() => move(-1)}
+            className="border-line"
+          />
+          <IconButton
+            label={nextLabel}
+            icon={<ChevronRight className="size-5" />}
+            disabled={edges.end}
+            onClick={() => move(1)}
+            className="border-line"
+          />
+        </div>
+      )}
     </section>
   );
 }

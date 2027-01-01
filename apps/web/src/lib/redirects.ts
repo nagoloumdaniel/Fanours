@@ -1,5 +1,6 @@
 // Redirections saisies par l'équipe, gardées 10 secondes par processus.
 import { isPublicSitePath, SITE_PATH } from '@fanours/domain';
+import { proxyHeaders } from './proxy';
 
 const TTL_MS = 10_000;
 let rules = new Map<string, string>();
@@ -13,7 +14,7 @@ export async function redirectFor(pathname: string, now = Date.now()): Promise<s
     try {
       const response = await fetch(
         `${process.env['API_URL'] ?? 'http://127.0.0.1:4000'}/v1/content/redirects`,
-        { cache: 'no-store', signal: AbortSignal.timeout(1000) },
+        { headers: proxyHeaders(), cache: 'no-store', signal: AbortSignal.timeout(1000) },
       );
       if (response.ok) {
         const { data } = (await response.json()) as {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Checkbox, Select, StatusPill } from '@fanours/ui';
+import { Button, Checkbox, Select, StatusPill, cardClass } from '@fanours/ui';
 import { Bell } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import type { Notice, Preference } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 interface Inbox {
   readonly unread: number;
@@ -31,7 +32,7 @@ export function NotificationsPage() {
     session ? 'notification-preferences' : null,
   );
   const code = inbox.code ?? preferences.code;
-  const title = <h1 className="m-0 text-3xl">{t('notifications.title')}</h1>;
+  const title = <PageTitle title={t('notifications.title')} />;
 
   if (failed || code) {
     return (
@@ -120,10 +121,7 @@ export function NotificationsPage() {
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {inbox.data.notifications.map((notice) => (
-            <li
-              key={notice.id}
-              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
-            >
+            <li key={notice.id} className={`${cardClass} flex flex-col gap-2`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="m-0 text-base">{t(`notifications.type.${notice.type}`)}</h2>
                 {!notice.read && <StatusPill tone="info" label={t('notifications.unread')} />}

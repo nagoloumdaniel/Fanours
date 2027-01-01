@@ -182,6 +182,10 @@ test('espace client : préférences, export, suppression et nouvelle adresse', a
   await click(page, 'Télécharger mes données');
   expect((await download).suggestedFilename()).toBe('fanours-data.json');
   await click(page, 'Demander la suppression du compte');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Demander la suppression du compte' })
+    .click();
   await expect(page.getByText('Demande enregistrée.')).toBeVisible();
   await check(page, 'données');
 

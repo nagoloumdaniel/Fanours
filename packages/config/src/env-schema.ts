@@ -71,6 +71,8 @@ export const envSchema = z
     PAYMENT_PROVIDER: z.string().min(1),
     PAYMENT_API_KEY: z.string().min(1),
     PAYMENT_WEBHOOK_SECRET: z.string().min(16),
+    // Preuve qu'un appel vient du site : l'API a aussi une adresse publique directe.
+    API_PROXY_SECRET: z.string().min(32).or(z.literal('')).default(''),
     // Preuve du rendu serveur : sa limite d'appels n'est pas celle d'un visiteur.
     WEB_SERVER_KEY: z.string().min(32).or(z.literal('')).default(''),
     // Antivirus clamd (INSTREAM) ; hôte vide : aucun.
@@ -95,8 +97,8 @@ export const envSchema = z
     S3_ACCESS_KEY_ID: z.string().min(1),
     S3_SECRET_ACCESS_KEY: z.string().min(1),
     CDN_BASE_URL: httpUrl,
-    SENTRY_DSN: z.string(),
-    OTEL_EXPORTER_OTLP_ENDPOINT: z.string(),
+    SENTRY_DSN: z.string().default(''),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.string().default(''),
     ANALYTICS_WRITE_KEY: z.string().min(1),
   })
   .superRefine((env, context) => {
@@ -182,6 +184,13 @@ export const envSchema = z
         code: 'custom',
         path: ['S3_BUCKET_PRIVATE'],
         message: 'bucket distinct de S3_BUCKET_PUBLIC obligatoire',
+      });
+    }
+    if (env.API_PROXY_SECRET === '') {
+      context.addIssue({
+        code: 'custom',
+        path: ['API_PROXY_SECRET'],
+        message: `obligatoire en ${env.APP_ENV}`,
       });
     }
     // Oublié derrière un proxy, tous les clients partageraient une seule IP.

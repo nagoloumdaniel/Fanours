@@ -42,6 +42,7 @@ const real = {
   EMAIL_FROM: 'Fanours <no-reply@a.example>',
   PAYMENT_API_KEY: 'sk_test_cle_de_test',
   PAYMENT_WEBHOOK_SECRET: 'whsec_secret_de_test_0123456789',
+  API_PROXY_SECRET: 'p'.repeat(32),
   // Sans cela, la clé de test ci-dessus est refusée en production.
   ALLOW_TEST_PAYMENT_KEY: 'true',
 };
@@ -190,6 +191,15 @@ describe('protocoles des URL', () => {
     expect(() => parseEnv(secure)).not.toThrow();
     for (const name of ['APP_BASE_URL', 'CDN_BASE_URL', 'S3_ENDPOINT']) {
       expect(() => parseEnv({ ...secure, [name]: 'http://a.example' })).toThrow(new RegExp(name));
+    }
+  });
+});
+
+describe('API_PROXY_SECRET', () => {
+  it.each(['staging', 'production'])('est exigé en %s', (APP_ENV) => {
+    const deployed = { ...validEnv, ...real, APP_ENV, TRUST_PROXY_HOPS: '1' };
+    for (const API_PROXY_SECRET of [undefined, '', 'court']) {
+      expect(() => parseEnv({ ...deployed, API_PROXY_SECRET })).toThrow(/API_PROXY_SECRET/);
     }
   });
 });

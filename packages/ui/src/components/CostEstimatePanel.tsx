@@ -1,5 +1,5 @@
 import { StatusPill } from './Status.js';
-import { cardClass, cx, type Tone } from './primitives.js';
+import { surfaceClass, cx, type Tone } from './primitives.js';
 
 /** Niveau de certitude d'un montant d'import (cahier §11). */
 export type CostCertainty = 'validated' | 'estimated' | 'specialist_review' | 'incomplete';
@@ -32,7 +32,7 @@ export function CostEstimatePanel({
 }: CostEstimatePanelProps) {
   return (
     <div
-      className={cx(cardClass, 'flex min-w-0 flex-col gap-3 p-4 text-sm')}
+      className={cx(surfaceClass, 'flex min-w-0 flex-col gap-3 p-4 text-sm')}
       data-certainty={certainty}
     >
       <div>

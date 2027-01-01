@@ -209,6 +209,17 @@ export const engagement = {
     '您账户的邮箱已更改。如非本人操作，请联系我们。',
   ],
   'account.back': ['Retour au compte', 'Back to account', '返回账户'],
+  'account.sessions.revoke.body': [
+    'L’appareil concerné devra se reconnecter.',
+    'The device will have to sign in again.',
+    '相关设备需要重新登录。',
+  ],
+  'order.cancel.body': [
+    'La commande sera annulée. Cette action est définitive.',
+    'The order will be cancelled. This cannot be undone.',
+    '订单将被取消，此操作无法撤销。',
+  ],
+  'order.cancel.keep': ['Garder la commande', 'Keep the order', '保留订单'],
   'account.security': ['Sécurité', 'Security', '安全'],
   'account.preferences': ['Préférences', 'Preferences', '偏好设置'],
   'account.data': ['Mes données', 'My data', '我的数据'],

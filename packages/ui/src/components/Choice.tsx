@@ -10,21 +10,34 @@ export interface ChoiceProps {
   readonly description?: string;
   readonly error?: string;
   readonly disabled?: boolean;
+  /** Libellé réservé aux lecteurs d'écran (case de ligne d'un tableau). */
+  readonly hideLabel?: boolean;
 }
 
-interface ChoiceRowProps extends Pick<ChoiceProps, 'label' | 'description' | 'error'> {
+interface ChoiceRowProps
+  extends Pick<ChoiceProps, 'label' | 'description' | 'error' | 'hideLabel'> {
   readonly id: string;
   readonly control: ReactNode;
 }
 
-function ChoiceRow({ id, label, description, error, control }: ChoiceRowProps) {
+function ChoiceRow({ id, label, description, error, control, hideLabel }: ChoiceRowProps) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex min-h-11 items-center gap-3">
-        {control}
-        <label htmlFor={id} className="min-w-0 flex-1 py-2 text-sm">
-          {label}
-        </label>
+        {hideLabel ? (
+          // Le libellé entoure le contrôle : la cible garde 44 px.
+          <label htmlFor={id} className="inline-flex size-11 items-center justify-center">
+            {control}
+            <span className="sr-only">{label}</span>
+          </label>
+        ) : (
+          <>
+            {control}
+            <label htmlFor={id} className="min-w-0 flex-1 py-2 text-sm">
+              {label}
+            </label>
+          </>
+        )}
       </div>
       {description && (
         <p id={`${id}-description`} className="text-xs text-muted">

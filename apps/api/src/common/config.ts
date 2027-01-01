@@ -11,6 +11,8 @@ export interface AppConfig {
   readonly logHashKey: string;
   readonly mfaEncryptionKey: Buffer;
   readonly trustProxyHops: number;
+  /** Vide ou absent : l'API répond à tous (local et test). */
+  readonly proxySecret?: string;
   readonly paymentProvider: string;
   /** Clé secrète du prestataire ; lue seulement si c'est Stripe. */
   readonly paymentApiKey?: string;
@@ -69,6 +71,7 @@ export function loadConfig(source: NodeJS.ProcessEnv) {
       logHashKey: env.LOG_HASH_KEY,
       mfaEncryptionKey: Buffer.from(env.MFA_ENCRYPTION_KEY, 'base64'),
       trustProxyHops: env.TRUST_PROXY_HOPS,
+      proxySecret: env.API_PROXY_SECRET,
       paymentProvider: env.PAYMENT_PROVIDER,
       paymentApiKey: env.PAYMENT_API_KEY,
       paymentWebhookSecret: env.PAYMENT_WEBHOOK_SECRET,

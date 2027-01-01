@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Table, Textarea } from '@fanours/ui';
+import { Button, Table, Textarea, cardClass } from '@fanours/ui';
 import type { OrderStatus } from '@fanours/domain';
 import Link from 'next/link';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -14,6 +14,7 @@ import { Failed } from '../shop/states';
 import { ConfirmAction, PageTitle } from './common';
 import { useStaff } from './context';
 import type { OrderRow } from './orders';
+import { BackLink } from '../shared/back-link';
 
 interface Detail extends OrderRow {
   readonly incoterm: string;
@@ -46,10 +47,7 @@ export function Section({
   readonly children: ReactNode;
 }) {
   return (
-    <section
-      aria-label={title}
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-surface p-4 md:p-6"
-    >
+    <section aria-label={title} className={`${cardClass} flex min-w-0 flex-col gap-3 md:p-6`}>
       <h2 className="m-0 text-xl">{title}</h2>
       {children}
     </section>
@@ -87,9 +85,7 @@ export function OrderDetailPage({ id }: { readonly id: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={pathFor(locale, 'admin/commandes')} className="text-sm text-link">
-        {t('bo.orders.back')}
-      </Link>
+      <BackLink path="admin/commandes">{t('bo.orders.back')}</BackLink>
       <PageTitle title={data.number}>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted">
           <OrderStatusPill status={data.status} />

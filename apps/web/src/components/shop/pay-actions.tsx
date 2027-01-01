@@ -5,12 +5,12 @@ import { Button, buttonClass } from '@fanours/ui';
 import { CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useSubmit } from '@/lib/forms';
 import { pathFor } from '@/lib/locale';
 import type { PaymentState } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
+import { ConfirmButton } from '../shared/confirm-button';
 
 /** Payer ou relancer : le bouton suit ce que le serveur autorise, jamais l'écran. */
 export function PayActions({
@@ -29,8 +29,6 @@ export function PayActions({
   const router = useRouter();
   const form = useSubmit();
   const base = `orders/${state.orderId}`;
-  // Deux temps sur place : aucune boîte de dialogue du navigateur.
-  const [confirming, setConfirming] = useState(false);
   const cancellable =
     state.orderStatus === 'pending_payment' || state.orderStatus === 'payment_failed';
 
@@ -71,15 +69,6 @@ export function PayActions({
             {t('pay.retry')}
           </Button>
         )}
-        {cancellable && (
-          <Button
-            variant="secondary"
-            onClick={() => (confirming ? cancel() : setConfirming(true))}
-            disabled={form.pending}
-          >
-            {t(confirming ? 'order.cancel.confirm' : 'order.cancel')}
-          </Button>
-        )}
         {!result && state.payment && (
           <Link
             href={pathFor(locale, `commandes/${state.orderId}/paiement`)}
@@ -89,6 +78,18 @@ export function PayActions({
           </Link>
         )}
       </div>
+      {/* À l'écart du paiement : on n'annule pas par mégarde. */}
+      {cancellable && (
+        <ConfirmButton
+          className="mt-4 self-start"
+          label={t('order.cancel')}
+          confirmLabel={t('order.cancel.confirm')}
+          cancelLabel={t('order.cancel.keep')}
+          description={t('order.cancel.body')}
+          disabled={form.pending}
+          onConfirm={() => cancel()}
+        />
+      )}
     </div>
   );
 }

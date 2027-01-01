@@ -8,6 +8,7 @@ import {
   StatusPill,
   Textarea,
   buttonClass,
+  cardClass,
 } from '@fanours/ui';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
@@ -24,6 +25,8 @@ import { FormError } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
 import { Totals } from '../shop/totals';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
 
 const TONE: Record<QuoteStatus, 'neutral' | 'warning' | 'success' | 'error'> = {
   submitted: 'neutral',
@@ -66,23 +69,15 @@ export function QuotePage({ id }: { readonly id: string }) {
 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <Link
-        href={pathFor(locale, 'devis')}
-        className={buttonClass('secondary', 'md', 'self-start')}
-      >
-        {t('quotes.title')}
-      </Link>
-      <header className="flex flex-col gap-2">
-        <h1 className="m-0 text-3xl break-words">
-          {t('quote.page.title')} {quote.number}
-        </h1>
+      <BackLink path="devis">{t('quotes.title')}</BackLink>
+      <PageTitle title={`${t('quote.page.title')} ${quote.number}`}>
         <p className="m-0 text-sm text-muted">
           {date(quote.createdAt)} · {name(quote.country)}
         </p>
         <div>
           <StatusPill tone={TONE[quote.status]} label={t(`quote.status.${quote.status}`)} />
         </div>
-      </header>
+      </PageTitle>
 
       <section aria-labelledby="requested-title" className="flex flex-col gap-2">
         <h2 id="requested-title" className="m-0 text-lg">
@@ -106,7 +101,7 @@ export function QuotePage({ id }: { readonly id: string }) {
           <Offer offer={latest} />
           {older[0] && <Changes previous={older[0]} current={latest} />}
           {older.length > 0 && (
-            <details className="rounded-2xl border border-line bg-surface p-4">
+            <details className={cardClass}>
               <summary className="min-h-11 cursor-pointer py-2 font-semibold">
                 {t('quote.history')}
               </summary>
@@ -365,7 +360,7 @@ function Messages({
       {quote.messages.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {quote.messages.map((message) => (
-            <li key={message.at} className="rounded-2xl border border-line bg-surface p-4">
+            <li key={message.at} className={cardClass}>
               <p className="m-0 text-sm text-muted">
                 {t(message.fromTeam ? 'quote.message.team' : 'quote.message.you')} ·{' '}
                 {date(message.at)}

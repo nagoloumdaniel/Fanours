@@ -1,26 +1,21 @@
 'use client';
 
 import { useI18n, type MessageKey } from '@fanours/i18n';
-import { Button, ConfirmDialog, Input, StatusPill, SystemState } from '@fanours/ui';
+import {
+  Button,
+  ConfirmDialog,
+  Input,
+  StatusPill,
+  SystemState,
+  cardClass as surfaceCard,
+} from '@fanours/ui';
 import { Inbox } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useStaff } from './context';
+import { PageTitle } from '../shared/page-title';
 
-export function PageTitle({
-  title,
-  children,
-}: {
-  readonly title: string;
-  readonly children?: ReactNode;
-}) {
-  return (
-    <header className="flex flex-col gap-2">
-      <h1 className="m-0 text-3xl break-words">{title}</h1>
-      {children}
-    </header>
-  );
-}
+export { PageTitle };
 
 export function Empty() {
   const { t } = useI18n();
@@ -147,10 +142,7 @@ export function FourEyes({
             const own = change.requestedBy === userId;
             const pending = change.status === 'pending';
             return (
-              <li
-                key={change.id}
-                className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
-              >
+              <li key={change.id} className={`${surfaceCard} flex flex-col gap-2`}>
                 <div>
                   <StatusPill
                     tone={pending ? 'warning' : 'info'}
@@ -209,6 +201,6 @@ export function Section({
   );
 }
 
-export const cardClass = 'flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4';
+export const cardClass = `${surfaceCard} flex flex-col gap-2`;
 export const linkClass =
   'inline-flex min-h-11 items-center font-semibold break-words text-ink underline';

@@ -1,15 +1,18 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Checkbox, Input, Select, SystemState } from '@fanours/ui';
+import { Button, Checkbox, Input, Select, SystemState, buttonClass } from '@fanours/ui';
 import { PackageOpen, Search, SlidersHorizontal } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api, ApiFailure, type FailureCode } from '@/lib/api';
-import { query } from '@/lib/shop';
+import { pathFor } from '@/lib/locale';
+import { query, useViewer } from '@/lib/shop';
 import type { SearchResult } from '@/lib/shop-types';
 import { Failed, Loading } from '../shop/states';
 import { ProductGrid } from '../shop/tiles';
+import { PageTitle } from '../shared/page-title';
 
 const FILTERS = [
   'q',
@@ -41,6 +44,32 @@ function useDelayed(current: string, apply: (value: string) => void) {
     return () => clearTimeout(timer);
   }, [draft, current, apply]);
   return [draft, setDraft] as const;
+}
+
+/** Rien à filtrer : une explication et, pour un visiteur, la suite à donner. */
+function EmptyCatalog() {
+  const { locale, t } = useI18n();
+  const viewer = useViewer();
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle title={t('catalog.title')} />
+      <SystemState
+        variant="empty"
+        title={t('catalog.empty.title')}
+        description={t('catalog.empty.description')}
+        icon={<PackageOpen className="size-6" />}
+        {...(viewer === null
+          ? {
+              action: (
+                <Link href={pathFor(locale, 'register')} className={buttonClass('primary')}>
+                  {t('catalog.empty.action')}
+                </Link>
+              ),
+            }
+          : {})}
+      />
+    </div>
+  );
 }
 
 export function CatalogPage() {
@@ -78,6 +107,9 @@ export function CatalogPage() {
   const [failure, setFailure] = useState<FailureCode>();
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  // Aucun produit publié : établi par une réponse sans filtre, jamais par une recherche.
+  const [nothing, setNothing] = useState(false);
+  const filtered = FILTERS.some((name) => name !== 'sort' && value(name) !== '');
 
   const load = async (cursor?: string) =>
     api<SearchResult>(`search?${search}${cursor ? `&cursor=${cursor}` : ''}`);
@@ -89,7 +121,11 @@ export function CatalogPage() {
     setFailure(undefined);
     load()
       .then(
-        (found) => active && setResult(found),
+        (found) => {
+          if (!active) return;
+          setResult(found);
+          setNothing(!filtered && found.total === 0);
+        },
         (error: unknown) => active && setFailure(codeOf(error)),
       )
       .finally(() => active && setLoading(false));
@@ -110,7 +146,6 @@ export function CatalogPage() {
       .finally(() => setLoading(false));
   };
 
-  const filtered = FILTERS.some((name) => name !== 'sort' && value(name) !== '');
   const money = (name: 'min' | 'max', current: string, change: (next: string) => void) => (
     <Input
       inputMode="decimal"
@@ -122,9 +157,11 @@ export function CatalogPage() {
     />
   );
 
+  if (nothing && !failure) return <EmptyCatalog />;
+
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="m-0 text-3xl">{t('catalog.title')}</h1>
+      <PageTitle title={t('catalog.title')} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1">
           <Input
@@ -192,7 +229,7 @@ export function CatalogPage() {
               })),
             ]}
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
             {money('min', minPrice, setMinPrice)}
             {money('max', maxPrice, setMaxPrice)}
           </div>

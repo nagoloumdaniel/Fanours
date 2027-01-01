@@ -1,0 +1,10 @@
+CONTEXT.md
+CLAUDE.md
+ROADMAP.md
+Cahier_des_charges_Fanours.md
+MIGRATION_ANALYSIS.md
+docs/roadmap/**
+docs/superpowers/**
+docs/phase-1/**
+.env
+.env.production.local

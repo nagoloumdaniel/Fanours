@@ -9,10 +9,9 @@ import {
   StatusPill,
   Textarea,
   TrackingTimeline,
-  buttonClass,
+  cardClass,
 } from '@fanours/ui';
 import { Download, FileText, Package, Truck } from 'lucide-react';
-import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { api, type Session } from '@/lib/api';
 import { useSubmit } from '@/lib/forms';
@@ -23,6 +22,8 @@ import type { Aftersales, Dispute, OrderLineRef, TrackedShipment } from '@/lib/s
 import { FormError } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
 
 const DOCUMENTS = ['commercial_invoice', 'packing_list'] as const;
 
@@ -57,13 +58,8 @@ function OrderSubPage<T>({
   }
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <Link
-        href={pathFor(locale, `commandes/${id}`)}
-        className={buttonClass('secondary', 'md', 'self-start')}
-      >
-        {t('order.back')}
-      </Link>
-      <h1 className="m-0 text-3xl break-words">{t(title)}</h1>
+      <BackLink path={`commandes/${id}`}>{t('order.back')}</BackLink>
+      <PageTitle title={t(title)} />
       {failed || found.code ? (
         <Failed code={found.code ?? 'network'} onRetry={found.code ? found.reload : retry} />
       ) : !session || !found.data ? (
@@ -195,7 +191,7 @@ function Documents({
         {DOCUMENTS.map((kind) => (
           <li
             key={kind}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+            className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
           >
             <span className="font-semibold">{t(`documents.kind.${kind}`)}</span>
             <Button
@@ -253,7 +249,7 @@ function Returns({
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {data.returns.map((request) => (
-            <li key={request.id} className="rounded-2xl border border-line bg-surface p-4">
+            <li key={request.id} className={cardClass}>
               <StatusPill tone="neutral" label={t(`return.status.${request.status}`)} />
               <p className="m-0 mt-2 text-sm text-muted">{date(request.createdAt)}</p>
               <ul className="m-0 list-none p-0">
@@ -447,7 +443,7 @@ function DisputeThread({
     reload();
   });
   return (
-    <article className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4">
+    <article className={`${cardClass} flex flex-col gap-3`}>
       <h3 className="m-0 text-base">{t(`aftersales.category.${dispute.category}`)}</h3>
       <div>
         <StatusPill

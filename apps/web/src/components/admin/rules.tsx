@@ -8,7 +8,7 @@ import {
   type TradeRuleVersion,
 } from '@fanours/compliance';
 import { formatDate, useI18n } from '@fanours/i18n';
-import { Badge, Button, Input, Select } from '@fanours/ui';
+import { Badge, Button, Input, Select, cardClass } from '@fanours/ui';
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useCountries } from '@/lib/countries';
@@ -140,10 +140,7 @@ export function RulesPage() {
           ) : (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {shown.map((rule) => (
-                <li
-                  key={rule.id}
-                  className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
-                >
+                <li key={rule.id} className={`${cardClass} flex flex-col gap-2`}>
                   <h2 className="m-0 text-base break-all">{rule.key}</h2>
                   <div className="flex flex-wrap gap-2">
                     <Badge>{t(`admin.rules.type.${rule.ruleType}`)}</Badge>

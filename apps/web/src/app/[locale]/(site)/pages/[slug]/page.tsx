@@ -5,6 +5,7 @@ import { RichText } from '@/components/content/rich-text';
 import { localeOf } from '@/lib/locale';
 import { alternatesOf, OG_IMAGE } from '@/lib/seo';
 import { publicApi } from '@/lib/server-api';
+import { PageTitle } from '@/components/shared/page-title';
 
 interface Page {
   readonly title: string;
@@ -45,7 +46,7 @@ export default async function ContentPage({ params }: Params) {
   const { page } = await load(params);
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-6">
-      <h1 className="m-0 text-3xl break-words">{page.title}</h1>
+      <PageTitle title={page.title} />
       <RichText body={page.body} />
     </article>
   );

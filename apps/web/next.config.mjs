@@ -1,7 +1,7 @@
 // En .mjs : un fichier .ts exigerait TypeScript dans l'image de production.
 
-// L'API reste sur la même origine que le site : cookie de session et CSRF sans CORS navigateur.
-const apiUrl = process.env['API_URL'] ?? 'http://127.0.0.1:4000';
+// L'API reste sur la même origine que le site (cookie de session, CSRF) : le middleware
+// relaie /api/*, car une réécriture déclarée ici ne sait pas ajouter d'en-tête.
 
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -20,7 +20,9 @@ const nextConfig = {
   devIndicators: false,
   // ESLint tourne à part avec la configuration racine.
   eslint: { ignoreDuringBuilds: true },
-  rewrites: () => Promise.resolve([{ source: '/api/:path*', destination: `${apiUrl}/:path*` }]),
+  // Le relais /api passe par le middleware, qui tronque à 10 Mo : un justificatif de
+  // 10 Mo doit arriver entier, et l'API refuse elle-même ce qui dépasse.
+  experimental: { middlewareClientMaxBodySize: '11mb' },
   headers: () =>
     Promise.resolve([
       { source: '/:path*', headers: securityHeaders },

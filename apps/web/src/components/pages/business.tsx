@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Input, Select, StatusPill, Textarea } from '@fanours/ui';
+import { Button, Input, Select, StatusPill, Textarea, cardClass } from '@fanours/ui';
 import { Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { api } from '@/lib/api';
@@ -12,6 +12,9 @@ import { useResource } from '@/lib/shop';
 import type { BusinessAccount } from '@/lib/shop-types';
 import { FormError } from '../auth/parts';
 import { Failed, Loading } from '../shop/states';
+import { PageTitle } from '../shared/page-title';
+import { BackLink } from '../shared/back-link';
+import { ConfirmButton } from '../shared/confirm-button';
 
 const KINDS = [
   'company_registration',
@@ -54,7 +57,13 @@ export function BusinessPage() {
   const { t } = useI18n();
   const { session, failed, retry } = useSession((found) => found.state === 'authenticated');
   const found = useResource<{ account: BusinessAccount | null }>(session ? 'business' : null);
-  const title = <h1 className="m-0 text-3xl">{t('business.title')}</h1>;
+  const back = <BackLink path="account">{t('account.back')}</BackLink>;
+  const title = (
+    <div className="flex flex-col items-start gap-2">
+      <PageTitle title={t('business.title')} />
+      {back}
+    </div>
+  );
 
   if (failed || found.code) {
     return (
@@ -76,8 +85,8 @@ export function BusinessPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-8">
-      <header className="flex flex-col gap-2">
-        {title}
+      <PageTitle title={t('business.title')}>
+        {back}
         <p className="m-0 text-muted">{t('business.intro')}</p>
         {account && (
           <div>
@@ -96,7 +105,7 @@ export function BusinessPage() {
             {account.reviewNote}
           </p>
         )}
-      </header>
+      </PageTitle>
       {/* Suspendu : le profil est figé, les justificatifs restent déposables. */}
       {account?.status !== 'suspended' && (
         <Profile
@@ -248,21 +257,20 @@ function Documents({
           {account.documents.map((document) => (
             <li
               key={document.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4"
+              className={`${cardClass} flex flex-wrap items-center justify-between gap-3`}
             >
               <div className="min-w-0">
                 <p className="m-0 font-semibold break-all">{document.fileName}</p>
                 <p className="m-0 text-sm text-muted">{t(`business.kind.${document.kind}`)}</p>
               </div>
               {account.status !== 'suspended' && (
-                <Button
-                  variant="secondary"
+                <ConfirmButton
                   size="sm"
+                  label={t('business.documents.remove')}
+                  itemName={document.fileName}
                   disabled={form.pending}
-                  onClick={() => void remove(document.id)}
-                >
-                  {t('business.documents.remove')}
-                </Button>
+                  onConfirm={() => void remove(document.id)}
+                />
               )}
             </li>
           ))}

@@ -24,3 +24,17 @@ storybook-static/
 
 # Diff informatif de drizzle-kit, jamais appliqué.
 packages/db/drizzle/
+
+.vercel/
+
+.vercel
+.env*
+
+# Notes de pilotage : gardées sur le poste, jamais publiées.
+/CLAUDE.md
+/ROADMAP.md
+/Cahier_des_charges_Fanours.md
+/docs/roadmap/
+/docs/superpowers/
+/docs/phase-1/
+/docs/portfolio/

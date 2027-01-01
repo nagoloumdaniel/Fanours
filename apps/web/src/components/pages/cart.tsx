@@ -1,7 +1,7 @@
 'use client';
 
 import { useI18n } from '@fanours/i18n';
-import { Button, Input, buttonClass } from '@fanours/ui';
+import { Button, Input, buttonClass, cardClass } from '@fanours/ui';
 import { ShoppingCart, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -14,6 +14,7 @@ import { FormError } from '../auth/parts';
 import { CurrencySelect } from '../shop/currency-select';
 import { Failed, Loading } from '../shop/states';
 import { LinkState } from './link-state';
+import { PageTitle } from '../shared/page-title';
 
 /** Quantité d'une ligne : appliquée après une courte pause, sans bouton. */
 function Quantity({
@@ -70,7 +71,7 @@ export function CartPage() {
       cart.set(next);
     })();
 
-  const heading = <h1 className="m-0 text-3xl">{t('cart.title')}</h1>;
+  const heading = <PageTitle title={t('cart.title')} />;
   const data = cart.data;
   if (cart.code) {
     return (
@@ -117,10 +118,7 @@ export function CartPage() {
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_20rem]">
         <ul className="m-0 flex list-none flex-col gap-4 p-0">
           {data.lines.map((line) => (
-            <li
-              key={line.id}
-              className="flex min-w-0 flex-col gap-3 rounded-2xl border border-line bg-surface p-4"
-            >
+            <li key={line.id} className={`${cardClass} flex min-w-0 flex-col gap-3`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="m-0 text-base break-words">
@@ -176,7 +174,7 @@ export function CartPage() {
           ))}
         </ul>
 
-        <aside className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+        <aside className={`${cardClass} flex flex-col gap-4 sm:p-6`}>
           <CurrencySelect value={currency} onChange={setCurrency} />
           <dl className="m-0">
             <div className="flex flex-wrap justify-between gap-x-4">
