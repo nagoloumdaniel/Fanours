@@ -25,6 +25,32 @@ test('de la demande de devis au paiement', async ({ page, context, playwright })
   });
   await expect(page.getByText('registre.pdf')).toBeVisible();
 
+  // Le relais /api ne tronque pas un gros justificatif : entier sous 10 Mo, refusé au-delà.
+  const sizes = await page.evaluate(async () => {
+    const session = (await (await fetch('/api/v1/auth/session')).json()) as {
+      data: { csrfToken: string };
+    };
+    const send = async (size: number) => {
+      const content = new Uint8Array(size);
+      content.set(new TextEncoder().encode('%PDF-1.4\n'));
+      const response = await fetch(
+        '/api/v1/business/documents?kind=tax_certificate&name=gros.pdf',
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/pdf',
+            'x-csrf-token': session.data.csrfToken,
+          },
+          body: content,
+        },
+      );
+      return response.status;
+    };
+    const limit = 10 * 1024 * 1024;
+    return [await send(limit), await send(limit + 512 * 1024)];
+  });
+  expect(sizes).toEqual([201, 413]);
+
   await addMug(page);
   await page.goto('/fr/checkout');
   await fillAddress(page, /^France/);

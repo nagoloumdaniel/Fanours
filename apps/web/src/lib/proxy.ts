@@ -12,7 +12,8 @@ export function proxyHeaders(clientIp?: string): Record<string, string> {
 }
 
 /** Sondes et métriques : utiles à l'hébergeur de l'API, pas au public. */
-const HIDDEN = /^\/(readyz|v1\/metrics)\/?$/;
+// Insensible à la casse, comme les routes de l'API.
+const HIDDEN = /^\/(readyz|v1\/metrics)\/?$/i;
 
 export function apiRewrite(request: NextRequest): NextResponse {
   const path = request.nextUrl.pathname.slice('/api'.length);

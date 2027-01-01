@@ -20,6 +20,9 @@ const nextConfig = {
   devIndicators: false,
   // ESLint tourne à part avec la configuration racine.
   eslint: { ignoreDuringBuilds: true },
+  // Le relais /api passe par le middleware, qui tronque à 10 Mo : un justificatif de
+  // 10 Mo doit arriver entier, et l'API refuse elle-même ce qui dépasse.
+  experimental: { middlewareClientMaxBodySize: '11mb' },
   headers: () =>
     Promise.resolve([
       { source: '/:path*', headers: securityHeaders },

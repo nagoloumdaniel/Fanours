@@ -33,9 +33,12 @@ describe('relais vers l API', () => {
     expect(sent(response, 'x-web-key')).toBeNull();
   });
 
-  it.each(['/api/readyz', '/api/v1/metrics'])('cache %s', async (path) => {
-    expect((await relay(path)).status).toBe(404);
-  });
+  it.each(['/api/readyz', '/api/v1/metrics', '/api/READYZ', '/api/V1/Metrics/'])(
+    'cache %s',
+    async (path) => {
+      expect((await relay(path)).status).toBe(404);
+    },
+  );
 });
 
 describe('avant le lancement', () => {
